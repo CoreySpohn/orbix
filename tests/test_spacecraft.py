@@ -19,7 +19,7 @@ _compiled_interval = eqx.filter_jit(Spacecraft.observability)
 
 def _interval(obs, ra, dec, epoch, start, stop, *, n_samples=64):
     """Keep numerical arguments dynamic so interval scenarios share a compile."""
-    dtype = jnp.asarray(obs.keepout_min_deg).dtype
+    dtype = jnp.asarray(obs.sun_keepout_min_deg).dtype
     ra, dec, start, stop = (
         jnp.asarray(value, dtype=dtype) for value in (ra, dec, start, stop)
     )
@@ -31,7 +31,7 @@ def keepout_spacecraft():
     """Reuse one halo structure, with an explicit 45-degree solar keepout."""
     return Spacecraft(
         ObservatoryL2Halo.from_default(),
-        keepout_min_deg=jnp.asarray(45.0),
+        sun_keepout_min_deg=jnp.asarray(45.0),
     )
 
 
@@ -42,8 +42,19 @@ def test_spacecraft_defaults():
 
     assert obs.orbit is orbit
     assert obs.settling_time_d == 1.0
-    assert obs.keepout_min_deg == 0.0
-    assert obs.keepout_max_deg == 180.0
+    assert obs.sun_keepout_min_deg == 0.0
+    assert obs.sun_keepout_max_deg == 180.0
+
+
+@pytest.mark.parametrize("old", ["keepout_min_deg", "keepout_max_deg"])
+def test_spacecraft_unqualified_keepout_names_refused(old):
+    """The limits are named for the Sun; the unqualified keywords are gone."""
+    orbit = ObservatoryL2Halo.from_default()
+    sc = Spacecraft(orbit=orbit, sun_keepout_min_deg=45.0, sun_keepout_max_deg=150.0)
+    assert (sc.sun_keepout_min_deg, sc.sun_keepout_max_deg) == (45.0, 150.0)
+    with pytest.raises(TypeError):
+        Spacecraft(orbit=orbit, **{old: 45.0})
+    assert not hasattr(sc, old)
 
 
 def test_spacecraft_custom_fields():
@@ -101,17 +112,17 @@ def test_spacecraft_field_table():
     assert [f.name for f in fields] == [
         "orbit",
         "settling_time_d",
-        "keepout_min_deg",
-        "keepout_max_deg",
+        "sun_keepout_min_deg",
+        "sun_keepout_max_deg",
     ]
     defaults = {f.name: f.default for f in fields}
     assert defaults["orbit"] is dataclasses.MISSING
     assert defaults["settling_time_d"] == 1.0
-    assert defaults["keepout_min_deg"] == 0.0
-    assert defaults["keepout_max_deg"] == 180.0
+    assert defaults["sun_keepout_min_deg"] == 0.0
+    assert defaults["sun_keepout_max_deg"] == 180.0
 
     sc = Spacecraft(orbit=ObservatoryL2Halo.from_default())
-    for name in ("settling_time_d", "keepout_min_deg", "keepout_max_deg"):
+    for name in ("settling_time_d", "sun_keepout_min_deg", "sun_keepout_max_deg"):
         assert np.shape(getattr(sc, name)) == ()
     orbit_leaves = jax.tree_util.tree_leaves(sc.orbit)
     leaves = jax.tree_util.tree_leaves(sc)
@@ -150,8 +161,8 @@ def test_is_observable_at_matches_scalar_calls(keepout_spacecraft):
                         dec[k],
                         _EPOCH,
                         time[k],
-                        ko_sun_min_deg=obs.keepout_min_deg,
-                        ko_sun_max_deg=obs.keepout_max_deg,
+                        ko_sun_min_deg=obs.sun_keepout_min_deg,
+                        ko_sun_max_deg=obs.sun_keepout_max_deg,
                     )
                     for k in range(3)
                 ]
@@ -245,7 +256,7 @@ def test_full_and_empty_observability(keepout_spacecraft):
     assert not blocked.any and not blocked.all
     assert blocked.fraction == 0.0
     assert blocked.first_d == np.inf and blocked.last_d == -np.inf
-    default = eqx.tree_at(lambda o: o.keepout_min_deg, obs, jnp.asarray(0.0))
+    default = eqx.tree_at(lambda o: o.sun_keepout_min_deg, obs, jnp.asarray(0.0))
     unrestricted = _interval(default, 0.0, 0.0, _EPOCH, 0.0, 365.25)
     assert unrestricted.all and unrestricted.fraction == 1.0
     instant = _interval(obs, 180.0, 0.0, _EPOCH, 0.0, 0.0)

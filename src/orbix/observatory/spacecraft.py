@@ -68,14 +68,14 @@ class Spacecraft(eqx.Module):
     Attributes:
         orbit: L2 halo orbit model.
         settling_time_d: Slew-settling time in days.
-        keepout_min_deg: Minimum allowed solar elongation in degrees.
-        keepout_max_deg: Maximum allowed solar elongation in degrees.
+        sun_keepout_min_deg: Minimum allowed solar elongation in degrees.
+        sun_keepout_max_deg: Maximum allowed solar elongation in degrees.
     """
 
     orbit: ObservatoryL2Halo
     settling_time_d: float = 1.0
-    keepout_min_deg: float = 0.0
-    keepout_max_deg: float = 180.0
+    sun_keepout_min_deg: float = 0.0
+    sun_keepout_max_deg: float = 180.0
 
     def _is_observable_rel(self, ra_deg, dec_deg, epoch, time_d) -> Array:
         """Broadcast inputs and map the scalar keepout geometry over them."""
@@ -92,8 +92,8 @@ class Spacecraft(eqx.Module):
                 d,
                 epoch,
                 t,
-                ko_sun_min_deg=self.keepout_min_deg,
-                ko_sun_max_deg=self.keepout_max_deg,
+                ko_sun_min_deg=self.sun_keepout_min_deg,
+                ko_sun_max_deg=self.sun_keepout_max_deg,
             )
 
         return jax.vmap(evaluate)(ra.ravel(), dec.ravel(), time.ravel()).reshape(

@@ -123,7 +123,7 @@ def cases(geometry):
     orbit, time, system = g["orbit"], g["time"], g["system"]
     frame, star, planets = g["frame"], g["star"], g["planets"]
     halo = g["halo"]
-    platform = Spacecraft(halo, keepout_min_deg=45.0)
+    platform = Spacecraft(halo, sun_keepout_min_deg=45.0)
     r, v, mu0 = g["r"], g["v"], g["mu"]
     day = time[0]
     ra, dec = frame.ra_deg, frame.dec_deg

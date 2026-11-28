@@ -39,8 +39,8 @@ ra_deg, dec_deg = 101.287, -16.716  # Sirius
 
 spacecraft = Spacecraft(
     orbit=ObservatoryL2Halo.from_default(),
-    keepout_min_deg=45.0,
-    keepout_max_deg=180.0,
+    sun_keepout_min_deg=45.0,
+    sun_keepout_max_deg=180.0,
 )
 time_d = jnp.array([0.0, 91.0, 182.0, 273.0])
 print(spacecraft.is_observable_at(ra_deg, dec_deg, epoch, time_d))
@@ -54,7 +54,7 @@ print(spacecraft.orbit.position_ecliptic(epoch, 91.0))
 ```
 
 The keepout limits are solar elongations: the target must lie at least
-`keepout_min_deg` and at most `keepout_max_deg` from the Sun, as seen from the
+`sun_keepout_min_deg` and at most `sun_keepout_max_deg` from the Sun, as seen from the
 spacecraft on its halo orbit. A single time answers "now". To ask how long the
 target stays visible, give `observability` an interval.
 

@@ -66,7 +66,7 @@ orbix 5.0 changes the order of raw state rows, corrects the sky axes of
 * `orbix.observatory.Observatory` is `orbix.observatory.Spacecraft`, and its module is
   `orbix.observatory.spacecraft` (the old module path no longer imports). Fields, defaults and
   methods are unchanged; replace the name in imports and constructors, for example
-  `Spacecraft(orbit=orbit, keepout_min_deg=45.0)`. `Observability` is imported from
+  `Spacecraft(orbit=orbit, sun_keepout_min_deg=45.0)`. `Observability` is imported from
   `orbix.observatory`. The subpackage keeps the name `orbix.observatory`, and `ObservatoryL2Halo`
   keeps its name. `optixstuff.Observatory` is the hardware model of the stack and is unrelated.
   The change gives the stack one class named `Observatory`.
