@@ -10,10 +10,14 @@ import tomllib
 from pathlib import Path
 
 from packaging.requirements import Requirement
+from packaging.version import Version
 
 PYPROJECT = Path(__file__).resolve().parents[1] / "pyproject.toml"
 
 DOWNSTREAM = {"skyscapes", "photomancy", "coronagraphoto", "coronalyze"}
+
+# Lowest release of each sibling that orbix is tested with.
+FLOORS = {"hwoutils": Version("4.0.0")}
 
 
 def _requirements():
@@ -32,3 +36,22 @@ def test_no_downstream_library_in_any_dependency_group():
         (group, req.name) for group, req in _requirements() if req.name in DOWNSTREAM
     ]
     assert not found, f"downstream libraries declared by orbix: {found}"
+
+
+def _floor(requirement):
+    lowers = [
+        Version(s.version) for s in requirement.specifier if s.operator in (">=", "==")
+    ]
+    return max(lowers) if lowers else None
+
+
+def test_sibling_floors_are_declared():
+    """Every pin on a sibling library is at or above the tested floor."""
+    seen = set()
+    for group, req in _requirements():
+        if req.name in FLOORS:
+            seen.add(req.name)
+            floor = _floor(req)
+            assert floor is not None, f"{req.name} is unpinned in {group}"
+            assert floor >= FLOORS[req.name], f"{req.name} floor in {group}"
+    assert seen == set(FLOORS)
