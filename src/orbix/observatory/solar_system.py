@@ -422,3 +422,58 @@ def sun_ecliptic_longitude_deg(epoch: Epoch, time_d: ArrayLike) -> Array:
 
     wrapped = jnp.vectorize(longitude)(jnp.asarray(time_d)) % 360
     return jnp.where(wrapped == 360, jnp.zeros_like(wrapped), wrapped)
+
+
+# ---------------------------------------------------------------------------
+# Parallax factor
+# ---------------------------------------------------------------------------
+
+
+def parallax_factor_au(
+    ra_deg: ArrayLike,
+    dec_deg: ArrayLike,
+    epoch: Epoch,
+    time_d: ArrayLike,
+    *,
+    observer_AU: ArrayLike | None = None,
+) -> tuple[Array, Array]:
+    """East and north components of the observer position seen from a sightline.
+
+    A source with parallax ``plx`` [mas] is displaced on the sky by
+    ``plx * (P_east, P_north)`` [mas], with ``P`` in AU, toward the Sun's side
+    of its barycentric position. With the observer at heliocentric equatorial
+    ``(X, Y, Z)`` and the sightline at ``(ra, dec)``::
+
+        P_east  = X sin(ra) - Y cos(ra)
+        P_north = X cos(ra) sin(dec) + Y sin(ra) sin(dec) - Z cos(dec)
+
+    This is the first-order tangent-plane form. The default observer is the
+    Earth from the Vallado ephemeris, heliocentric and geocentric rather than
+    barycentric and at L2; that differs from the true observer by about one to
+    two percent of the displacement.
+
+    Args:
+        ra_deg: Sightline right ascension [deg], ICRS J2000.
+        dec_deg: Sightline declination [deg].
+        epoch: Static day zero of ``time_d``.
+        time_d: Days from ``epoch``; any shape.
+        observer_AU: Heliocentric equatorial observer position [AU], shape
+            ``time_d.shape + (3,)`` or ``(3,)``; the Earth when None.
+
+    Returns:
+        ``(P_east, P_north)`` [AU], each broadcast of the sightline and ``time_d``.
+    """
+    time = jnp.asarray(time_d)
+    if observer_AU is None:
+        observer = jnp.vectorize(
+            lambda d: eclip2equat(_planet_position_ecliptic_rel("Earth", epoch, d)),
+            signature="()->(3)",
+        )(time)
+    else:
+        observer = jnp.asarray(observer_AU)
+    ra = jnp.radians(jnp.asarray(ra_deg))
+    dec = jnp.radians(jnp.asarray(dec_deg))
+    x, y, z = observer[..., 0], observer[..., 1], observer[..., 2]
+    east = x * jnp.sin(ra) - y * jnp.cos(ra)
+    north = (x * jnp.cos(ra) + y * jnp.sin(ra)) * jnp.sin(dec) - z * jnp.cos(dec)
+    return east, north
