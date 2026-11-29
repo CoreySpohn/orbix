@@ -5,7 +5,7 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 from hwoutils.constants import two_pi
-from hwoutils.leaves import canonical
+from hwoutils.leaves import as_float_leaf, canonical
 from hwoutils.precision import like
 from jaxtyping import Array
 
@@ -46,12 +46,12 @@ class FrameOrbit(eqx.Module):
         epoch_d: Epoch in days at which the mean longitude is zero, shape B.
     """
 
-    a_AU: Array = eqx.field(converter=jnp.asarray)
-    n_rad_per_d: Array = eqx.field(converter=jnp.asarray)
-    ex: Array = eqx.field(converter=jnp.asarray)
-    ey: Array = eqx.field(converter=jnp.asarray)
-    quat: Array = eqx.field(converter=jnp.asarray)
-    epoch_d: Array = eqx.field(converter=jnp.asarray)
+    a_AU: Array = eqx.field(converter=as_float_leaf)
+    n_rad_per_d: Array = eqx.field(converter=as_float_leaf)
+    ex: Array = eqx.field(converter=as_float_leaf)
+    ey: Array = eqx.field(converter=as_float_leaf)
+    quat: Array = eqx.field(converter=as_float_leaf)
+    epoch_d: Array = eqx.field(converter=as_float_leaf)
 
     def __check_init__(self):
         """Validate only static shapes, never traced numerical values."""
