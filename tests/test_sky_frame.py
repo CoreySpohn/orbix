@@ -81,7 +81,7 @@ def test_parallax_mas_is_inverse_distance():
 def test_parallax_factor_explicit_observer():
     """At ra = dec = 0 the factor is (-Y, -Z) of the observer, from the formula.
 
-    Truth source: the spec's tangent-plane formula evaluated by hand for an
+    Truth source: the first-order tangent-plane formula evaluated by hand for an
     observer at (0, 0.917, 0.398) AU; tolerance is float round-off.
     """
     frame = SkyFrame(10.0, ra_deg=0.0, dec_deg=0.0)
@@ -90,6 +90,72 @@ def test_parallax_factor_explicit_observer():
     )
     assert float(east) == pytest.approx(-0.917, abs=1e-6)
     assert float(north) == pytest.approx(-0.398, abs=1e-6)
+
+
+@pytest.mark.parametrize(
+    ("ra", "dec", "east", "north"),
+    [
+        (100.0, 75.0, 0.15652378377011814, -0.9277889421964487),
+        (90.0, 40.0, 0.3, -0.8589500871527715),
+        (270.0, -60.0, -0.3, -0.917820323027551),
+    ],
+)
+def test_parallax_factor_off_equator_explicit_observer(ra, dec, east, north):
+    """Fails if the factor drops cos(dec), flips an axis sign or swaps sin and cos.
+
+    Truth source: the observer (0.3, -0.8, 0.45) AU projected on the east and
+    north unit vectors of the sightline, built from the 3D direction vectors
+    e = (-sin ra, cos ra, 0) and n = (-sin dec cos ra, -sin dec sin ra, cos dec)
+    as (-obs . e, -obs . n); the literals were computed once with those dot
+    products, outside the function. Tolerance is float round-off at order 1 AU.
+    """
+    frame = SkyFrame(10.0, ra_deg=ra, dec_deg=dec)
+    got_east, got_north = frame.parallax_factor(
+        jnp.zeros(()), observer_AU=jnp.array([0.3, -0.8, 0.45])
+    )
+    tol = 1e-5 if jnp.zeros(()).dtype == jnp.float32 else 1e-12
+    assert float(got_east) == pytest.approx(east, abs=tol)
+    assert float(got_north) == pytest.approx(north, abs=tol)
+
+
+@pytest.mark.float64_only(reason="astropy cross-check at 1e-6 arcsec")
+@pytest.mark.parametrize("ra, dec", [(100.0, 75.0), (90.0, 40.0), (270.0, -60.0)])
+def test_parallax_shift_matches_astropy_apparent_offsets(ra, dec):
+    """Fails if the displacement of a source at infinity from its host is wrong.
+
+    Truth source: astropy. A host at 10 pc and a source at infinity on the same
+    barycentric sightline, both seen from the observer (0.3, -0.8, 0.45) AU, are
+    differenced with SkyCoord.spherical_offsets_to. The tangent-plane first
+    order omits terms of order (0.1 arcsec)^2 = 5e-8 arcsec; tolerance 1e-6
+    arcsec.
+    """
+    import astropy.units as u
+    import numpy as np
+    from astropy.coordinates import SkyCoord
+
+    observer = np.array([0.3, -0.8, 0.45])
+    a, d = math.radians(ra), math.radians(dec)
+    sight = np.array(
+        [math.cos(d) * math.cos(a), math.cos(d) * math.sin(a), math.sin(d)]
+    )
+    au_per_pc = 206264.80624709636
+
+    def apparent(distance_pc):
+        vec = sight * distance_pc * au_per_pc - observer
+        return SkyCoord(
+            x=vec[0], y=vec[1], z=vec[2], representation_type="cartesian"
+        ).represent_as("spherical")
+
+    host = SkyCoord(apparent(10.0), frame="icrs")
+    source = SkyCoord(apparent(1e9), frame="icrs")
+    d_east, d_north = host.spherical_offsets_to(source)
+    frame = SkyFrame(10.0, ra_deg=ra, dec_deg=dec)
+    east, north = frame.parallax_factor(
+        jnp.zeros(()), observer_AU=jnp.asarray(observer)
+    )
+    expected = -100.0 * 1e-3 * np.array([float(east), float(north)])
+    got = np.array([d_east.to_value(u.arcsec), d_north.to_value(u.arcsec)])
+    np.testing.assert_allclose(got, expected, rtol=0, atol=1e-6)
 
 
 def test_parallax_factor_earth_december_solstice():
