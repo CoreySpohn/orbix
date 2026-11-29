@@ -183,3 +183,47 @@ def test_parallax_factor_needs_position():
     """An unplaced frame refuses the parallax factor."""
     with pytest.raises(ValueError, match="sky position"):
         SkyFrame(10.0).parallax_factor(jnp.zeros(()))
+
+
+def test_default_observer_is_the_earth_ephemeris():
+    """Fails if the default observer is derived apart from the Earth ephemeris.
+
+    Truth: the factor with ``observer_AU`` set to ``earth_position_equatorial``
+    at each time, the one Earth position the package exposes. Tolerance:
+    exact, since both sides evaluate the same expression.
+    """
+    from hwoutils.epoch import Epoch
+
+    from orbix.observatory import parallax_factor_AU
+    from orbix.observatory.solar_system import earth_position_equatorial
+
+    epoch = Epoch(2451545.0)
+    days = jnp.asarray([0.0, 91.25, 200.0, 333.3])
+    earth = jax.vmap(lambda d: earth_position_equatorial(epoch, d))(days)
+    default = parallax_factor_AU(40.0, -20.0, epoch, days)
+    explicit = parallax_factor_AU(40.0, -20.0, epoch, days, observer_AU=earth)
+    for got, want in zip(default, explicit, strict=True):
+        assert jnp.array_equal(got, want)
+
+
+def test_sky_position_and_proper_motion_are_strong_float_leaves():
+    """Fails if the distance, sky coordinates and proper motion take different leaves.
+
+    Truth: the float-leaf contract (``hwoutils.leaves.as_float_leaf``): an
+    integer or a Python number becomes a strong floating leaf of the
+    construction dtype, the same for all five quantities. Tolerance: none,
+    a dtype and weak-type check.
+    """
+    frame = SkyFrame(
+        10, ra_deg=120, dec_deg=-30.0, pm_east_mas_per_yr=5, pm_north_mas_per_yr=1.0
+    )
+    leaves = (
+        frame.dist_pc,
+        frame.ra_deg,
+        frame.dec_deg,
+        frame.pm_east_mas_per_yr,
+        frame.pm_north_mas_per_yr,
+    )
+    assert {leaf.dtype for leaf in leaves} == {frame.pm_east_mas_per_yr.dtype}
+    assert jnp.issubdtype(frame.ra_deg.dtype, jnp.floating)
+    assert not any(leaf.weak_type for leaf in leaves)

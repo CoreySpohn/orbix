@@ -12,14 +12,14 @@ import equinox as eqx
 import jax
 import jax.numpy as jnp
 import numpy as np
-from hwoutils.constants import GM_SUN_AU3_PER_D2
+from hwoutils.constants import GM_SUN_AU3_PER_D2, arcsec2mas
 from hwoutils.epoch import Epoch
 from hwoutils.leaves import as_float_leaf, canonical
 from hwoutils.precision import like
 from jaxtyping import Array
 
 from orbix.kepler import Markley
-from orbix.observatory.solar_system import parallax_factor_au
+from orbix.observatory.solar_system import parallax_factor_AU
 from orbix.system import observables
 from orbix.system.frame_orbit import FrameOrbit, _element_dtype
 
@@ -149,11 +149,6 @@ class Body(eqx.Module):
     mass_Msun: Array = eqx.field(converter=jnp.asarray)
 
 
-def _optional_array(x):
-    """Keep None, make anything else an array."""
-    return None if x is None else jnp.asarray(x)
-
-
 def _optional_float_leaf(x):
     """Keep None, make anything else a strong floating leaf."""
     return None if x is None else as_float_leaf(x)
@@ -184,10 +179,10 @@ class SkyFrame(eqx.Module):
             dist_pc, or None.
     """
 
-    dist_pc: Array = eqx.field(converter=jnp.asarray)
+    dist_pc: Array = eqx.field(converter=as_float_leaf)
     epoch: Epoch = eqx.field(static=True, default=Epoch())
-    ra_deg: Array | None = eqx.field(converter=_optional_array, default=None)
-    dec_deg: Array | None = eqx.field(converter=_optional_array, default=None)
+    ra_deg: Array | None = eqx.field(converter=_optional_float_leaf, default=None)
+    dec_deg: Array | None = eqx.field(converter=_optional_float_leaf, default=None)
     pm_east_mas_per_yr: Array | None = eqx.field(
         converter=_optional_float_leaf, default=None
     )
@@ -225,13 +220,13 @@ class SkyFrame(eqx.Module):
 
     @property
     def parallax_mas(self):
-        """Parallax of the system [mas], 1000 / dist_pc."""
-        return 1000.0 / self.dist_pc
+        """Parallax of the system [mas]: one arcsec at one parsec, over dist_pc."""
+        return arcsec2mas / self.dist_pc
 
     def parallax_factor(self, time_d, *, observer_AU=None):
         """East and north parallax factors at times from the epoch [AU].
 
-        See ``orbix.observatory.parallax_factor_au``. A displacement of a
+        See ``orbix.observatory.parallax_factor_AU``. A displacement of a
         source with parallax ``plx`` [mas] is ``plx * factor``.
 
         Args:
@@ -250,7 +245,7 @@ class SkyFrame(eqx.Module):
                 "the parallax factor depends on the sightline, but the frame has "
                 "no sky position; give ra_deg and dec_deg"
             )
-        return parallax_factor_au(
+        return parallax_factor_AU(
             self.ra_deg, self.dec_deg, self.epoch, time_d, observer_AU=observer_AU
         )
 
