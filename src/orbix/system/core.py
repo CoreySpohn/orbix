@@ -14,11 +14,12 @@ import jax.numpy as jnp
 import numpy as np
 from hwoutils.constants import GM_SUN_AU3_PER_D2
 from hwoutils.epoch import Epoch
-from hwoutils.leaves import canonical
+from hwoutils.leaves import as_float_leaf, canonical
 from hwoutils.precision import like
 from jaxtyping import Array
 
 from orbix.kepler import Markley
+from orbix.observatory.solar_system import parallax_factor_au
 from orbix.system import observables
 from orbix.system.frame_orbit import FrameOrbit, _element_dtype
 
@@ -153,12 +154,20 @@ def _optional_array(x):
     return None if x is None else jnp.asarray(x)
 
 
+def _optional_float_leaf(x):
+    """Keep None, make anything else a strong floating leaf."""
+    return None if x is None else as_float_leaf(x)
+
+
 class SkyFrame(eqx.Module):
     """Distance, optional sky position and the reference epoch.
 
     ra_deg and dec_deg are the equatorial ICRS (J2000) position in degrees
-    at the epoch, with no proper motion. Both are given or both are None
-    (unplaced); when given they have the shape of dist_pc.
+    at the epoch. Both are given or both are None (unplaced); when given they
+    have the shape of dist_pc. The optional proper motion is that of the
+    system barycentre, ICRS and per Julian year, and is given as a pair with
+    the shape of dist_pc. The parallax is derived from dist_pc and has no
+    leaf of its own.
 
     The epoch is host-only metadata (hwoutils.epoch.Epoch), never a traced
     leaf. time_d converts host dates to offsets before any float32 device
@@ -169,15 +178,41 @@ class SkyFrame(eqx.Module):
         epoch: Static reference epoch of the sky position and of the time offsets.
         ra_deg: Right ascension in degrees, ICRS J2000, shape of dist_pc, or None.
         dec_deg: Declination in degrees, ICRS J2000, shape of dist_pc, or None.
+        pm_east_mas_per_yr: Proper motion along east including the cos(dec)
+            factor [mas/yr], shape of dist_pc, or None.
+        pm_north_mas_per_yr: Proper motion along north [mas/yr], shape of
+            dist_pc, or None.
     """
 
     dist_pc: Array = eqx.field(converter=jnp.asarray)
     epoch: Epoch = eqx.field(static=True, default=Epoch())
     ra_deg: Array | None = eqx.field(converter=_optional_array, default=None)
     dec_deg: Array | None = eqx.field(converter=_optional_array, default=None)
+    pm_east_mas_per_yr: Array | None = eqx.field(
+        converter=_optional_float_leaf, default=None
+    )
+    pm_north_mas_per_yr: Array | None = eqx.field(
+        converter=_optional_float_leaf, default=None
+    )
 
     def __check_init__(self):
-        """Require both or neither sky coordinate, shaped like dist_pc."""
+        """Require both or neither sky coordinate and proper motion component."""
+        if (self.pm_east_mas_per_yr is None) != (self.pm_north_mas_per_yr is None):
+            raise ValueError(
+                "pm_east_mas_per_yr and pm_north_mas_per_yr must be given together "
+                "or not at all"
+            )
+        if self.pm_east_mas_per_yr is not None:
+            shape = jnp.shape(self.dist_pc)
+            if (
+                self.pm_east_mas_per_yr.shape != shape
+                or self.pm_north_mas_per_yr.shape != shape
+            ):
+                raise ValueError(
+                    f"proper motion must have the shape of dist_pc {shape}; got "
+                    f"{self.pm_east_mas_per_yr.shape} and "
+                    f"{self.pm_north_mas_per_yr.shape}"
+                )
         if (self.ra_deg is None) != (self.dec_deg is None):
             raise ValueError("ra_deg and dec_deg must be given together or not at all")
         if self.ra_deg is not None:
@@ -187,6 +222,37 @@ class SkyFrame(eqx.Module):
                     f"ra_deg and dec_deg must have the shape of dist_pc {shape}; "
                     f"got {self.ra_deg.shape} and {self.dec_deg.shape}"
                 )
+
+    @property
+    def parallax_mas(self):
+        """Parallax of the system [mas], 1000 / dist_pc."""
+        return 1000.0 / self.dist_pc
+
+    def parallax_factor(self, time_d, *, observer_AU=None):
+        """East and north parallax factors at times from the epoch [AU].
+
+        See ``orbix.observatory.parallax_factor_au``. A displacement of a
+        source with parallax ``plx`` [mas] is ``plx * factor``.
+
+        Args:
+            time_d: Days from the epoch; any shape.
+            observer_AU: Heliocentric equatorial observer position [AU], shape
+                ``time_d.shape + (3,)`` or ``(3,)``; the Earth when None.
+
+        Returns:
+            ``(P_east, P_north)`` [AU], the shape of ``time_d``.
+
+        Raises:
+            ValueError: If the frame has no sky position.
+        """
+        if self.ra_deg is None:
+            raise ValueError(
+                "the parallax factor depends on the sightline, but the frame has "
+                "no sky position; give ra_deg and dec_deg"
+            )
+        return parallax_factor_au(
+            self.ra_deg, self.dec_deg, self.epoch, time_d, observer_AU=observer_AU
+        )
 
     def time_d(self, time=None, *, jd=None, mjd=None):
         """Days from the epoch, in NumPy float64 on the host.
