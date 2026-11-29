@@ -156,6 +156,8 @@ is outside the keepout zones at a given time (`Spacecraft.is_observable_at`) or 
 fraction of an interval (`Spacecraft.observability`). `ecliptic_pointing` returns the
 ecliptic latitude and helioecliptic longitude that the local zodiacal light models need.
 
+Upgrading from orbix 6.x: see the [migration guide](docs/migration.md).
+
 ## Scope
 
 orbix provides Keplerian orbit geometry, Kepler-equation solvers, and the charts, laws

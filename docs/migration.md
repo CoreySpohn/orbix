@@ -70,3 +70,7 @@ orbix 5.0 changes the order of raw state rows, corrects the sky axes of
   `orbix.observatory`. The subpackage keeps the name `orbix.observatory`, and `ObservatoryL2Halo`
   keeps its name. `optixstuff.Observatory` is the hardware model of the stack and is unrelated.
   The change gives the stack one class named `Observatory`.
+* `Spacecraft.keepout_min_deg` and `keepout_max_deg` are renamed `sun_keepout_min_deg`
+  and `sun_keepout_max_deg`, since they limit the angle to the Sun. The old keywords are
+  removed without aliases: `Spacecraft(orbit=orbit, keepout_min_deg=45.0)` becomes
+  `Spacecraft(orbit=orbit, sun_keepout_min_deg=45.0)`.
