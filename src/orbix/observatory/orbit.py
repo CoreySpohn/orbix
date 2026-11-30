@@ -10,6 +10,7 @@ MATLAB data by ``scripts/convert_halo_mat.py``).
 
 from __future__ import annotations
 
+import warnings
 from pathlib import Path
 
 import equinox as eqx
@@ -281,3 +282,26 @@ class L2HaloObserver(AbstractObserver):
         """
         obs_pos = self.position_ecliptic(epoch, time_d)
         return body_angle_deg(obs_pos, jnp.zeros_like(obs_pos), ra_deg, dec_deg)
+
+
+def __getattr__(name):
+    """Serve the deprecated name of :class:`L2HaloObserver`.
+
+    Args:
+        name: Attribute looked up on the module.
+
+    Returns:
+        :class:`L2HaloObserver` for ``ObservatoryL2Halo``, with a warning.
+
+    Raises:
+        AttributeError: For any other missing name.
+    """
+    if name == "ObservatoryL2Halo":
+        warnings.warn(
+            "ObservatoryL2Halo is deprecated and will be removed in the next major "
+            "release; use L2HaloObserver",
+            DeprecationWarning,
+            stacklevel=2,
+        )
+        return L2HaloObserver
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

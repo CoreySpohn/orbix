@@ -16,6 +16,7 @@ Concrete observers:
 """
 
 import abc
+import math
 
 import equinox as eqx
 import interpax
@@ -54,13 +55,72 @@ class AbstractObserver(eqx.Module):
             Position [AU], shape ``time_d.shape + (3,)``, barycentric ICRS.
         """
 
+    def span_d(self, epoch: Epoch) -> tuple[float, float]:
+        """First and last days from ``epoch`` that the trajectory covers, on the host.
+
+        Unbounded unless a subclass holds a finite table.
+
+        Args:
+            epoch: Day zero of the returned days.
+
+        Returns:
+            ``(first, last)`` in days from ``epoch``.
+        """
+        return (-math.inf, math.inf)
+
+    def covers(self, epoch: Epoch, time_d: ArrayLike) -> bool:
+        """Whether every time lies inside the trajectory, on the host.
+
+        A position outside the trajectory is NaN (see :class:`PrecomputedObserver`),
+        and a NaN that a ``jnp.where`` drops still poisons gradients, so a caller with
+        concrete times checks them here first.
+
+        Args:
+            epoch: Day zero of ``time_d``.
+            time_d: Days from ``epoch``, concrete; any shape.
+
+        Returns:
+            True when every time lies within :meth:`span_d`.
+
+        Raises:
+            TypeError: If ``time_d`` is a traced value.
+        """
+        if is_traced(time_d):
+            raise TypeError("covers is host-only: pass concrete times")
+        first, last = self.span_d(epoch)
+        time = np.asarray(time_d, dtype=np.float64)
+        return bool(np.all((time >= first) & (time <= last)))
+
+    def require_covers(self, epoch: Epoch, time_d: ArrayLike, what: str) -> None:
+        """Refuse times the trajectory does not cover, naming its span.
+
+        Args:
+            epoch: Day zero of ``time_d``.
+            time_d: Days from ``epoch``, concrete; any shape.
+            what: The caller and quantity, for the message.
+
+        Raises:
+            ValueError: If a time lies outside :meth:`span_d`.
+        """
+        if not self.covers(epoch, time_d):
+            first, last = self.span_d(epoch)
+            times = np.atleast_1d(np.asarray(time_d, dtype=np.float64))
+            raise ValueError(
+                f"{what}: days {times.min():g} to {times.max():g} from the epoch lie "
+                f"outside the observer's trajectory, which covers days {first:g} to "
+                f"{last:g} from that epoch; extend the table or move the times"
+            )
+
 
 class GeocentricObserver(AbstractObserver):
     """An observer at the Earth of the Vallado ephemeris.
 
-    The explicit choice for ground-based or Earth-orbit data. The Vallado Earth is
-    heliocentric; the barycentric offset of the Sun
-    (:func:`orbix.observatory.sun_position_barycentric`) is added.
+    The explicit choice for ground-based or Earth-orbit data. The Vallado elements
+    describe the Earth-Moon barycentre, up to 4.7e-5 AU from the geocentre (about
+    5 microarcsec of parallax at 10 pc). They are heliocentric; the barycentric
+    offset of the Sun (:func:`orbix.observatory.sun_position_barycentric`) is added.
+    No time-scale conversion is made: a UTC time read as TDB is about 69 s off,
+    about 1.4e-5 AU along the orbit.
 
     Example:
         >>> from hwoutils.epoch import Epoch
@@ -90,7 +150,7 @@ class PrecomputedObserver(AbstractObserver):
     The table holds barycentric equatorial positions at times in days from its
     own epoch, and is interpolated with a local cubic. Times outside the table
     return NaN (the convention of the halo table); a caller with concrete times
-    checks them on the host with :meth:`covers`.
+    checks them on the host with :meth:`covers` or :meth:`require_covers`.
 
     Attributes:
         times_d: Table times [d] from ``epoch``, strictly increasing, shape ``(n,)``.
@@ -138,19 +198,18 @@ class PrecomputedObserver(AbstractObserver):
         time = jnp.asarray(time_d, dtype=jnp.result_type(time_d, self.times_d))
         return like(shift_d, time) + time
 
-    def covers(self, epoch: Epoch, time_d: ArrayLike) -> bool:
-        """Whether every concrete time lies inside the table, on the host.
+    def span_d(self, epoch: Epoch) -> tuple[float, float]:
+        """First and last table times in days from ``epoch``, on the host.
 
         Args:
-            epoch: Day zero of ``time_d``.
-            time_d: Days from ``epoch``, concrete; any shape.
+            epoch: Day zero of the returned days.
 
         Returns:
-            True when all times lie within the first and last table times.
+            ``(first, last)`` in days from ``epoch``.
         """
-        time = epoch.days_between(self.epoch) + np.asarray(time_d, dtype=np.float64)
+        shift_d = epoch.days_between(self.epoch)
         table = np.asarray(self.times_d, dtype=np.float64)
-        return bool(np.all((time >= table[0]) & (time <= table[-1])))
+        return (float(table[0] - shift_d), float(table[-1] - shift_d))
 
     def position_AU(self, epoch: Epoch, time_d: ArrayLike) -> Array:
         """Interpolated barycentric equatorial position [AU].

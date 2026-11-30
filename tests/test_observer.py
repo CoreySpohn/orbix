@@ -10,6 +10,7 @@ from orbix.observatory import (
     GeocentricObserver,
     L2HaloObserver,
     PrecomputedObserver,
+    orbit,
     sun_position_barycentric,
 )
 
@@ -89,7 +90,9 @@ def test_precomputed_observer_interpolates_across_epochs():
     trajectory itself. Tolerance: physical, 2e-6 AU (300 km), above the cubic
     interpolation error of a 1 AU orbit at daily spacing (1e-8 AU) and float32
     roundoff at 1 AU, below a 0.25 day error in the shift (4e-3 AU). Times off the
-    table are NaN and ``covers`` reports them; bad tables are refused.
+    table are NaN, ``span_d`` is the table shifted to the query epoch, ``covers``
+    reports off-table times and ``require_covers`` names the span; an unbounded
+    observer covers any time; bad tables are refused.
     """
     table_epoch, query_epoch = Epoch(2462502.5), Epoch(2462512.75)
     geocentric = GeocentricObserver()
@@ -102,8 +105,12 @@ def test_precomputed_observer_interpolates_across_epochs():
     want = np.asarray(geocentric.position_AU(query_epoch, days))
     assert got.shape == (2, 2, 3)
     np.testing.assert_allclose(got, want, rtol=0, atol=2e-6)
+    assert table.span_d(query_epoch) == (-10.25, 29.75)
     assert table.covers(query_epoch, days)
     assert not table.covers(query_epoch, 40.0)
+    with pytest.raises(ValueError, match=r"covers days -10\.25 to 29\.75"):
+        table.require_covers(query_epoch, jnp.array([0.0, 40.0]), "probe")
+    assert geocentric.covers(query_epoch, 1e6)
     assert np.all(np.isnan(np.asarray(table.position_AU(query_epoch, 40.0))))
     with pytest.raises(ValueError, match="increasing"):
         PrecomputedObserver(nodes[::-1], table.positions_AU, epoch=table_epoch)
@@ -115,8 +122,10 @@ def test_old_halo_name_is_a_deprecated_alias():
     """Fails if the old public name is removed or stops warning.
 
     Truth source: the deprecation contract, one release with the old name bound
-    to the new class and a DeprecationWarning on access.
+    to the new class and a DeprecationWarning on access, from the package and
+    from the module it was defined in.
     """
-    with pytest.warns(DeprecationWarning, match="L2HaloObserver"):
-        alias = observatory.ObservatoryL2Halo
-    assert alias is L2HaloObserver
+    for module in (observatory, orbit):
+        with pytest.warns(DeprecationWarning, match="L2HaloObserver"):
+            alias = module.ObservatoryL2Halo
+        assert alias is L2HaloObserver
