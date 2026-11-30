@@ -589,12 +589,9 @@ def test_host_clock_conditioning(route, mode, narrow):
         epoch, dates = 0.0, offset
     n = dtype.type(0.017)
     orbit = FrameOrbit(
-        jnp.float32(1),
-        n,
-        dtype.type(0),
-        dtype.type(0),
+        *(jnp.asarray(x, dtype=dtype) for x in (1, n, 0, 0)),
         jnp.array([1, 0, 0, 0], dtype=dtype),
-        dtype.type(epoch),
+        jnp.asarray(epoch, dtype=dtype),
     )
     expected = np.sin(np.float64(n) * offset)
     if route in ("shared", "batched"):
@@ -647,16 +644,16 @@ def test_cartesian_snapshot_epoch(mode, form):
         if form == "typed"
         else expected.tolist()
     )
-    state_dtype = np.dtype("float32") if form == "typed" else dtype
+    state_dtype = dtype
     r = jnp.broadcast_to(
         jnp.array([[0.0, 0.0, 0.0], [1.0, 0.0, 0.0]], dtype=state_dtype), (2, 2, 3)
     )
     v = jnp.broadcast_to(
         jnp.array([[0.0, 0.0, 0.0], [0.0, 0.017, 0.001]], dtype=r.dtype), r.shape
     )
-    stars = Body(jnp.ones(2, dtype=jnp.float32))
-    planets = Body(jnp.full((2, 1), 1e-4, dtype=jnp.float32))
-    frame = SkyFrame(jnp.ones(2, dtype=jnp.float32))
+    stars = Body(jnp.ones(2, dtype=dtype))
+    planets = Body(jnp.full((2, 1), 1e-4, dtype=dtype))
+    frame = SkyFrame(jnp.ones(2, dtype=dtype))
 
     def build(star, planets, frame, r, v):
         return System.from_cartesian(
@@ -735,20 +732,12 @@ def test_classical_wrap_follows_angle_precision(mode):
     orbit = FrameOrbit.from_classical(
         dtype.type(1), 0.2, 0.7, -0.4, -1.1, 0.5, mu_AU3_per_d2=0.0003
     )
-    orbit = FrameOrbit(
-        orbit.a_AU,
-        orbit.n_rad_per_d,
-        jnp.float32(orbit.ex),
-        jnp.float32(orbit.ey),
-        orbit.quat,
-        orbit.epoch_d,
-    )
     convert = FrameOrbit.to_classical
     angles = (jax.jit(convert) if mode == "jit" else convert)(orbit)
     node = angles["W_rad"]
     assert node.dtype == dtype
     assert angles["w_rad"].dtype == dtype
-    assert angles["M0_rad"].dtype == np.float32
+    assert angles["M0_rad"].dtype == dtype
     np.testing.assert_allclose(
         node, 2 * np.pi - 0.4, rtol=float(ulps(16, dtype.type(1))), atol=0
     )

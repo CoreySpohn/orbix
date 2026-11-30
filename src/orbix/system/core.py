@@ -146,12 +146,12 @@ class Body(eqx.Module):
         mass_Msun: Body masses in solar masses, any batch shape.
     """
 
-    mass_Msun: Array = eqx.field(converter=jnp.asarray)
+    mass_Msun: Array = eqx.field(converter=as_float_leaf)
 
 
 def _optional_array(x):
     """Keep None, make anything else an array."""
-    return None if x is None else jnp.asarray(x)
+    return None if x is None else as_float_leaf(x)
 
 
 def _optional_float_leaf(x):
@@ -184,7 +184,7 @@ class SkyFrame(eqx.Module):
             dist_pc, or None.
     """
 
-    dist_pc: Array = eqx.field(converter=jnp.asarray)
+    dist_pc: Array = eqx.field(converter=as_float_leaf)
     epoch: Epoch = eqx.field(static=True, default=Epoch())
     ra_deg: Array | None = eqx.field(converter=_optional_array, default=None)
     dec_deg: Array | None = eqx.field(converter=_optional_array, default=None)
@@ -291,9 +291,9 @@ class Ephemeris(eqx.Module):
             declares this rank and defaults to 0, one system.
     """
 
-    position_AU: Array = eqx.field(converter=jnp.asarray)
-    velocity_AU_per_d: Array = eqx.field(converter=jnp.asarray)
-    dist_pc: Array = eqx.field(converter=jnp.asarray)
+    position_AU: Array = eqx.field(converter=as_float_leaf)
+    velocity_AU_per_d: Array = eqx.field(converter=as_float_leaf)
+    dist_pc: Array = eqx.field(converter=as_float_leaf)
     batch_ndim: dataclasses.InitVar[int] = dataclasses.field(default=0, kw_only=True)
 
     def __post_init__(self, batch_ndim):

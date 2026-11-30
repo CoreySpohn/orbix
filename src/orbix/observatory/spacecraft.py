@@ -11,6 +11,7 @@ import equinox as eqx
 import jax
 import jax.numpy as jnp
 from hwoutils.epoch import Epoch
+from hwoutils.leaves import as_float_leaf
 from hwoutils.precision import like
 from jaxtyping import Array, ArrayLike
 
@@ -73,9 +74,9 @@ class Spacecraft(eqx.Module):
     """
 
     orbit: ObservatoryL2Halo
-    settling_time_d: float = 1.0
-    sun_keepout_min_deg: float = 0.0
-    sun_keepout_max_deg: float = 180.0
+    settling_time_d: Array = eqx.field(default=1.0, converter=as_float_leaf)
+    sun_keepout_min_deg: Array = eqx.field(default=0.0, converter=as_float_leaf)
+    sun_keepout_max_deg: Array = eqx.field(default=180.0, converter=as_float_leaf)
 
     def _is_observable_rel(self, ra_deg, dec_deg, epoch, time_d) -> Array:
         """Broadcast inputs and map the scalar keepout geometry over them."""
