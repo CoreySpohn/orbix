@@ -17,7 +17,6 @@ from jaxtyping import Array, ArrayLike
 
 from orbix.observatory.keepout import is_observable
 from orbix.observatory.observer import AbstractObserver
-from orbix.observatory.solar_system import equat2eclip, sun_position_barycentric
 
 _BISECTION_STEPS = 8
 
@@ -84,13 +83,6 @@ class Spacecraft(eqx.Module):
         """Floating leaves of the orbit, which set the working precision."""
         return jax.tree.leaves(eqx.filter(self.orbit, eqx.is_inexact_array))
 
-    def _position_ecliptic(self, epoch, time_d) -> Array:
-        """Heliocentric ecliptic telescope position [AU], the keepout frame."""
-        heliocentric = self.orbit.position_AU(epoch, time_d) - sun_position_barycentric(
-            epoch, time_d
-        )
-        return equat2eclip(heliocentric)
-
     def _is_observable_rel(self, ra_deg, dec_deg, epoch, time_d) -> Array:
         """Broadcast inputs and map the scalar keepout geometry over them."""
         values = (ra_deg, dec_deg, time_d)
@@ -101,7 +93,7 @@ class Spacecraft(eqx.Module):
 
         def evaluate(r, d, t):
             return is_observable(
-                self._position_ecliptic(epoch, t),
+                self.orbit.position_ecliptic_AU(epoch, t),
                 r,
                 d,
                 epoch,

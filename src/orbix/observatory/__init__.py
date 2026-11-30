@@ -13,7 +13,7 @@ from orbix.observatory.pointing import ecliptic_pointing
 from orbix.observatory.solar_system import (
     parallax_factor_AU,
     sun_ecliptic_longitude_deg,
-    sun_position_barycentric,
+    sun_position_barycentric_AU,
 )
 from orbix.observatory.spacecraft import Observability, Spacecraft
 
@@ -29,7 +29,7 @@ __all__ = [
     "is_observable",
     "parallax_factor_AU",
     "sun_ecliptic_longitude_deg",
-    "sun_position_barycentric",
+    "sun_position_barycentric_AU",
 ]
 
 

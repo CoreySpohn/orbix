@@ -184,13 +184,13 @@ class TestL2HaloObserver:
 
     def test_position_distance(self, obs):
         """Observatory should be ~1.01 AU from Sun (near L2)."""
-        pos = obs.position_ecliptic(_J2000, 0.0)
+        pos = obs.position_ecliptic_AU(_J2000, 0.0)
         dist = jnp.linalg.norm(pos)
         assert 0.98 < float(dist) < 1.05
 
     def test_position_3d(self, obs):
         """Position should be a 3-vector."""
-        pos = obs.position_ecliptic(_J2000, 0.0)
+        pos = obs.position_ecliptic_AU(_J2000, 0.0)
         assert pos.shape == (3,)
 
     def test_period(self, obs):
@@ -204,14 +204,14 @@ class TestL2HaloObserver:
 
     def test_jit_position(self, obs):
         """Position should work with eqx.filter_jit."""
-        f = eqx.filter_jit(obs.position_ecliptic)
+        f = eqx.filter_jit(obs.position_ecliptic_AU)
         pos = f(_J2000, 0.0)
         assert jnp.isfinite(pos).all()
 
     def test_vmap_over_time(self, obs):
         """Vmap over multiple times should work."""
         times = jnp.linspace(0.0, 365.0, 20)
-        positions = jax.vmap(lambda t: obs.position_ecliptic(_J2000, t))(times)
+        positions = jax.vmap(lambda t: obs.position_ecliptic_AU(_J2000, t))(times)
         assert positions.shape == (20, 3)
         assert jnp.isfinite(positions).all()
 
@@ -305,7 +305,7 @@ class TestObservatoryGeometryInvariants:
         The halo orbit moves the telescope off the Sun-Earth line by up to
         about 0.01 AU, shifting the Sun's direction by at most about 0.35 deg.
         """
-        position = jax.vmap(lambda t: obs.position_ecliptic(_EQUINOX, t))(time_d)
+        position = jax.vmap(lambda t: obs.position_ecliptic_AU(_EQUINOX, t))(time_d)
         halo_lon = jnp.degrees(jnp.arctan2(-position[:, 1], -position[:, 0]))
         geo_lon = sun_ecliptic_longitude_deg(_EQUINOX, time_d)
         diff = (halo_lon - geo_lon + 180.0) % 360.0 - 180.0

@@ -12,6 +12,7 @@ from hwoutils.epoch import Epoch
 from hwoutils.testing import ulps
 
 from orbix.observatory import L2HaloObserver, Spacecraft, is_observable
+from orbix.testing import FixedObserver
 
 _EPOCH = Epoch(2460000.0, 575.75)
 _compiled_interval = eqx.filter_jit(Spacecraft.observability)
@@ -136,7 +137,7 @@ def test_spacecraft_delegates_orbit_method():
     orbit = L2HaloObserver.from_default()
     obs = Spacecraft(orbit=orbit)
 
-    pos = obs.orbit.position_ecliptic(_EPOCH, 10.0)
+    pos = obs.orbit.position_ecliptic_AU(_EPOCH, 10.0)
     assert pos.shape == (3,)
 
 
@@ -156,7 +157,7 @@ def test_is_observable_at_matches_scalar_calls(keepout_spacecraft):
             jnp.stack(
                 [
                     is_observable(
-                        obs.orbit.position_ecliptic(_EPOCH, time[k]),
+                        obs.orbit.position_ecliptic_AU(_EPOCH, time[k]),
                         r,
                         dec[k],
                         _EPOCH,
@@ -203,7 +204,7 @@ def test_annual_observability_against_dense_grid(keepout_spacecraft):
     direct = jax.jit(
         jax.vmap(
             lambda t: is_observable(
-                obs.orbit.position_ecliptic(_EPOCH, t),
+                obs.orbit.position_ecliptic_AU(_EPOCH, t),
                 180.0,
                 0.0,
                 _EPOCH,
@@ -299,3 +300,37 @@ def test_observability_jit_and_vmap(keepout_spacecraft):
                     rtol=0,
                     atol=4e-11 / 365.25 if field == "fraction" else 4e-11,
                 )
+
+
+class _EclipticOverride(FixedObserver):
+    """A fixed observer whose keepout-frame position is set apart on purpose."""
+
+    def position_ecliptic_AU(self, epoch, time_d):
+        """+1 AU on the ecliptic x axis, wherever ``at_AU`` puts the observer."""
+        one = jnp.ones_like(jnp.asarray(time_d, dtype=self.at_AU.dtype))
+        zero = jnp.zeros_like(one)
+        return jnp.stack([one, zero, zero], axis=-1)
+
+
+def test_keepout_reads_the_observer_ecliptic_position():
+    """Fails if Spacecraft rebuilds the keepout position instead of asking the orbit.
+
+    Truth: the observer owns its heliocentric ecliptic position, so an override
+    of ``position_ecliptic_AU`` is what the keepout sees. Placed there at
+    +1 AU on the ecliptic x axis, the telescope sees the target at RA = Dec = 0
+    (ecliptic direction +x) at 180 deg from the Sun: observable outside a
+    45 deg keepout. Rebuilt from ``position_AU`` (-1 AU on x) the telescope
+    would see the target next to the Sun (elongation near 0): blocked. Booleans
+    exact; the angle within 0.1 deg of 180, above the float32 resolution of an
+    arccos near -1 (sqrt(2 eps), 0.03 deg) and far from 0.
+    """
+    observer = _EclipticOverride(jnp.array([-1.0, 0.0, 0.0]))
+    craft = Spacecraft(orbit=observer, sun_keepout_min_deg=45.0)
+    times = jnp.array([0.0, 10.0])
+    np.testing.assert_array_equal(
+        craft.is_observable_at(0.0, 0.0, _EPOCH, times), [True, True]
+    )
+    window = craft.observability(0.0, 0.0, _EPOCH, 0.0, 10.0, n_samples=2)
+    assert bool(window.all)
+    elongation = observer.solar_elongation_deg(0.0, 0.0, _EPOCH, 0.0)
+    np.testing.assert_allclose(elongation, 180.0, rtol=0, atol=0.1)

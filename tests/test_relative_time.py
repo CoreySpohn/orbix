@@ -57,7 +57,7 @@ def test_positions_match_base_code():
         epoch = _EPOCHS[rec["epoch"]]
         obs = L2HaloObserver.from_default(halo_start_day=rec["halo_start_d"])
         for got, want in (
-            (obs.position_ecliptic(epoch, rec["time_d"]), rec["halo"]),
+            (obs.position_ecliptic_AU(epoch, rec["time_d"]), rec["halo"]),
             (earth_position_ecliptic(epoch, rec["time_d"]), rec["earth"]),
         ):
             want = np.asarray(want)
@@ -152,13 +152,13 @@ def test_x32_positions_agree_with_x64_truth(tmp_path):
         "bundled": L2HaloObserver.from_default(),
         "fast": L2HaloObserver.from_npz(fast_path),
     }
-    assert observatories["fast"].position_ecliptic(_LATE_ODD, 1.0).dtype == (
+    assert observatories["fast"].position_ecliptic_AU(_LATE_ODD, 1.0).dtype == (
         jnp.float32
     )
     for rec in points:
         epoch, t = epochs[rec["epoch"]], rec["time_d"]
         for got, want in (
-            (observatories[rec["halo"]].position_ecliptic(epoch, t), "position"),
+            (observatories[rec["halo"]].position_ecliptic_AU(epoch, t), "position"),
             (earth_position_ecliptic(epoch, t), "earth"),
         ):
             err = np.abs(np.asarray(got, dtype=np.float64) - rec[want]).max()

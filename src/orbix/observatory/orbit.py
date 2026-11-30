@@ -24,12 +24,11 @@ from hwoutils.epoch import Epoch
 from hwoutils.precision import like
 from jaxtyping import Array, ArrayLike
 
-from orbix.observatory.keepout import body_angle_deg
 from orbix.observatory.observer import AbstractObserver
 from orbix.observatory.solar_system import (
     earth_position_ecliptic,
     eclip2equat,
-    sun_position_barycentric,
+    sun_position_barycentric_AU,
 )
 
 
@@ -79,9 +78,9 @@ class L2HaloObserver(AbstractObserver):
 
     An observer (:class:`orbix.observatory.AbstractObserver`) that stores the
     halo orbit state and provides JIT-compatible methods for position and
-    geometry queries. :meth:`position_AU` is barycentric equatorial, the frame
-    of parallax; :meth:`position_ecliptic` is heliocentric ecliptic, the frame
-    of the keepout geometry.
+    geometry queries. :meth:`position_AU` is barycentric ICRS, the frame of
+    parallax; :meth:`position_ecliptic_AU` is heliocentric ecliptic, the frame
+    of the keepout geometry, here in closed form.
 
     The orbit is parameterized as a periodic interpolation of a ~6-month halo
     around the Sun-Earth L2 point.
@@ -97,7 +96,7 @@ class L2HaloObserver(AbstractObserver):
     Example:
         >>> obs = L2HaloObserver.from_default()
         >>> epoch = Epoch(2400000.5, 60000.0)
-        >>> pos = obs.position_ecliptic(epoch, 10.0)  # AU, shape (3,)
+        >>> pos = obs.position_ecliptic_AU(epoch, 10.0)  # AU, shape (3,)
     """
 
     t_yr: Array
@@ -194,18 +193,28 @@ class L2HaloObserver(AbstractObserver):
         phase_d = (self._phase0_d(epoch) + time_d % period_d) % period_d
         return days_to_years(phase_d)
 
-    def position_ecliptic(self, epoch: Epoch, time_d: ArrayLike) -> jnp.ndarray:
-        """Heliocentric ecliptic position of the telescope at ``time_d`` from ``epoch``.
+    def position_ecliptic_AU(self, epoch: Epoch, time_d: ArrayLike) -> Array:
+        """Heliocentric ecliptic position of the telescope [AU], in closed form.
+
+        Overrides the derivation from :meth:`position_AU`, which is built from
+        this one: the halo vector rotated by the Earth's ecliptic longitude.
 
         Args:
             epoch: Static day zero of ``time_d`` (close over it or mark it
                 static under ``jax.jit``); the time scale is not converted.
-            time_d: Days from ``epoch``, scalar; vmap over times.
+            time_d: Days from ``epoch``; any shape.
 
         Returns:
-            Position vector in heliocentric ecliptic frame (AU), shape ``(3,)``.
+            Position [AU], shape ``time_d.shape + (3,)``, heliocentric J2000
+            ecliptic.
         """
-        time_d = jnp.asarray(time_d, dtype=jnp.result_type(time_d, self.t_yr))
+        time = jnp.asarray(time_d, dtype=jnp.result_type(time_d, self.t_yr))
+        return jnp.vectorize(
+            lambda d: self._halo_ecliptic(epoch, d), signature="()->(3)"
+        )(time)
+
+    def _halo_ecliptic(self, epoch: Epoch, time_d: Array) -> Array:
+        """Heliocentric ecliptic position at one scalar ``time_d`` [AU], shape (3,)."""
         t_halo = self._halo_time(epoch, time_d)
 
         r_halo_x, r_halo_y, r_halo_z = interpax.interp1d(
@@ -243,11 +252,11 @@ class L2HaloObserver(AbstractObserver):
         return jnp.array([x, y, z])
 
     def position_AU(self, epoch: Epoch, time_d: ArrayLike) -> Array:
-        """Barycentric equatorial position of the telescope [AU].
+        """Barycentric ICRS position of the telescope [AU].
 
-        The heliocentric ecliptic halo position (:meth:`position_ecliptic`),
+        The heliocentric ecliptic halo position (:meth:`position_ecliptic_AU`),
         rotated to the equatorial ICRS axes, plus the Sun's offset from the
-        barycentre (:func:`orbix.observatory.sun_position_barycentric`).
+        barycentre (:func:`orbix.observatory.sun_position_barycentric_AU`).
 
         Args:
             epoch: Static day zero of ``time_d``.
@@ -257,31 +266,8 @@ class L2HaloObserver(AbstractObserver):
             Position [AU], shape ``time_d.shape + (3,)``, barycentric ICRS.
         """
         time = jnp.asarray(time_d, dtype=jnp.result_type(time_d, self.t_yr))
-        heliocentric = jnp.vectorize(
-            lambda d: eclip2equat(self.position_ecliptic(epoch, d)),
-            signature="()->(3)",
-        )(time)
-        return heliocentric + sun_position_barycentric(epoch, time)
-
-    def solar_elongation_deg(
-        self, ra_deg: ArrayLike, dec_deg: ArrayLike, epoch: Epoch, time_d: ArrayLike
-    ) -> Array:
-        """Solar elongation: Sun-target angle as seen from the telescope.
-
-        This is not the helioecliptic longitude that indexes the zodiacal-light
-        tables; for that use :func:`orbix.observatory.ecliptic_pointing`.
-
-        Args:
-            ra_deg: Target right ascension [deg], J2000.
-            dec_deg: Target declination [deg], J2000.
-            epoch: Static day zero of ``time_d``.
-            time_d: Days from ``epoch``. Scalar; vmap over arrays.
-
-        Returns:
-            Solar elongation in degrees, [0, 180].
-        """
-        obs_pos = self.position_ecliptic(epoch, time_d)
-        return body_angle_deg(obs_pos, jnp.zeros_like(obs_pos), ra_deg, dec_deg)
+        heliocentric = eclip2equat(self.position_ecliptic_AU(epoch, time))
+        return heliocentric + sun_position_barycentric_AU(epoch, time)
 
 
 def __getattr__(name):

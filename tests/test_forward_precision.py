@@ -26,14 +26,14 @@ from orbix.observatory import (
     is_observable,
     parallax_factor_AU,
     sun_ecliptic_longitude_deg,
-    sun_position_barycentric,
+    sun_position_barycentric_AU,
 )
 from orbix.observatory.keepout import target_ecliptic_direction
 from orbix.observatory.solar_system import (
     _rot1,
     _rot3,
     earth_position_ecliptic,
-    earth_position_equatorial,
+    earth_position_equatorial_AU,
     eclip2equat,
     equat2eclip,
     equatorial_to_ecliptic_deg,
@@ -446,8 +446,8 @@ def cases(geometry):
             (day,),
             128,
         ),
-        "earth_position_equatorial": (
-            partial(earth_position_equatorial, _EPOCH),
+        "earth_position_equatorial_AU": (
+            partial(earth_position_equatorial_AU, _EPOCH),
             (day,),
             128,
         ),
@@ -478,13 +478,13 @@ def cases(geometry):
             (position, ra, dec, day),
             16,
         ),
-        "L2HaloObserver.position_ecliptic": (
-            lambda h, t: h.position_ecliptic(_EPOCH, t),
+        "L2HaloObserver.position_ecliptic_AU": (
+            lambda h, t: h.position_ecliptic_AU(_EPOCH, t),
             (halo, day),
             128,
         ),
-        "L2HaloObserver.position_ecliptic.custom": (
-            lambda h, t: h.position_ecliptic(_EPOCH, t),
+        "L2HaloObserver.position_ecliptic_AU.custom": (
+            lambda h, t: h.position_ecliptic_AU(_EPOCH, t),
             (g["custom_halo"], day),
             128,
         ),
@@ -510,8 +510,8 @@ def cases(geometry):
             (platform, ra, dec, time),
             128,
         ),
-        "sun_position_barycentric": (
-            partial(sun_position_barycentric, _EPOCH),
+        "sun_position_barycentric_AU": (
+            partial(sun_position_barycentric_AU, _EPOCH),
             (time,),
             128,
         ),
@@ -528,6 +528,11 @@ def cases(geometry):
         ),
         "PrecomputedObserver.position_AU": (
             lambda p, t: p.position_AU(_EPOCH, t),
+            (g["table"], time),
+            128,
+        ),
+        "PrecomputedObserver.position_ecliptic_AU": (
+            lambda p, t: p.position_ecliptic_AU(_EPOCH, t),
             (g["table"], time),
             128,
         ),
@@ -586,15 +591,16 @@ def cases(geometry):
     ThieleInnesChart.to_orbit ThieleInnesChart.from_orbit
     equat2eclip eclip2equat
     equatorial_to_ecliptic_deg planet_position_ecliptic planet_position_equatorial
-    earth_position_ecliptic earth_position_equatorial sun_ecliptic_longitude_deg
+    earth_position_ecliptic earth_position_equatorial_AU sun_ecliptic_longitude_deg
     ecliptic_pointing target_ecliptic_direction body_angle_deg is_observable
     ecliptic_pointing.host_sky body_angle_deg.host_sky
-    L2HaloObserver.position_ecliptic L2HaloObserver.solar_elongation_deg
-    L2HaloObserver.position_ecliptic.custom
+    L2HaloObserver.position_ecliptic_AU L2HaloObserver.solar_elongation_deg
+    L2HaloObserver.position_ecliptic_AU.custom
     Spacecraft.is_observable_at Spacecraft.observability
     Spacecraft.is_observable_at.host_sky Spacecraft.observability.host_interval
-    sun_position_barycentric parallax_factor_AU GeocentricObserver.position_AU
-    L2HaloObserver.position_AU PrecomputedObserver.position_AU SkyFrame.parallax_factor
+    sun_position_barycentric_AU parallax_factor_AU GeocentricObserver.position_AU
+    L2HaloObserver.position_AU PrecomputedObserver.position_AU
+    PrecomputedObserver.position_ecliptic_AU SkyFrame.parallax_factor
     """.split(),
 )
 def test_forward_precision(entry, cases):

@@ -4,15 +4,18 @@ import jax.numpy as jnp
 import numpy as np
 import pytest
 from hwoutils.epoch import Epoch
+from hwoutils.testing import ulps
 
 import orbix.observatory as observatory
 from orbix.observatory import (
+    AbstractObserver,
     GeocentricObserver,
     L2HaloObserver,
     PrecomputedObserver,
     orbit,
-    sun_position_barycentric,
+    sun_position_barycentric_AU,
 )
+from orbix.observatory.solar_system import earth_position_ecliptic
 
 # Barycentric ICRS positions [AU] of the Sun and the Earth at three TDB Julian
 # dates spanning one Jupiter period (2025-01-01, 2030-12-06, 2036-11-09), from
@@ -47,7 +50,7 @@ def test_barycentre_and_earth_match_the_reference_ephemeris(index):
     below the 1.5e-3 to 7.7e-3 AU solar offset at these dates.
     """
     epoch = Epoch(_REFERENCE_JD[index])
-    sun = np.asarray(sun_position_barycentric(epoch, 0.0))
+    sun = np.asarray(sun_position_barycentric_AU(epoch, 0.0))
     np.testing.assert_allclose(sun, _SUN_AU[index], rtol=0, atol=_SUN_TOL_AU)
     earth = np.asarray(GeocentricObserver().position_AU(epoch, 0.0))
     np.testing.assert_allclose(earth, _EARTH_AU[index], rtol=0, atol=_EARTH_TOL_AU)
@@ -70,7 +73,7 @@ def test_halo_observer_sits_near_l2_on_the_anti_sun_line():
     halo = L2HaloObserver.from_default()
     earth = GeocentricObserver().position_AU(epoch, days)
     offset = np.asarray(halo.position_AU(epoch, days) - earth)
-    heliocentric = np.asarray(earth - sun_position_barycentric(epoch, days))
+    heliocentric = np.asarray(earth - sun_position_barycentric_AU(epoch, days))
     anti_sun = heliocentric / np.linalg.norm(heliocentric, axis=-1, keepdims=True)
     along = np.sum(offset * anti_sun, axis=-1)
     across = np.linalg.norm(offset - along[:, None] * anti_sun, axis=-1)
@@ -116,6 +119,35 @@ def test_precomputed_observer_interpolates_across_epochs():
         PrecomputedObserver(nodes[::-1], table.positions_AU, epoch=table_epoch)
     with pytest.raises(ValueError, match="shape"):
         PrecomputedObserver(nodes, table.positions_AU[:, :2], epoch=table_epoch)
+
+
+@pytest.mark.parametrize("which", ["halo", "geocentric"])
+def test_ecliptic_position_is_the_barycentric_one_less_the_sun(which):
+    """Fails if the keepout-frame position is not the parallax-frame one moved.
+
+    Truth: exact algebra. The heliocentric ecliptic position is ``position_AU``
+    less the Sun's barycentric offset, rotated to the J2000 ecliptic. The halo's
+    closed-form override must equal that derivation, and the derivation for the
+    Earth must equal the Vallado heliocentric ecliptic Earth, at 97 days over
+    1200 d. Adding the Sun instead of subtracting it moves either by up to
+    0.02 AU. Tolerance basis: floating-point, 8 roundings at 1 AU (two
+    three-term rotations, the Sun added and taken away); measured at most 1 ULP
+    in both lanes.
+    """
+    epoch = Epoch(2462502.5)
+    days = jnp.linspace(-400.0, 800.0, 97)
+    if which == "halo":
+        halo = L2HaloObserver.from_default()
+        want = halo.position_ecliptic_AU(epoch, days)
+        got = AbstractObserver.position_ecliptic_AU(halo, epoch, days)
+    else:
+        want = jnp.vectorize(
+            lambda d: earth_position_ecliptic(epoch, d), signature="()->(3)"
+        )(days)
+        got = GeocentricObserver().position_ecliptic_AU(epoch, days)
+    assert got.shape == (97, 3)
+    unit = jnp.ones((), dtype=got.dtype)
+    np.testing.assert_allclose(got, want, rtol=0, atol=float(ulps(8, unit)))
 
 
 def test_old_halo_name_is_a_deprecated_alias():

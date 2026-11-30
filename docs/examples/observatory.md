@@ -47,12 +47,12 @@ print(spacecraft.is_observable_at(ra_deg, dec_deg, epoch, time_d))
 ```
 
 The telescope position on its halo orbit takes the same two arguments, an epoch
-and days from it. `position_ecliptic` returns the heliocentric ecliptic position in
+and days from it. `position_ecliptic_AU` returns the heliocentric ecliptic position in
 AU, the frame of the keepout geometry; `position_AU` returns the position relative to
 the solar system barycentre on the ICRS axes, the frame of parallax.
 
 ```{code-cell} ipython3
-print(spacecraft.orbit.position_ecliptic(epoch, 91.0))
+print(spacecraft.orbit.position_ecliptic_AU(epoch, 91.0))
 print(spacecraft.orbit.position_AU(epoch, 91.0))
 ```
 

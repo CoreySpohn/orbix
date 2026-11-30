@@ -119,7 +119,7 @@ class TestL2HaloOrbit:
         Differences arise from interpax vs scipy interpolation and
         Vallado vs JPL Earth position.
         """
-        r_orbix = np.array(orbix_obs.position_ecliptic(_MJD_EPOCH, float(mjd)))
+        r_orbix = np.array(orbix_obs.position_ecliptic_AU(_MJD_EPOCH, float(mjd)))
 
         t = Time(np.array([mjd]), format="mjd", scale="tai")
         r_exo = exo_obs.orbit(t, eclip=True).to_value(u.AU)[0]
@@ -134,7 +134,7 @@ class TestL2HaloOrbit:
     def test_orbit_distance_from_sun(self, orbix_obs):
         """Observatory should be ~1.01 AU from Sun."""
         for mjd in [60575.25, 60600.0, 60700.0, 60800.0]:
-            r = np.array(orbix_obs.position_ecliptic(_MJD_EPOCH, float(mjd)))
+            r = np.array(orbix_obs.position_ecliptic_AU(_MJD_EPOCH, float(mjd)))
             dist = np.linalg.norm(r)
             assert 0.99 < dist < 1.03, f"Distance = {dist} AU at MJD {mjd}"
 
