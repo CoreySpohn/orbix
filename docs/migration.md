@@ -44,7 +44,7 @@ orbix 5.0 changes the order of raw state rows, corrects the sky axes of
 * The broken predict/pdet functions and the `discrete_e` factory were removed
   (they did not work correctly and had no working callers).
 
-# Migrating from 5.0
+# Migrating from 5.0 to 6.0
 
 * The Kepler solvers (`Markley`, `Halley`, `Grid`, `AbstractKeplerSolver`) and the
   non-singular `kepler` function are no longer re-exported by `orbix.system`.
@@ -61,7 +61,7 @@ orbix 5.0 changes the order of raw state rows, corrects the sky axes of
   ra_rad, dec_rad, mjd)` is `body_angle_deg(obs_pos, body_pos, ra_deg, dec_deg)`, and
   `is_observable` takes `ra_deg` and `dec_deg`.
 
-# Migrating from 6.0
+# Migrating from 6.0 to 7.0
 
 * `orbix.observatory.Observatory` is `orbix.observatory.Spacecraft`, and its module is
   `orbix.observatory.spacecraft` (the old module path no longer imports). Fields, defaults and
@@ -84,11 +84,38 @@ orbix 5.0 changes the order of raw state rows, corrects the sky axes of
   `L2HaloObserver` the halo orbit, and `PrecomputedObserver(time_d, position_AU, epoch=...)`
   a tabulated mission ephemeris. `sun_position_barycentric(epoch, time_d)` is the Sun's
   offset from the barycentre that every observer includes.
-* `parallax_factor_AU(ra_deg, dec_deg, observer_AU)` is a pure projection of a given
-  barycentric position; the `epoch` and `time_d` arguments and the Earth fallback are
-  removed. `SkyFrame.parallax_factor(time_d, observer)` takes an observer, a required
-  argument, and asks it for the position at the frame's own epoch. The `observer_AU=`
-  keyword is removed. To reproduce the old geocentric numbers pass `GeocentricObserver()`;
-  they still move by the barycentric offset of the Sun, up to about 0.01 AU.
+* The parallax reads are new in 7.0, so 6.0 code has nothing to migrate for them; the
+  `parallax_factor_au` spelling, its `epoch` and `time_d` arguments and the `observer_AU=`
+  keyword appeared only in pre-release builds. `parallax_factor_AU(ra_deg, dec_deg,
+  observer_AU)` is a pure projection of a given barycentric position, and
+  `SkyFrame.parallax_factor(time_d, observer)` takes a required observer and asks it for
+  the position at the frame's own epoch, so every parallax names the trajectory that saw
+  it. `GeocentricObserver()` gives the Earth; its positions include the barycentric offset
+  of the Sun, up to about 0.01 AU.
 * `Spacecraft.orbit` is any `AbstractObserver`. The keepout geometry takes the heliocentric
   position from the observer's barycentric one.
+* `SkyFrame.dist_pc`, `ra_deg` and `dec_deg` are floating leaves at the working precision,
+  so one sky frame has one dtype; an integer distance such as `SkyFrame(10)` was an integer
+  array and is now a float.
+
+```text
+# 6.0
+from orbix.observatory import Observatory, ObservatoryL2Halo
+
+orbit = ObservatoryL2Halo.from_default()
+observatory = Observatory(orbit=orbit, keepout_min_deg=45.0)
+```
+
+```python
+import jax.numpy as jnp
+
+from orbix.observatory import GeocentricObserver, L2HaloObserver, Spacecraft
+from orbix.system import SkyFrame
+
+orbit = L2HaloObserver.from_default()
+spacecraft = Spacecraft(orbit=orbit, sun_keepout_min_deg=45.0)
+
+# New in 7.0: a parallax read names its observer.
+frame = SkyFrame(10.0, ra_deg=120.0, dec_deg=-30.0)
+p_east, p_north = frame.parallax_factor(jnp.array([0.0, 91.0]), GeocentricObserver())
+```
