@@ -429,7 +429,7 @@ def sun_ecliptic_longitude_deg(epoch: Epoch, time_d: ArrayLike) -> Array:
 # ---------------------------------------------------------------------------
 
 
-def parallax_factor_au(
+def parallax_factor_AU(
     ra_deg: ArrayLike,
     dec_deg: ArrayLike,
     epoch: Epoch,
@@ -466,8 +466,7 @@ def parallax_factor_au(
     time = jnp.asarray(time_d)
     if observer_AU is None:
         observer = jnp.vectorize(
-            lambda d: eclip2equat(_planet_position_ecliptic_rel("Earth", epoch, d)),
-            signature="()->(3)",
+            lambda d: earth_position_equatorial(epoch, d), signature="()->(3)"
         )(time)
     else:
         observer = jnp.asarray(observer_AU)
