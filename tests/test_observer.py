@@ -128,6 +128,30 @@ def test_precomputed_observer_interpolates_across_epochs():
         PrecomputedObserver(nodes, table.positions_AU[:, :2], epoch=table_epoch)
 
 
+def test_precomputed_observer_covers_exactly_where_the_lookup_is_finite():
+    """Fails if ``covers`` accepts a span end that the lookup rounds off the table.
+
+    Truth: the lookup adds the epoch shift to the time at the table precision, so
+    a span end computed in float64 can land one unit past the last table time,
+    where the position is NaN. At both ends of the span, from 64 query epochs a
+    fraction of a day apart, ``covers`` must be True exactly where the position
+    is finite. Exact (Boolean), in either precision lane.
+    """
+    table_epoch = Epoch(2462502.5)
+    nodes = jnp.linspace(-3.3, 1000.7, 400)
+    table = PrecomputedObserver(
+        nodes, GeocentricObserver().position_AU(table_epoch, nodes), epoch=table_epoch
+    )
+    finite = []
+    for k in range(64):
+        query_epoch = Epoch(2462502.5 + 0.7371 * k - 23.29)
+        for end in table.span_d(query_epoch):
+            position = np.asarray(table.position_AU(query_epoch, end))
+            finite.append(bool(np.all(np.isfinite(position))))
+            assert table.covers(query_epoch, end) == finite[-1], (k, end)
+    assert any(finite)
+
+
 @pytest.mark.parametrize("which", ["halo", "geocentric"])
 def test_ecliptic_position_is_the_barycentric_one_less_the_sun(which):
     """Fails if the keepout-frame position is not the parallax-frame one moved.
