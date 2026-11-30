@@ -162,24 +162,32 @@ def test_valid_aliases_all_satisfy_the_boundary_value_problem():
     and their upstream f/g velocity expressions.
     """
     r1, _, r2, _, tof, long_way = _two_epoch_fixture(dM=1.6, n_rev=3)
-    n_valid = 0
-    for N in range(9):
-        for high in (False, True):
-            v1_l, v2_l, valid = lambert_solve(r1, r2, tof, MU, N, long_way, high)
-            if not bool(valid):
-                continue
-            n_valid += 1
-            tof_back, bound = _implied_tof(r1, v1_l, r2, v2_l, MU, N)
-            assert jnp.allclose(tof_back, tof, rtol=0, atol=bound)
-            h1 = jnp.cross(r1, v1_l)
-            h2 = jnp.cross(r2, v2_l)
-            assert jnp.allclose(h1, h2, rtol=0, atol=ulps(8, jnp.linalg.norm(h1)))
-    assert n_valid > 2
-    invalid_count = 0
-    for high in (False, True):
-        _, _, valid = lambert_solve(r1, r2, tof, MU, 30, long_way, high)
-        invalid_count += int(not bool(valid))
-    assert invalid_count == 2
+
+    # One compiled program over every (N, branch) family: N = 0..8, then
+    # N = 30, which no time of flight this short reaches on either branch.
+    @jax.jit
+    @jax.vmap
+    def alias(N, high):
+        v1_l, v2_l, valid = lambert_solve(r1, r2, tof, MU, N, long_way, high)
+        tof_back, tof_bound = _implied_tof(r1, v1_l, r2, v2_l, MU, N)
+        h1 = jnp.cross(r1, v1_l)
+        h2 = jnp.cross(r2, v2_l)
+        return {
+            "valid": valid,
+            "tof_err": jnp.abs(tof_back - tof),
+            "tof_bound": tof_bound,
+            "h_err": jnp.max(jnp.abs(h1 - h2)),
+            "h_bound": ulps(8, jnp.linalg.norm(h1)),
+        }
+
+    n_revs = jnp.array([*np.repeat(np.arange(9), 2), 30, 30])
+    highs = jnp.array([False, True] * 10)
+    out = {k: np.asarray(v) for k, v in alias(n_revs, highs).items()}
+    ok = out["valid"][:18]
+    assert ok.sum() > 2
+    assert np.all(out["tof_err"][:18][ok] <= out["tof_bound"][:18][ok])
+    assert np.all(out["h_err"][:18][ok] <= out["h_bound"][:18][ok])
+    assert not out["valid"][18:].any()
 
 
 def test_long_way_flips_orbit_normal():
