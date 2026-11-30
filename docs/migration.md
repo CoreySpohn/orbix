@@ -67,10 +67,28 @@ orbix 5.0 changes the order of raw state rows, corrects the sky axes of
   `orbix.observatory.spacecraft` (the old module path no longer imports). Fields, defaults and
   methods are unchanged; replace the name in imports and constructors, for example
   `Spacecraft(orbit=orbit, sun_keepout_min_deg=45.0)`. `Observability` is imported from
-  `orbix.observatory`. The subpackage keeps the name `orbix.observatory`, and `ObservatoryL2Halo`
-  keeps its name. `optixstuff.Observatory` is the hardware model of the stack and is unrelated.
+  `orbix.observatory`. The subpackage keeps the name `orbix.observatory`.
+  `optixstuff.Observatory` is the hardware model of the stack and is unrelated.
   The change gives the stack one class named `Observatory`.
 * `Spacecraft.keepout_min_deg` and `keepout_max_deg` are renamed `sun_keepout_min_deg`
   and `sun_keepout_max_deg`, since they limit the angle to the Sun. The old keywords are
   removed without aliases: `Spacecraft(orbit=orbit, keepout_min_deg=45.0)` becomes
   `Spacecraft(orbit=orbit, sun_keepout_min_deg=45.0)`.
+* `ObservatoryL2Halo` is `orbix.observatory.L2HaloObserver`, a subclass of the new
+  `AbstractObserver`. The old name still imports from `orbix.observatory` with a
+  `DeprecationWarning` and will be removed in the next major release. Its methods are
+  unchanged, and it gains `position_AU(epoch, time_d)`.
+* An observer is a trajectory with one method, `position_AU(epoch, time_d)`: the position
+  relative to the solar system barycentre on the ICRS axes, in AU, shape
+  `time_d.shape + (3,)`. `GeocentricObserver()` is the Earth of the Vallado ephemeris,
+  `L2HaloObserver` the halo orbit, and `PrecomputedObserver(time_d, position_AU, epoch=...)`
+  a tabulated mission ephemeris. `sun_position_barycentric(epoch, time_d)` is the Sun's
+  offset from the barycentre that every observer includes.
+* `parallax_factor_AU(ra_deg, dec_deg, observer_AU)` is a pure projection of a given
+  barycentric position; the `epoch` and `time_d` arguments and the Earth fallback are
+  removed. `SkyFrame.parallax_factor(time_d, observer)` takes an observer, a required
+  argument, and asks it for the position at the frame's own epoch. The `observer_AU=`
+  keyword is removed. To reproduce the old geocentric numbers pass `GeocentricObserver()`;
+  they still move by the barycentric offset of the Sun, up to about 0.01 AU.
+* `Spacecraft.orbit` is any `AbstractObserver`. The keepout geometry takes the heliocentric
+  position from the observer's barycentric one.

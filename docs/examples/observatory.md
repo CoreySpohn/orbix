@@ -30,7 +30,7 @@ import jax
 import jax.numpy as jnp
 from hwoutils.epoch import Epoch
 
-from orbix.observatory import Spacecraft, ObservatoryL2Halo
+from orbix.observatory import Spacecraft, L2HaloObserver
 
 jax.config.update("jax_enable_x64", True)
 
@@ -38,7 +38,7 @@ epoch = Epoch(2462502.5)  # 2030-01-01, the day that time_d counts from
 ra_deg, dec_deg = 101.287, -16.716  # Sirius
 
 spacecraft = Spacecraft(
-    orbit=ObservatoryL2Halo.from_default(),
+    orbit=L2HaloObserver.from_default(),
     sun_keepout_min_deg=45.0,
     sun_keepout_max_deg=180.0,
 )
@@ -47,10 +47,13 @@ print(spacecraft.is_observable_at(ra_deg, dec_deg, epoch, time_d))
 ```
 
 The telescope position on its halo orbit takes the same two arguments, an epoch
-and days from it, and returns the heliocentric ecliptic position in AU.
+and days from it. `position_ecliptic` returns the heliocentric ecliptic position in
+AU, the frame of the keepout geometry; `position_AU` returns the position relative to
+the solar system barycentre on the ICRS axes, the frame of parallax.
 
 ```{code-cell} ipython3
 print(spacecraft.orbit.position_ecliptic(epoch, 91.0))
+print(spacecraft.orbit.position_AU(epoch, 91.0))
 ```
 
 The keepout limits are solar elongations: the target must lie at least

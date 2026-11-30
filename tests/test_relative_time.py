@@ -18,7 +18,7 @@ from hwoutils.leaves import check_tree
 from hwoutils.numerics import roundoff
 from hwoutils.testing import precision_pair
 
-from orbix.observatory import ObservatoryL2Halo, Spacecraft, sun_ecliptic_longitude_deg
+from orbix.observatory import L2HaloObserver, Spacecraft, sun_ecliptic_longitude_deg
 from orbix.observatory.orbit import epoch_mjd
 from orbix.observatory.solar_system import earth_position_ecliptic
 
@@ -55,7 +55,7 @@ def test_positions_match_base_code():
     """
     for rec in _REFERENCE["positions"]:
         epoch = _EPOCHS[rec["epoch"]]
-        obs = ObservatoryL2Halo.from_default(halo_start_day=rec["halo_start_d"])
+        obs = L2HaloObserver.from_default(halo_start_day=rec["halo_start_d"])
         for got, want in (
             (obs.position_ecliptic(epoch, rec["time_d"]), rec["halo"]),
             (earth_position_ecliptic(epoch, rec["time_d"]), rec["earth"]),
@@ -83,7 +83,7 @@ def test_observability_mask_matches_base_code():
     from the 45 deg edge; the stored set has no point nearer than 0.66 deg, so the
     margin excludes nothing, and both outcomes occur.
     """
-    obs = Spacecraft(ObservatoryL2Halo.from_default(), sun_keepout_min_deg=45.0)
+    obs = Spacecraft(L2HaloObserver.from_default(), sun_keepout_min_deg=45.0)
     kept = 0
     seen = set()
     for name, epoch in _EPOCHS.items():
@@ -113,7 +113,7 @@ def _fast_halo(tmp_path):
     would hide a phase error of a day. The stored reference was made from this
     same table.
     """
-    period_yr = ObservatoryL2Halo.from_default().period_yr
+    period_yr = L2HaloObserver.from_default().period_yr
     t = np.linspace(0.0, period_yr, 1001)
     ang = 2.0 * np.pi * t / period_yr
     r = 0.49 * np.stack([np.cos(ang), np.sin(ang), 0.1 * np.cos(ang)], axis=1)
@@ -149,8 +149,8 @@ def test_x32_positions_agree_with_x64_truth(tmp_path):
     assert len(points) == 40
     worst = 0.0
     observatories = {
-        "bundled": ObservatoryL2Halo.from_default(),
-        "fast": ObservatoryL2Halo.from_npz(fast_path),
+        "bundled": L2HaloObserver.from_default(),
+        "fast": L2HaloObserver.from_npz(fast_path),
     }
     assert observatories["fast"].position_ecliptic(_LATE_ODD, 1.0).dtype == (
         jnp.float32
@@ -221,7 +221,7 @@ def test_halo_has_no_python_number_or_wrong_dtype_leaf(precision):
     float32. The Python numbers are static fields; the interpolators are the
     only leaves.
     """
-    obs = ObservatoryL2Halo.from_default()
+    obs = L2HaloObserver.from_default()
     assert check_tree(obs) == ()
     leaves = jax.tree_util.tree_leaves(eqx.filter(obs, eqx.is_array))
     assert leaves and all(leaf.dtype == precision for leaf in leaves)

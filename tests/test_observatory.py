@@ -13,7 +13,7 @@ from hypothesis import strategies as st
 from hypothesis.extra.numpy import arrays
 
 from orbix.observatory import (
-    ObservatoryL2Halo,
+    L2HaloObserver,
     ecliptic_pointing,
     is_observable,
     sun_ecliptic_longitude_deg,
@@ -174,13 +174,13 @@ class TestSolarSystemEphemerides:
 # ============================================================================
 
 
-class TestObservatoryL2Halo:
+class TestL2HaloObserver:
     """Test L2 halo orbit module."""
 
     @pytest.fixture
     def obs(self):
         """Default L2 halo observatory fixture."""
-        return ObservatoryL2Halo.from_default()
+        return L2HaloObserver.from_default()
 
     def test_position_distance(self, obs):
         """Observatory should be ~1.01 AU from Sun (near L2)."""
@@ -248,7 +248,7 @@ class TestObservatoryGeometryInvariants:
     @pytest.fixture
     def obs(self):
         """Default L2 halo observatory at the bundled equinox."""
-        return ObservatoryL2Halo.from_default()
+        return L2HaloObserver.from_default()
 
     @pytest.fixture
     def time_d(self):
