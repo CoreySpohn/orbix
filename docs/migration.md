@@ -108,7 +108,8 @@ orbix 5.0 changes the order of raw state rows, corrects the sky axes of
 * `Spacecraft.is_observable_at` and `Spacecraft.observability` raise `ValueError` when a
   concrete time lies outside a tabulated orbit (`PrecomputedObserver`), instead of
   returning not observable, because a position outside the table is unknown, not a keepout.
-  Check traced times on the host with `orbit.require_covers(epoch, times, what)`.
+  Traced times and a traced orbit are not checked; check the times on the host with
+  `orbit.require_covers(epoch, times, what)` before tracing.
 * `SkyFrame.dist_pc`, `ra_deg` and `dec_deg` are floating leaves at the working precision,
   so one sky frame has one dtype; an integer distance such as `SkyFrame(10)` was an integer
   array and is now a float.

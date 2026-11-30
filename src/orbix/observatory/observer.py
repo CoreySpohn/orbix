@@ -22,6 +22,7 @@ import math
 
 import equinox as eqx
 import interpax
+import jax
 import jax.numpy as jnp
 import numpy as np
 from hwoutils.epoch import Epoch
@@ -117,20 +118,29 @@ class AbstractObserver(eqx.Module):
 
         A position outside the trajectory is NaN (see :class:`PrecomputedObserver`),
         and a NaN that a ``jnp.where`` drops still poisons gradients, so a caller with
-        concrete times checks them here first.
+        concrete times checks them here first. The check needs the observer on the
+        host too: a caller skips it when either the times or the observer are traced
+        (an observer passed into ``jax.jit`` or ``jax.grad``).
 
         Args:
             epoch: Day zero of ``time_d``.
             time_d: Days from ``epoch``, concrete; any shape.
 
         Returns:
-            True when every time lies within :meth:`span_d`.
+            True when every time lies within :meth:`span_d`; for a table, at the
+            precision of its lookup (see :class:`PrecomputedObserver`).
 
         Raises:
-            TypeError: If ``time_d`` is a traced value.
+            TypeError: If ``time_d`` or a leaf of the observer is a traced value.
         """
         if is_traced(time_d):
             raise TypeError("covers is host-only: pass concrete times")
+        if any(is_traced(leaf) for leaf in jax.tree.leaves(self)):
+            raise TypeError("covers is host-only: pass a concrete observer")
+        return self._covers_on_host(epoch, time_d)
+
+    def _covers_on_host(self, epoch: Epoch, time_d: ArrayLike) -> bool:
+        """Span test of concrete times against :meth:`span_d`, in float64."""
         first, last = self.span_d(epoch)
         time = np.asarray(time_d, dtype=np.float64)
         return bool(np.all((time >= first) & (time <= last)))
@@ -144,6 +154,7 @@ class AbstractObserver(eqx.Module):
             what: The caller and quantity, for the message.
 
         Raises:
+            TypeError: If ``time_d`` or a leaf of the observer is a traced value.
             ValueError: If a time lies outside :meth:`span_d`.
         """
         if not self.covers(epoch, time_d):
@@ -242,10 +253,30 @@ class PrecomputedObserver(AbstractObserver):
 
         Returns:
             ``(first, last)`` in days from ``epoch``.
+
+        Raises:
+            TypeError: If the table times are traced.
         """
+        if is_traced(self.times_d):
+            raise TypeError("span_d is host-only: pass a concrete observer")
         shift_d = epoch.days_between(self.epoch)
         table = np.asarray(self.times_d, dtype=np.float64)
         return (float(table[0] - shift_d), float(table[-1] - shift_d))
+
+    def _covers_on_host(self, epoch: Epoch, time_d: ArrayLike) -> bool:
+        """Span test on the table times, as :meth:`position_AU` reads them.
+
+        The epoch shift is added to each time at the lookup precision, which can
+        land a time at the end of :meth:`span_d` one unit past the last table time,
+        where the position is NaN; the test therefore compares the shifted times
+        that the lookup uses with the table ends.
+        """
+        nodes = np.asarray(self.times_d)
+        for time in jax.tree.leaves(time_d):
+            table = np.asarray(self._table_time(epoch, time))
+            if not np.all((table >= nodes[0]) & (table <= nodes[-1])):
+                return False
+        return True
 
     def position_AU(self, epoch: Epoch, time_d: ArrayLike) -> Array:
         """Interpolated barycentric ICRS position [AU].
