@@ -11,7 +11,7 @@ import equinox as eqx
 import jax
 import jax.numpy as jnp
 from hwoutils.epoch import Epoch
-from hwoutils.leaves import as_float_leaf
+from hwoutils.leaves import as_float_leaf, is_traced
 from hwoutils.precision import like
 from jaxtyping import Array, ArrayLike
 
@@ -117,6 +117,12 @@ class Spacecraft(eqx.Module):
         conversion is applied.
         Close over ``epoch`` or mark it static when using ``jax.jit``.
 
+        Concrete times are checked on the host against the orbit's span
+        (:meth:`orbix.observatory.AbstractObserver.require_covers`). A traced
+        time cannot be: outside a tabulated orbit the position is NaN and the
+        decision there is False, a value that says nothing about the sky, so a
+        caller that traces the times checks them on the host first.
+
         Args:
             ra_deg: Target right ascension in degrees, J2000.
             dec_deg: Target declination in degrees, J2000.
@@ -125,8 +131,14 @@ class Spacecraft(eqx.Module):
 
         Returns:
             Boolean array of the common broadcast shape, True where the target is
-            outside the keepout zones.
+            outside the keepout zones. A decision is meaningful only where the
+            orbit's position is finite.
+
+        Raises:
+            ValueError: If a concrete time lies outside the orbit's span.
         """
+        if not is_traced(time_d):
+            self.orbit.require_covers(epoch, time_d, "Spacecraft.is_observable_at")
         return self._is_observable_rel(ra_deg, dec_deg, epoch, time_d)
 
     def observability(
@@ -162,6 +174,11 @@ class Spacecraft(eqx.Module):
         ``n_samples > 1 + (stop_d-start_d)/w_d``. ``any`` and ``all`` describe
         sampled decisions and share this limitation.
 
+        Concrete interval ends are checked on the host against the orbit's span
+        (:meth:`orbix.observatory.AbstractObserver.require_covers`), so a
+        tabulated orbit cannot turn the days past its table into keepout. Traced
+        ends are the caller's check, made on the host before the trace.
+
         Args:
             ra_deg: Target right ascension in degrees, J2000, scalar.
             dec_deg: Target declination in degrees, J2000, scalar.
@@ -173,9 +190,17 @@ class Spacecraft(eqx.Module):
 
         Returns:
             Observability summary for the interval.
+
+        Raises:
+            ValueError: If ``n_samples`` is below 2, or a concrete interval end lies
+                outside the orbit's span.
         """
         if n_samples < 2:
             raise ValueError("n_samples must be at least 2")
+        if not (is_traced(start_d) or is_traced(stop_d)):
+            self.orbit.require_covers(
+                epoch, [start_d, stop_d], "Spacecraft.observability"
+            )
         dtype = jnp.result_type(
             *self._orbit_leaves(), ra_deg, dec_deg, start_d, stop_d, 0.0
         )

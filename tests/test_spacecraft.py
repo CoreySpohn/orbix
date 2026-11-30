@@ -11,7 +11,13 @@ import pytest
 from hwoutils.epoch import Epoch
 from hwoutils.testing import ulps
 
-from orbix.observatory import L2HaloObserver, Spacecraft, is_observable
+from orbix.observatory import (
+    GeocentricObserver,
+    L2HaloObserver,
+    PrecomputedObserver,
+    Spacecraft,
+    is_observable,
+)
 from orbix.testing import FixedObserver
 
 _EPOCH = Epoch(2460000.0, 575.75)
@@ -300,6 +306,27 @@ def test_observability_jit_and_vmap(keepout_spacecraft):
                     rtol=0,
                     atol=4e-11 / 365.25 if field == "fraction" else 4e-11,
                 )
+
+
+def test_keepout_refuses_times_outside_a_tabulated_orbit():
+    """Fails if keepout turns the NaN past an orbit table into "not observable".
+
+    Truth: an orbit tabulated on days 0 to 40 (the Vallado Earth) has no position
+    on day 100, so a keepout decision there says nothing about the sky. The
+    concrete call at days 5 and 100, and the interval 0 to 200 d, are refused
+    with the table's span; inside it the decisions stand. Exact (raise or not).
+    """
+    nodes = jnp.arange(0.0, 41.0)
+    table = PrecomputedObserver(
+        nodes, GeocentricObserver().position_AU(_EPOCH, nodes), epoch=_EPOCH
+    )
+    craft = Spacecraft(orbit=table, sun_keepout_min_deg=45.0)
+    inside = craft.is_observable_at(10.0, 20.0, _EPOCH, jnp.array([5.0, 30.0]))
+    assert inside.shape == (2,)
+    with pytest.raises(ValueError, match="covers days 0 to 40"):
+        craft.is_observable_at(10.0, 20.0, _EPOCH, jnp.array([5.0, 100.0]))
+    with pytest.raises(ValueError, match="covers days 0 to 40"):
+        craft.observability(10.0, 20.0, _EPOCH, 0.0, 200.0)
 
 
 class _EclipticOverride(FixedObserver):
