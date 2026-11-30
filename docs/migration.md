@@ -76,14 +76,25 @@ orbix 5.0 changes the order of raw state rows, corrects the sky axes of
   `Spacecraft(orbit=orbit, sun_keepout_min_deg=45.0)`.
 * `ObservatoryL2Halo` is `orbix.observatory.L2HaloObserver`, a subclass of the new
   `AbstractObserver`. The old name still imports from `orbix.observatory` with a
-  `DeprecationWarning` and will be removed in the next major release. Its methods are
-  unchanged, and it gains `position_AU(epoch, time_d)`.
-* An observer is a trajectory with one method, `position_AU(epoch, time_d)`: the position
-  relative to the solar system barycentre on the ICRS axes, in AU, shape
-  `time_d.shape + (3,)`. `GeocentricObserver()` is the Earth of the Vallado ephemeris,
-  `L2HaloObserver` the halo orbit, and `PrecomputedObserver(time_d, position_AU, epoch=...)`
-  a tabulated mission ephemeris. `sun_position_barycentric(epoch, time_d)` is the Sun's
-  offset from the barycentre that every observer includes.
+  `DeprecationWarning` and will be removed in the next major release. It gains
+  `position_AU(epoch, time_d)`, and its `position_ecliptic(epoch, time_d)` is renamed
+  `position_ecliptic_AU(epoch, time_d)`, which accepts any shape of `time_d` and returns
+  shape `time_d.shape + (3,)`; the unit suffix matches every other position in orbix.
+* An observer is a trajectory with one abstract method, `position_AU(epoch, time_d)`: the
+  position relative to the solar system barycentre on the ICRS axes, in AU, shape
+  `time_d.shape + (3,)`. `position_ecliptic_AU` and `solar_elongation_deg` are methods of
+  every `AbstractObserver`: the heliocentric ecliptic position is `position_AU` less the
+  Sun's barycentric offset, rotated to the J2000 ecliptic. `L2HaloObserver` keeps its
+  closed form for both. `GeocentricObserver()` is the Earth of the Vallado ephemeris,
+  `L2HaloObserver` the halo orbit, and `PrecomputedObserver(times_d, positions_AU,
+  epoch=...)` a tabulated mission ephemeris (pre-release builds named the arguments
+  `time_d` and `position_AU`). `sun_position_barycentric_AU(epoch, time_d)` is the Sun's
+  offset from the barycentre that every observer includes (pre-release builds named it
+  `sun_position_barycentric`). For tests of code that consumes an observer,
+  `orbix.testing.FixedObserver(at_AU)` holds one barycentric position at every time.
+* `orbix.observatory.solar_system.earth_position_equatorial` is
+  `earth_position_equatorial_AU`, so the unit is in the name; its arguments and result are
+  unchanged.
 * The parallax reads are new in 7.0, so 6.0 code has nothing to migrate for them; the
   `parallax_factor_au` spelling, its `epoch` and `time_d` arguments and the `observer_AU=`
   keyword appeared only in pre-release builds. `parallax_factor_AU(ra_deg, dec_deg,
@@ -94,6 +105,10 @@ orbix 5.0 changes the order of raw state rows, corrects the sky axes of
   of the Sun, up to about 0.01 AU.
 * `Spacecraft.orbit` is any `AbstractObserver`. The keepout geometry takes the heliocentric
   position from the observer's barycentric one.
+* `Spacecraft.is_observable_at` and `Spacecraft.observability` raise `ValueError` when a
+  concrete time lies outside a tabulated orbit (`PrecomputedObserver`), instead of
+  returning not observable, because a position outside the table is unknown, not a keepout.
+  Check traced times on the host with `orbit.require_covers(epoch, times, what)`.
 * `SkyFrame.dist_pc`, `ra_deg` and `dec_deg` are floating leaves at the working precision,
   so one sky frame has one dtype; an integer distance such as `SkyFrame(10)` was an integer
   array and is now a float.
@@ -118,4 +133,24 @@ spacecraft = Spacecraft(orbit=orbit, sun_keepout_min_deg=45.0)
 # New in 7.0: a parallax read names its observer.
 frame = SkyFrame(10.0, ra_deg=120.0, dec_deg=-30.0)
 p_east, p_north = frame.parallax_factor(jnp.array([0.0, 91.0]), GeocentricObserver())
+```
+
+The observer's ecliptic position and the Sun's offset carry the unit in their names:
+
+```text
+# 6.0
+position = orbit.position_ecliptic(epoch, 10.0)
+```
+
+```python
+import jax.numpy as jnp
+from hwoutils.epoch import Epoch
+
+from orbix.observatory import L2HaloObserver, sun_position_barycentric_AU
+
+orbit = L2HaloObserver.from_default()
+epoch = Epoch(2451545.0)
+times = jnp.array([0.0, 10.0])
+position = orbit.position_ecliptic_AU(epoch, times)  # shape (2, 3)
+sun = sun_position_barycentric_AU(epoch, times)
 ```
