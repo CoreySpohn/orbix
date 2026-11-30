@@ -329,6 +329,36 @@ def test_keepout_refuses_times_outside_a_tabulated_orbit():
         craft.observability(10.0, 20.0, _EPOCH, 0.0, 200.0)
 
 
+def test_keepout_traces_a_tabulated_orbit_with_concrete_times():
+    """Fails if a traced orbit table reaches the host coverage check.
+
+    Truth: under ``eqx.filter_jit`` with the spacecraft as an argument, the
+    table times are tracers while the days stay concrete Python floats. The
+    span cannot be read from a tracer, so the keepout calls skip the check (as
+    they do for traced times) and return the eager decisions, while a direct
+    ``require_covers`` on the traced observer refuses as host-only instead of
+    failing on a tracer conversion. Exact (Boolean decisions and the raise),
+    fraction to roundoff.
+    """
+    nodes = jnp.arange(0.0, 41.0)
+    table = PrecomputedObserver(
+        nodes, GeocentricObserver().position_AU(_EPOCH, nodes), epoch=_EPOCH
+    )
+    craft = Spacecraft(orbit=table, sun_keepout_min_deg=45.0)
+
+    def at(c):
+        return c.is_observable_at(10.0, 20.0, _EPOCH, 5.0)
+
+    def over(c):
+        return c.observability(10.0, 20.0, _EPOCH, 0.0, 30.0).fraction
+
+    assert bool(eqx.filter_jit(at)(craft)) == bool(at(craft))
+    fraction = eqx.filter_jit(over)(craft)
+    assert np.abs(fraction - over(craft)) <= ulps(4, jnp.ones_like(fraction))
+    with pytest.raises(TypeError, match="host-only"):
+        eqx.filter_jit(lambda o: o.require_covers(_EPOCH, 5.0, "probe"))(table)
+
+
 class _EclipticOverride(FixedObserver):
     """A fixed observer whose keepout-frame position is set apart on purpose."""
 

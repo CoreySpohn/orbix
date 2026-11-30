@@ -83,6 +83,10 @@ class Spacecraft(eqx.Module):
         """Floating leaves of the orbit, which set the working precision."""
         return jax.tree.leaves(eqx.filter(self.orbit, eqx.is_inexact_array))
 
+    def _orbit_on_host(self) -> bool:
+        """Whether the orbit is concrete, so its span can be read on the host."""
+        return not any(is_traced(leaf) for leaf in jax.tree.leaves(self.orbit))
+
     def _is_observable_rel(self, ra_deg, dec_deg, epoch, time_d) -> Array:
         """Broadcast inputs and map the scalar keepout geometry over them."""
         values = (ra_deg, dec_deg, time_d)
@@ -119,9 +123,10 @@ class Spacecraft(eqx.Module):
 
         Concrete times are checked on the host against the orbit's span
         (:meth:`orbix.observatory.AbstractObserver.require_covers`). A traced
-        time cannot be: outside a tabulated orbit the position is NaN and the
-        decision there is False, a value that says nothing about the sky, so a
-        caller that traces the times checks them on the host first.
+        time or a traced orbit cannot be: outside a tabulated orbit the position
+        is NaN and the decision there is False, a value that says nothing about
+        the sky, so a caller that traces either checks the times on the host
+        first.
 
         Args:
             ra_deg: Target right ascension in degrees, J2000.
@@ -137,7 +142,7 @@ class Spacecraft(eqx.Module):
         Raises:
             ValueError: If a concrete time lies outside the orbit's span.
         """
-        if not is_traced(time_d):
+        if not is_traced(time_d) and self._orbit_on_host():
             self.orbit.require_covers(epoch, time_d, "Spacecraft.is_observable_at")
         return self._is_observable_rel(ra_deg, dec_deg, epoch, time_d)
 
@@ -177,7 +182,8 @@ class Spacecraft(eqx.Module):
         Concrete interval ends are checked on the host against the orbit's span
         (:meth:`orbix.observatory.AbstractObserver.require_covers`), so a
         tabulated orbit cannot turn the days past its table into keepout. Traced
-        ends are the caller's check, made on the host before the trace.
+        ends or a traced orbit are the caller's check, made on the host before
+        the trace.
 
         Args:
             ra_deg: Target right ascension in degrees, J2000, scalar.
@@ -197,7 +203,7 @@ class Spacecraft(eqx.Module):
         """
         if n_samples < 2:
             raise ValueError("n_samples must be at least 2")
-        if not (is_traced(start_d) or is_traced(stop_d)):
+        if not (is_traced(start_d) or is_traced(stop_d)) and self._orbit_on_host():
             self.orbit.require_covers(
                 epoch, [start_d, stop_d], "Spacecraft.observability"
             )
