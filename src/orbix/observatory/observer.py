@@ -196,45 +196,37 @@ class PrecomputedObserver(AbstractObserver):
     return NaN (the convention of the halo table); a caller with concrete times
     checks them on the host with :meth:`covers` or :meth:`require_covers`.
 
+    Built as ``PrecomputedObserver(times_d, positions_AU, epoch=epoch)``.
+
     Attributes:
-        times_d: Table times [d] from ``epoch``, strictly increasing, shape ``(n,)``.
+        times_d: Table times [d] from ``epoch``, strictly increasing, shape ``(n,)``
+            with ``n >= 4``.
         positions_AU: Barycentric ICRS positions [AU] at the table times, shape
             ``(n, 3)``.
-        epoch: Static day zero of ``times_d``.
+        epoch: Static day zero of ``times_d``, keyword-only.
     """
 
-    times_d: Array
-    positions_AU: Array
-    epoch: Epoch = eqx.field(static=True)
-
-    def __init__(self, time_d: ArrayLike, position_AU: ArrayLike, *, epoch: Epoch):
-        """Store a trajectory table.
-
-        Args:
-            time_d: Table times [d] from ``epoch``, strictly increasing, shape
-                ``(n,)`` with ``n >= 4``.
-            position_AU: Barycentric equatorial (ICRS) positions [AU], shape
-                ``(n, 3)``.
-            epoch: Day zero of ``time_d``.
-
-        Raises:
-            ValueError: If the shapes disagree or concrete times do not increase.
-        """
-        self.times_d = as_float_leaf(time_d)
-        self.positions_AU = as_float_leaf(position_AU)
-        self.epoch = epoch
+    times_d: Array = eqx.field(converter=as_float_leaf)
+    positions_AU: Array = eqx.field(converter=as_float_leaf)
+    epoch: Epoch = eqx.field(static=True, kw_only=True)
 
     def __check_init__(self):
-        """Refuse a table whose axes disagree or whose times do not increase."""
+        """Refuse a table whose axes disagree or whose times do not increase.
+
+        Raises:
+            ValueError: If ``times_d`` is not one-dimensional with at least 4
+                samples, ``positions_AU`` is not ``(n, 3)``, or concrete times do
+                not increase.
+        """
         if self.times_d.ndim != 1 or self.times_d.shape[0] < 4:
-            raise ValueError("time_d must be one-dimensional with at least 4 samples")
+            raise ValueError("times_d must be one-dimensional with at least 4 samples")
         if self.positions_AU.shape != (*self.times_d.shape, 3):
             raise ValueError(
-                f"position_AU must have shape {(*self.times_d.shape, 3)}; "
+                f"positions_AU must have shape {(*self.times_d.shape, 3)}; "
                 f"got {self.positions_AU.shape}"
             )
         if not is_traced(self.times_d) and not np.all(np.diff(self.times_d) > 0):
-            raise ValueError("time_d must be strictly increasing")
+            raise ValueError("times_d must be strictly increasing")
 
     def _table_time(self, epoch: Epoch, time_d: ArrayLike) -> Array:
         """Table time of ``time_d`` days from ``epoch``, the epoch shift on the host."""

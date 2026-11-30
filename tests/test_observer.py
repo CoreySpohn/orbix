@@ -1,5 +1,7 @@
 """Observer trajectories: barycentric ICRS positions for parallax."""
 
+import dataclasses
+
 import jax.numpy as jnp
 import numpy as np
 import pytest
@@ -95,7 +97,8 @@ def test_precomputed_observer_interpolates_across_epochs():
     roundoff at 1 AU, below a 0.25 day error in the shift (4e-3 AU). Times off the
     table are NaN, ``span_d`` is the table shifted to the query epoch, ``covers``
     reports off-table times and ``require_covers`` names the span; an unbounded
-    observer covers any time; bad tables are refused.
+    observer covers any time; bad tables are refused. The constructor takes the
+    field names, so ``dataclasses.replace`` moves the table epoch (exact shift).
     """
     table_epoch, query_epoch = Epoch(2462502.5), Epoch(2462512.75)
     geocentric = GeocentricObserver()
@@ -115,8 +118,12 @@ def test_precomputed_observer_interpolates_across_epochs():
         table.require_covers(query_epoch, jnp.array([0.0, 40.0]), "probe")
     assert geocentric.covers(query_epoch, 1e6)
     assert np.all(np.isnan(np.asarray(table.position_AU(query_epoch, 40.0))))
+    moved = dataclasses.replace(table, epoch=query_epoch)
+    assert moved.span_d(query_epoch) == (0.0, 40.0)
     with pytest.raises(ValueError, match="increasing"):
-        PrecomputedObserver(nodes[::-1], table.positions_AU, epoch=table_epoch)
+        PrecomputedObserver(
+            times_d=nodes[::-1], positions_AU=table.positions_AU, epoch=table_epoch
+        )
     with pytest.raises(ValueError, match="shape"):
         PrecomputedObserver(nodes, table.positions_AU[:, :2], epoch=table_epoch)
 
