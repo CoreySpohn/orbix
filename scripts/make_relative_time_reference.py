@@ -9,6 +9,10 @@ commit's sources and run this script against them::
     PYTHONPATH=/tmp/orbix_f88a329/src JAX_ENABLE_X64=1 python \
         scripts/make_relative_time_reference.py \
         tests/reference/relative_time_base_x64.json
+
+The script imports the names of that commit (``Observatory``,
+``ObservatoryL2Halo``, ``keepout_min_deg``), not the current ones: it cannot run
+against the current sources, whose methods take ``(epoch, time_d)``.
 """
 
 import inspect
@@ -22,7 +26,7 @@ import jax.numpy as jnp
 import numpy as np
 from hwoutils.epoch import Epoch
 
-from orbix.observatory import ObservatoryL2Halo, Spacecraft
+from orbix.observatory import Observatory, ObservatoryL2Halo
 from orbix.observatory.orbit import epoch_mjd
 from orbix.observatory.solar_system import earth_position_ecliptic
 
@@ -54,7 +58,7 @@ for h in (0.0, 30.0):
                     ).tolist(),
                 }
             )
-ob = Spacecraft(ObservatoryL2Halo.from_default(), sun_keepout_min_deg=45.0)
+ob = Observatory(ObservatoryL2Halo.from_default(), keepout_min_deg=45.0)
 ras = [0.0, 45.0, 90.0, 135.0, 180.0, 225.0, 270.0, 315.0]
 decs = [10.0, -20.0, 0.0, 35.0, -60.0, 5.0, 50.0, -5.0]
 for k, (j1, j2) in EP.items():

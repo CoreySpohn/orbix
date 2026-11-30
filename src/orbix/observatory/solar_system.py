@@ -380,7 +380,7 @@ def earth_position_ecliptic(epoch: Epoch, time_d: ArrayLike) -> jnp.ndarray:
     return planet_position_ecliptic("Earth", epoch, time_d)
 
 
-def earth_position_equatorial(epoch: Epoch, time_d: ArrayLike) -> jnp.ndarray:
+def earth_position_equatorial_AU(epoch: Epoch, time_d: ArrayLike) -> jnp.ndarray:
     """Heliocentric equatorial position of Earth (AU).
 
     Args:
@@ -440,7 +440,7 @@ _GIANT_MASS_RATIOS = (
 )
 
 
-def sun_position_barycentric(epoch: Epoch, time_d: ArrayLike) -> Array:
+def sun_position_barycentric_AU(epoch: Epoch, time_d: ArrayLike) -> Array:
     """Position of the Sun relative to the solar system barycentre [AU].
 
     The barycentre of the Sun and the four giant-planet systems of the Vallado

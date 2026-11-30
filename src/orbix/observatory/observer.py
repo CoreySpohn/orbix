@@ -4,7 +4,9 @@ An observer is a trajectory, not a position. :class:`AbstractObserver` answers
 ``position_AU(epoch, time_d)``: the observer's position relative to the solar
 system barycentre, on the equatorial ICRS (J2000) axes, in AU. A position at one
 time is derived from the trajectory and the time where they meet, and is never
-stored, so it cannot go stale when the time changes.
+stored, so it cannot go stale when the time changes. The heliocentric ecliptic
+position of the keepout geometry (:meth:`AbstractObserver.position_ecliptic_AU`)
+and the solar elongation are derived from it.
 
 Concrete observers:
 
@@ -27,9 +29,11 @@ from hwoutils.leaves import as_float_leaf, is_traced
 from hwoutils.precision import like
 from jaxtyping import Array, ArrayLike
 
+from orbix.observatory.keepout import body_angle_deg
 from orbix.observatory.solar_system import (
-    earth_position_equatorial,
-    sun_position_barycentric,
+    earth_position_equatorial_AU,
+    equat2eclip,
+    sun_position_barycentric_AU,
 )
 
 
@@ -44,7 +48,7 @@ class AbstractObserver(eqx.Module):
 
     @abc.abstractmethod
     def position_AU(self, epoch: Epoch, time_d: ArrayLike) -> Array:
-        """Barycentric equatorial position of the observer [AU].
+        """Barycentric ICRS position of the observer [AU].
 
         Args:
             epoch: Static day zero of ``time_d`` (close over it or mark it
@@ -54,6 +58,46 @@ class AbstractObserver(eqx.Module):
         Returns:
             Position [AU], shape ``time_d.shape + (3,)``, barycentric ICRS.
         """
+
+    def position_ecliptic_AU(self, epoch: Epoch, time_d: ArrayLike) -> Array:
+        """Heliocentric ecliptic position of the observer [AU], the keepout frame.
+
+        :meth:`position_AU` less the Sun's barycentric offset
+        (:func:`orbix.observatory.sun_position_barycentric_AU`), rotated to the
+        J2000 ecliptic. A subclass with a closed form in this frame may override
+        it; the two agree to roundoff.
+
+        Args:
+            epoch: Static day zero of ``time_d``.
+            time_d: Days from ``epoch``; any shape.
+
+        Returns:
+            Position [AU], shape ``time_d.shape + (3,)``, heliocentric J2000
+            ecliptic.
+        """
+        position = self.position_AU(epoch, time_d)
+        time = jnp.asarray(time_d, dtype=jnp.result_type(time_d, position))
+        return equat2eclip(position - sun_position_barycentric_AU(epoch, time))
+
+    def solar_elongation_deg(
+        self, ra_deg: ArrayLike, dec_deg: ArrayLike, epoch: Epoch, time_d: ArrayLike
+    ) -> Array:
+        """Solar elongation: Sun-target angle as seen from the observer.
+
+        This is not the helioecliptic longitude that indexes the zodiacal-light
+        tables; for that use :func:`orbix.observatory.ecliptic_pointing`.
+
+        Args:
+            ra_deg: Target right ascension [deg], J2000.
+            dec_deg: Target declination [deg], J2000.
+            epoch: Static day zero of ``time_d``.
+            time_d: Days from ``epoch``. Scalar; vmap over arrays.
+
+        Returns:
+            Solar elongation in degrees, [0, 180].
+        """
+        position = self.position_ecliptic_AU(epoch, time_d)
+        return body_angle_deg(position, jnp.zeros_like(position), ra_deg, dec_deg)
 
     def span_d(self, epoch: Epoch) -> tuple[float, float]:
         """First and last days from ``epoch`` that the trajectory covers, on the host.
@@ -118,7 +162,7 @@ class GeocentricObserver(AbstractObserver):
     The explicit choice for ground-based or Earth-orbit data. The Vallado elements
     describe the Earth-Moon barycentre, up to 4.7e-5 AU from the geocentre (about
     5 microarcsec of parallax at 10 pc). They are heliocentric; the barycentric
-    offset of the Sun (:func:`orbix.observatory.sun_position_barycentric`) is added.
+    offset of the Sun (:func:`orbix.observatory.sun_position_barycentric_AU`) is added.
     No time-scale conversion is made: a UTC time read as TDB is about 69 s off,
     about 1.4e-5 AU along the orbit.
 
@@ -128,7 +172,7 @@ class GeocentricObserver(AbstractObserver):
     """
 
     def position_AU(self, epoch: Epoch, time_d: ArrayLike) -> Array:
-        """Barycentric equatorial position of the Earth [AU].
+        """Barycentric ICRS position of the Earth [AU].
 
         Args:
             epoch: Static day zero of ``time_d``.
@@ -139,9 +183,9 @@ class GeocentricObserver(AbstractObserver):
         """
         time = jnp.asarray(time_d)
         earth = jnp.vectorize(
-            lambda d: earth_position_equatorial(epoch, d), signature="()->(3)"
+            lambda d: earth_position_equatorial_AU(epoch, d), signature="()->(3)"
         )(time)
-        return earth + sun_position_barycentric(epoch, time)
+        return earth + sun_position_barycentric_AU(epoch, time)
 
 
 class PrecomputedObserver(AbstractObserver):
@@ -152,45 +196,37 @@ class PrecomputedObserver(AbstractObserver):
     return NaN (the convention of the halo table); a caller with concrete times
     checks them on the host with :meth:`covers` or :meth:`require_covers`.
 
+    Built as ``PrecomputedObserver(times_d, positions_AU, epoch=epoch)``.
+
     Attributes:
-        times_d: Table times [d] from ``epoch``, strictly increasing, shape ``(n,)``.
+        times_d: Table times [d] from ``epoch``, strictly increasing, shape ``(n,)``
+            with ``n >= 4``.
         positions_AU: Barycentric ICRS positions [AU] at the table times, shape
             ``(n, 3)``.
-        epoch: Static day zero of ``times_d``.
+        epoch: Static day zero of ``times_d``, keyword-only.
     """
 
-    times_d: Array
-    positions_AU: Array
-    epoch: Epoch = eqx.field(static=True)
-
-    def __init__(self, time_d: ArrayLike, position_AU: ArrayLike, *, epoch: Epoch):
-        """Store a trajectory table.
-
-        Args:
-            time_d: Table times [d] from ``epoch``, strictly increasing, shape
-                ``(n,)`` with ``n >= 4``.
-            position_AU: Barycentric equatorial (ICRS) positions [AU], shape
-                ``(n, 3)``.
-            epoch: Day zero of ``time_d``.
-
-        Raises:
-            ValueError: If the shapes disagree or concrete times do not increase.
-        """
-        self.times_d = as_float_leaf(time_d)
-        self.positions_AU = as_float_leaf(position_AU)
-        self.epoch = epoch
+    times_d: Array = eqx.field(converter=as_float_leaf)
+    positions_AU: Array = eqx.field(converter=as_float_leaf)
+    epoch: Epoch = eqx.field(static=True, kw_only=True)
 
     def __check_init__(self):
-        """Refuse a table whose axes disagree or whose times do not increase."""
+        """Refuse a table whose axes disagree or whose times do not increase.
+
+        Raises:
+            ValueError: If ``times_d`` is not one-dimensional with at least 4
+                samples, ``positions_AU`` is not ``(n, 3)``, or concrete times do
+                not increase.
+        """
         if self.times_d.ndim != 1 or self.times_d.shape[0] < 4:
-            raise ValueError("time_d must be one-dimensional with at least 4 samples")
+            raise ValueError("times_d must be one-dimensional with at least 4 samples")
         if self.positions_AU.shape != (*self.times_d.shape, 3):
             raise ValueError(
-                f"position_AU must have shape {(*self.times_d.shape, 3)}; "
+                f"positions_AU must have shape {(*self.times_d.shape, 3)}; "
                 f"got {self.positions_AU.shape}"
             )
         if not is_traced(self.times_d) and not np.all(np.diff(self.times_d) > 0):
-            raise ValueError("time_d must be strictly increasing")
+            raise ValueError("times_d must be strictly increasing")
 
     def _table_time(self, epoch: Epoch, time_d: ArrayLike) -> Array:
         """Table time of ``time_d`` days from ``epoch``, the epoch shift on the host."""
@@ -212,7 +248,7 @@ class PrecomputedObserver(AbstractObserver):
         return (float(table[0] - shift_d), float(table[-1] - shift_d))
 
     def position_AU(self, epoch: Epoch, time_d: ArrayLike) -> Array:
-        """Interpolated barycentric equatorial position [AU].
+        """Interpolated barycentric ICRS position [AU].
 
         Args:
             epoch: Static day zero of ``time_d``.
