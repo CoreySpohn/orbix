@@ -1,7 +1,8 @@
 """Solar system body positions and the ecliptic frame.
 
-Positions use Vallado (2013) static ephemerides. All positions are
-heliocentric ecliptic (J2000 mean ecliptic and equinox), in AU.  Body
+Positions use Vallado (2013) static ephemerides. Body positions are
+heliocentric ecliptic (J2000 mean ecliptic and equinox), in AU; the Sun's
+offset from the solar system barycentre is equatorial ICRS, in AU.  Body
 positions and the Sun's longitude take a static ``Epoch`` and ``time_d``, days
 from that epoch.  The element polynomials are re-expanded about the epoch on the
 host in float64, so traced code only ever sees times of the order of the
@@ -425,51 +426,84 @@ def sun_ecliptic_longitude_deg(epoch: Epoch, time_d: ArrayLike) -> Array:
 
 
 # ---------------------------------------------------------------------------
+# Solar system barycentre
+# ---------------------------------------------------------------------------
+
+# Mass of each giant-planet system (satellites included) over the solar mass:
+# the reciprocal masses of the IAU 2009 system of astronomical constants
+# (Luzum et al. 2011), the values the JPL DE ephemerides use.
+_GIANT_MASS_RATIOS = (
+    ("Jupiter", 1.0 / 1047.348644),
+    ("Saturn", 1.0 / 3497.9018),
+    ("Uranus", 1.0 / 22902.98),
+    ("Neptune", 1.0 / 19412.26),
+)
+
+
+def sun_position_barycentric(epoch: Epoch, time_d: ArrayLike) -> Array:
+    """Position of the Sun relative to the solar system barycentre [AU].
+
+    The barycentre of the Sun and the four giant-planet systems of the Vallado
+    ephemeris: with ``mu_i`` the mass of planet system ``i`` over the solar mass
+    and ``r_i`` its heliocentric position, the Sun sits at
+    ``-sum(mu_i r_i) / (1 + sum(mu_i))``. The terrestrial planets and Pluto move
+    the Sun by less than 1e-5 AU and are left out. The vector is rotated to the
+    equatorial ICRS (J2000) axes, the frame of
+    :class:`orbix.observatory.AbstractObserver`.
+
+    Args:
+        epoch: Static day zero of ``time_d``.
+        time_d: Days from ``epoch``; any shape.
+
+    Returns:
+        Barycentric equatorial position of the Sun [AU], shape
+        ``time_d.shape + (3,)``.
+    """
+    total_mu = sum(mu for _, mu in _GIANT_MASS_RATIOS)
+
+    def offset(d):
+        weighted = sum(
+            mu * _planet_position_ecliptic_rel(body, epoch, d)
+            for body, mu in _GIANT_MASS_RATIOS
+        )
+        return eclip2equat(-weighted / (1.0 + total_mu))
+
+    return jnp.vectorize(offset, signature="()->(3)")(jnp.asarray(time_d))
+
+
+# ---------------------------------------------------------------------------
 # Parallax factor
 # ---------------------------------------------------------------------------
 
 
 def parallax_factor_AU(
-    ra_deg: ArrayLike,
-    dec_deg: ArrayLike,
-    epoch: Epoch,
-    time_d: ArrayLike,
-    *,
-    observer_AU: ArrayLike | None = None,
+    ra_deg: ArrayLike, dec_deg: ArrayLike, observer_AU: ArrayLike
 ) -> tuple[Array, Array]:
     """East and north components of the observer position seen from a sightline.
 
     A source with parallax ``plx`` [mas] is displaced on the sky by
-    ``plx * (P_east, P_north)`` [mas], with ``P`` in AU, toward the Sun's side
-    of its barycentric position. With the observer at heliocentric equatorial
-    ``(X, Y, Z)`` and the sightline at ``(ra, dec)``::
+    ``plx * (P_east, P_north)`` [mas], with ``P`` in AU, opposite the
+    observer's offset from the barycentre. With the observer at
+    barycentric equatorial ``(X, Y, Z)`` and the sightline at ``(ra, dec)``::
 
         P_east  = X sin(ra) - Y cos(ra)
         P_north = X cos(ra) sin(dec) + Y sin(ra) sin(dec) - Z cos(dec)
 
-    This is the first-order tangent-plane form. The default observer is the
-    Earth from the Vallado ephemeris, heliocentric and geocentric rather than
-    barycentric and at L2; that differs from the true observer by about one to
-    two percent of the displacement.
+    This is the first-order tangent-plane form, a pure projection: the observer
+    position comes from an :class:`orbix.observatory.AbstractObserver`
+    (``observer.position_AU(epoch, time_d)``).
 
     Args:
         ra_deg: Sightline right ascension [deg], ICRS J2000.
         dec_deg: Sightline declination [deg].
-        epoch: Static day zero of ``time_d``.
-        time_d: Days from ``epoch``; any shape.
-        observer_AU: Heliocentric equatorial observer position [AU], shape
-            ``time_d.shape + (3,)`` or ``(3,)``; the Earth when None.
+        observer_AU: Barycentric equatorial (ICRS) observer position [AU],
+            shape ``(..., 3)``.
 
     Returns:
-        ``(P_east, P_north)`` [AU], each broadcast of the sightline and ``time_d``.
+        ``(P_east, P_north)`` [AU], each the broadcast of the sightline and the
+        leading axes of ``observer_AU``.
     """
-    time = jnp.asarray(time_d)
-    if observer_AU is None:
-        observer = jnp.vectorize(
-            lambda d: earth_position_equatorial(epoch, d), signature="()->(3)"
-        )(time)
-    else:
-        observer = jnp.asarray(observer_AU)
+    observer = jnp.asarray(observer_AU)
     ra = jnp.radians(jnp.asarray(ra_deg))
     dec = jnp.radians(jnp.asarray(dec_deg))
     x, y, z = observer[..., 0], observer[..., 1], observer[..., 2]

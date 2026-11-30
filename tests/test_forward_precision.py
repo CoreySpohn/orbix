@@ -17,12 +17,16 @@ from hwoutils.testing import assert_precision_closed, precision_pair, ulps
 from orbix import equations as eq
 from orbix.kepler import Grid, Halley, Markley, kepler
 from orbix.observatory import (
-    ObservatoryL2Halo,
+    GeocentricObserver,
+    L2HaloObserver,
+    PrecomputedObserver,
     Spacecraft,
     body_angle_deg,
     ecliptic_pointing,
     is_observable,
+    parallax_factor_AU,
     sun_ecliptic_longitude_deg,
+    sun_position_barycentric,
 )
 from orbix.observatory.keepout import target_ecliptic_direction
 from orbix.observatory.solar_system import (
@@ -95,6 +99,7 @@ def geometry(tmp_path_factory):
         L2_dist_AU=1.01,
         mu=3e-6,
     )
+    table_d = jnp.arange(0.0, 100.0, 5.0)
     return {
         "star": star,
         "planets": planets,
@@ -110,8 +115,20 @@ def geometry(tmp_path_factory):
         "r": r[0],
         "v": v[0],
         "mu": mu[0],
-        "halo": ObservatoryL2Halo.from_default(),
-        "custom_halo": ObservatoryL2Halo.from_npz(halo_file),
+        "halo": L2HaloObserver.from_default(),
+        "custom_halo": L2HaloObserver.from_npz(halo_file),
+        "table": PrecomputedObserver(
+            table_d,
+            jnp.stack(
+                [
+                    jnp.cos(table_d / 58),
+                    jnp.sin(table_d / 58),
+                    0.4 * jnp.sin(table_d / 58),
+                ],
+                axis=-1,
+            ),
+            epoch=_EPOCH,
+        ),
     }
 
 
@@ -461,17 +478,17 @@ def cases(geometry):
             (position, ra, dec, day),
             16,
         ),
-        "ObservatoryL2Halo.position_ecliptic": (
+        "L2HaloObserver.position_ecliptic": (
             lambda h, t: h.position_ecliptic(_EPOCH, t),
             (halo, day),
             128,
         ),
-        "ObservatoryL2Halo.position_ecliptic.custom": (
+        "L2HaloObserver.position_ecliptic.custom": (
             lambda h, t: h.position_ecliptic(_EPOCH, t),
             (g["custom_halo"], day),
             128,
         ),
-        "ObservatoryL2Halo.solar_elongation_deg": (
+        "L2HaloObserver.solar_elongation_deg": (
             lambda h, ra, dec, t: h.solar_elongation_deg(ra, dec, _EPOCH, t),
             (halo, ra, dec, day),
             128,
@@ -491,6 +508,32 @@ def cases(geometry):
                 ra, dec, _EPOCH, t[0], t[-1], n_samples=8
             ),
             (platform, ra, dec, time),
+            128,
+        ),
+        "sun_position_barycentric": (
+            partial(sun_position_barycentric, _EPOCH),
+            (time,),
+            128,
+        ),
+        "parallax_factor_AU": (parallax_factor_AU, (ra, dec, position), 16),
+        "GeocentricObserver.position_AU": (
+            lambda t: GeocentricObserver().position_AU(_EPOCH, t),
+            (time,),
+            128,
+        ),
+        "L2HaloObserver.position_AU": (
+            lambda h, t: h.position_AU(_EPOCH, t),
+            (halo, time),
+            128,
+        ),
+        "PrecomputedObserver.position_AU": (
+            lambda p, t: p.position_AU(_EPOCH, t),
+            (g["table"], time),
+            128,
+        ),
+        "SkyFrame.parallax_factor": (
+            lambda f, h, t: f.parallax_factor(t, h),
+            (frame, halo, time),
             128,
         ),
         "Spacecraft.observability.host_interval": (
@@ -546,10 +589,12 @@ def cases(geometry):
     earth_position_ecliptic earth_position_equatorial sun_ecliptic_longitude_deg
     ecliptic_pointing target_ecliptic_direction body_angle_deg is_observable
     ecliptic_pointing.host_sky body_angle_deg.host_sky
-    ObservatoryL2Halo.position_ecliptic ObservatoryL2Halo.solar_elongation_deg
-    ObservatoryL2Halo.position_ecliptic.custom
+    L2HaloObserver.position_ecliptic L2HaloObserver.solar_elongation_deg
+    L2HaloObserver.position_ecliptic.custom
     Spacecraft.is_observable_at Spacecraft.observability
     Spacecraft.is_observable_at.host_sky Spacecraft.observability.host_interval
+    sun_position_barycentric parallax_factor_AU GeocentricObserver.position_AU
+    L2HaloObserver.position_AU PrecomputedObserver.position_AU SkyFrame.parallax_factor
     """.split(),
 )
 def test_forward_precision(entry, cases):

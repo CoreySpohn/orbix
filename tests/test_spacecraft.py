@@ -11,7 +11,7 @@ import pytest
 from hwoutils.epoch import Epoch
 from hwoutils.testing import ulps
 
-from orbix.observatory import ObservatoryL2Halo, Spacecraft, is_observable
+from orbix.observatory import L2HaloObserver, Spacecraft, is_observable
 
 _EPOCH = Epoch(2460000.0, 575.75)
 _compiled_interval = eqx.filter_jit(Spacecraft.observability)
@@ -30,14 +30,14 @@ def _interval(obs, ra, dec, epoch, start, stop, *, n_samples=64):
 def keepout_spacecraft():
     """Reuse one halo structure, with an explicit 45-degree solar keepout."""
     return Spacecraft(
-        ObservatoryL2Halo.from_default(),
+        L2HaloObserver.from_default(),
         sun_keepout_min_deg=jnp.asarray(45.0),
     )
 
 
 def test_spacecraft_defaults():
     """Bare Spacecraft(orbit=...) uses documented scalar defaults."""
-    orbit = ObservatoryL2Halo.from_default()
+    orbit = L2HaloObserver.from_default()
     obs = Spacecraft(orbit=orbit)
 
     assert obs.orbit is orbit
@@ -49,7 +49,7 @@ def test_spacecraft_defaults():
 @pytest.mark.parametrize("old", ["keepout_min_deg", "keepout_max_deg"])
 def test_spacecraft_unqualified_keepout_names_refused(old):
     """The limits are named for the Sun; the unqualified keywords are gone."""
-    orbit = ObservatoryL2Halo.from_default()
+    orbit = L2HaloObserver.from_default()
     sc = Spacecraft(orbit=orbit, sun_keepout_min_deg=45.0, sun_keepout_max_deg=150.0)
     assert (sc.sun_keepout_min_deg, sc.sun_keepout_max_deg) == (45.0, 150.0)
     with pytest.raises(TypeError):
@@ -59,7 +59,7 @@ def test_spacecraft_unqualified_keepout_names_refused(old):
 
 def test_spacecraft_custom_fields():
     """Scalar fields accept overrides via keyword arguments."""
-    orbit = ObservatoryL2Halo.from_default()
+    orbit = L2HaloObserver.from_default()
     obs = Spacecraft(
         orbit=orbit,
         settling_time_d=2.0,
@@ -69,7 +69,7 @@ def test_spacecraft_custom_fields():
 
 def test_spacecraft_is_pytree():
     """Spacecraft flattens and unflattens cleanly as a JAX pytree."""
-    orbit = ObservatoryL2Halo.from_default()
+    orbit = L2HaloObserver.from_default()
     obs = Spacecraft(orbit=orbit, settling_time_d=2.0)
 
     leaves, treedef = jax.tree_util.tree_flatten(obs)
@@ -121,7 +121,7 @@ def test_spacecraft_field_table():
     assert defaults["sun_keepout_min_deg"] == 0.0
     assert defaults["sun_keepout_max_deg"] == 180.0
 
-    sc = Spacecraft(orbit=ObservatoryL2Halo.from_default())
+    sc = Spacecraft(orbit=L2HaloObserver.from_default())
     for name in ("settling_time_d", "sun_keepout_min_deg", "sun_keepout_max_deg"):
         assert np.shape(getattr(sc, name)) == ()
     orbit_leaves = jax.tree_util.tree_leaves(sc.orbit)
@@ -132,8 +132,8 @@ def test_spacecraft_field_table():
 
 
 def test_spacecraft_delegates_orbit_method():
-    """Spacecraft.orbit retains the full ObservatoryL2Halo API surface."""
-    orbit = ObservatoryL2Halo.from_default()
+    """Spacecraft.orbit retains the full L2HaloObserver API surface."""
+    orbit = L2HaloObserver.from_default()
     obs = Spacecraft(orbit=orbit)
 
     pos = obs.orbit.position_ecliptic(_EPOCH, 10.0)

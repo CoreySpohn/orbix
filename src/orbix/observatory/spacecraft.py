@@ -1,7 +1,7 @@
-"""Spacecraft composition wrapper around ObservatoryL2Halo.
+"""Spacecraft composition wrapper around an observer trajectory.
 
-Bundles an orbit model with platform-level operational scalars
-(settling time, keepout limits).
+Bundles an observer (:class:`orbix.observatory.AbstractObserver`) with
+platform-level operational scalars (settling time, keepout limits).
 
 Follows equinox-best-practices Style A: pure field declarations with
 defaults, no custom __init__.
@@ -16,7 +16,8 @@ from hwoutils.precision import like
 from jaxtyping import Array, ArrayLike
 
 from orbix.observatory.keepout import is_observable
-from orbix.observatory.orbit import ObservatoryL2Halo
+from orbix.observatory.observer import AbstractObserver
+from orbix.observatory.solar_system import equat2eclip, sun_position_barycentric
 
 _BISECTION_STEPS = 8
 
@@ -61,34 +62,46 @@ class Observability(eqx.Module):
 class Spacecraft(eqx.Module):
     """Space telescope platform.
 
-    Composes an :class:`ObservatoryL2Halo` orbit model with operational
+    Composes an observer trajectory (for example
+    :class:`orbix.observatory.L2HaloObserver`) with operational
     scalars (settling time, keepout limits). All scalar fields have sensible
     defaults so a bare ``Spacecraft(orbit=orbit)`` constructs a reasonable
     HWO-like platform.
 
     Attributes:
-        orbit: L2 halo orbit model.
+        orbit: Observer trajectory of the telescope.
         settling_time_d: Slew-settling time in days.
         sun_keepout_min_deg: Minimum allowed solar elongation in degrees.
         sun_keepout_max_deg: Maximum allowed solar elongation in degrees.
     """
 
-    orbit: ObservatoryL2Halo
+    orbit: AbstractObserver
     settling_time_d: Array = eqx.field(default=1.0, converter=as_float_leaf)
     sun_keepout_min_deg: Array = eqx.field(default=0.0, converter=as_float_leaf)
     sun_keepout_max_deg: Array = eqx.field(default=180.0, converter=as_float_leaf)
 
+    def _orbit_leaves(self) -> list:
+        """Floating leaves of the orbit, which set the working precision."""
+        return jax.tree.leaves(eqx.filter(self.orbit, eqx.is_inexact_array))
+
+    def _position_ecliptic(self, epoch, time_d) -> Array:
+        """Heliocentric ecliptic telescope position [AU], the keepout frame."""
+        heliocentric = self.orbit.position_AU(epoch, time_d) - sun_position_barycentric(
+            epoch, time_d
+        )
+        return equat2eclip(heliocentric)
+
     def _is_observable_rel(self, ra_deg, dec_deg, epoch, time_d) -> Array:
         """Broadcast inputs and map the scalar keepout geometry over them."""
         values = (ra_deg, dec_deg, time_d)
-        dtype = jnp.result_type(self.orbit.t_yr, *jax.tree.leaves(values), 0.0)
+        dtype = jnp.result_type(*self._orbit_leaves(), *jax.tree.leaves(values), 0.0)
         ra, dec, time = jnp.broadcast_arrays(
             *(jnp.asarray(value, dtype=dtype) for value in values)
         )
 
         def evaluate(r, d, t):
             return is_observable(
-                self.orbit.position_ecliptic(epoch, t),
+                self._position_ecliptic(epoch, t),
                 r,
                 d,
                 epoch,
@@ -171,7 +184,9 @@ class Spacecraft(eqx.Module):
         """
         if n_samples < 2:
             raise ValueError("n_samples must be at least 2")
-        dtype = jnp.result_type(self.orbit.t_yr, ra_deg, dec_deg, start_d, stop_d, 0.0)
+        dtype = jnp.result_type(
+            *self._orbit_leaves(), ra_deg, dec_deg, start_d, stop_d, 0.0
+        )
         start, stop = (jnp.asarray(t, dtype=dtype) for t in (start_d, stop_d))
         time = jnp.linspace(start, stop, n_samples)
 

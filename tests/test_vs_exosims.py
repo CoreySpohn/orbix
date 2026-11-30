@@ -15,7 +15,7 @@ import numpy as np
 import pytest
 from hwoutils.epoch import Epoch
 
-from orbix.observatory import ObservatoryL2Halo
+from orbix.observatory import L2HaloObserver
 from orbix.observatory.solar_system import OBLIQUITY_J2000_DEG
 from orbix.observatory.solar_system import (
     planet_position_ecliptic as orbix_planet,
@@ -49,8 +49,8 @@ def exo_obs():
 
 @pytest.fixture(scope="module")
 def orbix_obs():
-    """Create an orbix ObservatoryL2Halo."""
-    return ObservatoryL2Halo.from_default(equinox_mjd=60575.25, halo_start_day=0.0)
+    """Create an orbix L2HaloObserver."""
+    return L2HaloObserver.from_default(equinox_mjd=60575.25, halo_start_day=0.0)
 
 
 # ============================================================================

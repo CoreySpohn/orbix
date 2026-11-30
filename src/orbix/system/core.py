@@ -19,6 +19,7 @@ from hwoutils.precision import like
 from jaxtyping import Array
 
 from orbix.kepler import Markley
+from orbix.observatory.observer import AbstractObserver
 from orbix.observatory.solar_system import parallax_factor_AU
 from orbix.system import observables
 from orbix.system.frame_orbit import FrameOrbit, _element_dtype
@@ -223,31 +224,38 @@ class SkyFrame(eqx.Module):
         """Parallax of the system [mas]: one arcsec at one parsec, over dist_pc."""
         return arcsec2mas / self.dist_pc
 
-    def parallax_factor(self, time_d, *, observer_AU=None):
+    def parallax_factor(self, time_d, observer):
         """East and north parallax factors at times from the epoch [AU].
 
-        See ``orbix.observatory.parallax_factor_AU``. A displacement of a
-        source with parallax ``plx`` [mas] is ``plx * factor``.
+        The observer's barycentric position at the frame's own epoch and the
+        given times, projected on the sightline
+        (``orbix.observatory.parallax_factor_AU``). A displacement of a source
+        with parallax ``plx`` [mas] is ``plx * factor``.
 
         Args:
             time_d: Days from the epoch; any shape.
-            observer_AU: Heliocentric equatorial observer position [AU], shape
-                ``time_d.shape + (3,)`` or ``(3,)``; the Earth when None.
+            observer: Observer trajectory (``orbix.observatory.AbstractObserver``).
 
         Returns:
             ``(P_east, P_north)`` [AU], the shape of ``time_d``.
 
         Raises:
+            TypeError: If ``observer`` is not an ``AbstractObserver``.
             ValueError: If the frame has no sky position.
         """
+        if not isinstance(observer, AbstractObserver):
+            raise TypeError(
+                "observer must be an orbix.observatory.AbstractObserver (for "
+                "example L2HaloObserver.from_default() or GeocentricObserver()); "
+                f"got {type(observer).__name__}"
+            )
         if self.ra_deg is None:
             raise ValueError(
                 "the parallax factor depends on the sightline, but the frame has "
                 "no sky position; give ra_deg and dec_deg"
             )
-        return parallax_factor_AU(
-            self.ra_deg, self.dec_deg, self.epoch, time_d, observer_AU=observer_AU
-        )
+        position = observer.position_AU(self.epoch, time_d)
+        return parallax_factor_AU(self.ra_deg, self.dec_deg, position)
 
     def time_d(self, time=None, *, jd=None, mjd=None):
         """Days from the epoch, in NumPy float64 on the host.

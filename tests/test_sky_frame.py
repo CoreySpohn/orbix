@@ -7,6 +7,7 @@ import jax
 import jax.numpy as jnp
 import pytest
 
+from orbix.observatory import GeocentricObserver, L2HaloObserver, parallax_factor_AU
 from orbix.system.core import SkyFrame
 
 
@@ -84,10 +85,7 @@ def test_parallax_factor_explicit_observer():
     Truth source: the first-order tangent-plane formula evaluated by hand for an
     observer at (0, 0.917, 0.398) AU; tolerance is float round-off.
     """
-    frame = SkyFrame(10.0, ra_deg=0.0, dec_deg=0.0)
-    east, north = frame.parallax_factor(
-        jnp.zeros(()), observer_AU=jnp.array([0.0, 0.917, 0.398])
-    )
+    east, north = parallax_factor_AU(0.0, 0.0, jnp.array([0.0, 0.917, 0.398]))
     assert float(east) == pytest.approx(-0.917, abs=1e-6)
     assert float(north) == pytest.approx(-0.398, abs=1e-6)
 
@@ -109,10 +107,7 @@ def test_parallax_factor_off_equator_explicit_observer(ra, dec, east, north):
     as (-obs . e, -obs . n); the literals were computed once with those dot
     products, outside the function. Tolerance is float round-off at order 1 AU.
     """
-    frame = SkyFrame(10.0, ra_deg=ra, dec_deg=dec)
-    got_east, got_north = frame.parallax_factor(
-        jnp.zeros(()), observer_AU=jnp.array([0.3, -0.8, 0.45])
-    )
+    got_east, got_north = parallax_factor_AU(ra, dec, jnp.array([0.3, -0.8, 0.45]))
     tol = 1e-5 if jnp.zeros(()).dtype == jnp.float32 else 1e-12
     assert float(got_east) == pytest.approx(east, abs=tol)
     assert float(got_north) == pytest.approx(north, abs=tol)
@@ -149,61 +144,41 @@ def test_parallax_shift_matches_astropy_apparent_offsets(ra, dec):
     host = SkyCoord(apparent(10.0), frame="icrs")
     source = SkyCoord(apparent(1e9), frame="icrs")
     d_east, d_north = host.spherical_offsets_to(source)
-    frame = SkyFrame(10.0, ra_deg=ra, dec_deg=dec)
-    east, north = frame.parallax_factor(
-        jnp.zeros(()), observer_AU=jnp.asarray(observer)
-    )
+    east, north = parallax_factor_AU(ra, dec, jnp.asarray(observer))
     expected = -100.0 * 1e-3 * np.array([float(east), float(north)])
     got = np.array([d_east.to_value(u.arcsec), d_north.to_value(u.arcsec)])
     np.testing.assert_allclose(got, expected, rtol=0, atol=1e-6)
 
 
-def test_parallax_factor_earth_december_solstice():
-    """The default observer is the Earth: at the solstice (0, r cos(eps), r sin(eps)).
-
-    Truth source: at the December solstice the Sun's ecliptic longitude is 270
-    deg, so the Earth sits at heliocentric ecliptic longitude 90 deg at
-    r = 0.9837 AU (almanac distance on 2000-12-21), and the obliquity
-    eps = 23.4393 deg rotates (0, r, 0) to (0, r cos eps, r sin eps). Tolerance
-    0.003 AU covers the ephemeris, the 0.0001 AU almanac rounding and the
-    hour of the solstice.
-    """
-    from hwoutils.epoch import Epoch
-
-    r_au, eps = 0.9837, math.radians(23.4393)
-    epoch = Epoch(2451545.0)  # J2000, so the offset in days stays small
-    frame = SkyFrame(10.0, epoch=epoch, ra_deg=0.0, dec_deg=0.0)
-    days = float(epoch.days(jd=2451899.57))  # 2000-12-21 01:37 UT
-    east, north = frame.parallax_factor(jnp.asarray(days))
-    assert float(east) == pytest.approx(-r_au * math.cos(eps), abs=0.003)
-    assert float(north) == pytest.approx(-r_au * math.sin(eps), abs=0.003)
-
-
 def test_parallax_factor_needs_position():
     """An unplaced frame refuses the parallax factor."""
     with pytest.raises(ValueError, match="sky position"):
-        SkyFrame(10.0).parallax_factor(jnp.zeros(()))
+        SkyFrame(10.0).parallax_factor(jnp.zeros(()), GeocentricObserver())
 
 
-def test_default_observer_is_the_earth_ephemeris():
-    """Fails if the default observer is derived apart from the Earth ephemeris.
+def test_parallax_factor_asks_the_observer_at_the_frame_epoch():
+    """Fails if the frame projects a position taken at another epoch or observer.
 
-    Truth: the factor with ``observer_AU`` set to ``earth_position_equatorial``
-    at each time, the one Earth position the package exposes. Tolerance:
-    exact, since both sides evaluate the same expression.
+    Truth: ``parallax_factor_AU`` of the observer's own ``position_AU`` at the
+    frame's epoch, for a frame whose epoch is not J2000 (so a stray default
+    epoch shows), and the halo observer (so a stray Earth shows). Tolerance:
+    exact, since both sides evaluate the same expression. A position array in
+    place of an observer is refused with a TypeError, as is a missing observer.
     """
     from hwoutils.epoch import Epoch
 
-    from orbix.observatory import parallax_factor_AU
-    from orbix.observatory.solar_system import earth_position_equatorial
-
-    epoch = Epoch(2451545.0)
+    epoch = Epoch(2462502.5)
+    observer = L2HaloObserver.from_default()
+    frame = SkyFrame(10.0, epoch=epoch, ra_deg=40.0, dec_deg=-20.0)
     days = jnp.asarray([0.0, 91.25, 200.0, 333.3])
-    earth = jax.vmap(lambda d: earth_position_equatorial(epoch, d))(days)
-    default = parallax_factor_AU(40.0, -20.0, epoch, days)
-    explicit = parallax_factor_AU(40.0, -20.0, epoch, days, observer_AU=earth)
-    for got, want in zip(default, explicit, strict=True):
-        assert jnp.array_equal(got, want)
+    got = frame.parallax_factor(days, observer)
+    want = parallax_factor_AU(40.0, -20.0, observer.position_AU(epoch, days))
+    for g, w in zip(got, want, strict=True):
+        assert jnp.array_equal(g, w)
+    with pytest.raises(TypeError, match="AbstractObserver"):
+        frame.parallax_factor(days, jnp.zeros(3))
+    with pytest.raises(TypeError):
+        frame.parallax_factor(days)
 
 
 def test_sky_position_and_proper_motion_are_strong_float_leaves():
