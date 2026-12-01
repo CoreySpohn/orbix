@@ -699,8 +699,7 @@ def test_from_unit_plane_matches_perifocal_coordinates():
 _AT_GOLDEN = Path(__file__).parent / "reference" / "frame_at_golden.npz"
 
 
-def _at_golden_outputs(lane):
-    """Positions and velocities of the outer and paired evaluations, keyed by lane."""
+def _at_golden_orbit():
     elements = np.array(
         [
             (1e-6, 0.7),
@@ -716,7 +715,7 @@ def _at_golden_outputs(lane):
         ]
     ).reshape(2, 5, 2)
     mean = 0.2 + np.arange(10).reshape(2, 5) * 0.1
-    orbit = FrameOrbit.from_classical(
+    return FrameOrbit.from_classical(
         1.3,
         elements[..., 0],
         elements[..., 1],
@@ -726,14 +725,38 @@ def _at_golden_outputs(lane):
         mu_AU3_per_d2=1.0,
         epoch_d=17.0,
     )
-    outer = orbit.at(np.array([0.0, 0.37, 5.0]))
-    paired = orbit.at_each(np.array([0.1, 0.4, 1.3, 2.9, 7.0]))
+
+
+_AT_TIMES = np.array([0.0, 0.37, 5.0])
+_AT_EACH_TIMES = np.array([0.1, 0.4, 1.3, 2.9, 7.0])
+
+
+def _at_golden_outputs(lane, jit=False):
+    """Positions and velocities of the outer and paired evaluations, keyed by lane."""
+    orbit = _at_golden_orbit()
+    at = eqx.filter_jit(lambda o, t: o.at(t)) if jit else lambda o, t: o.at(t)
+    at_each = (
+        eqx.filter_jit(lambda o, t: o.at_each(t)) if jit else lambda o, t: o.at_each(t)
+    )
+    outer = at(orbit, _AT_TIMES)
+    paired = at_each(orbit, _AT_EACH_TIMES)
     return {
         f"{lane}/at_position": outer[0],
         f"{lane}/at_velocity": outer[1],
         f"{lane}/at_each_position": paired[0],
         f"{lane}/at_each_velocity": paired[1],
     }
+
+
+def _assert_matches_stored(actual):
+    stored = np.load(_AT_GOLDEN)
+    for key, value in actual.items():
+        expected = stored[key]
+        assert value.shape == expected.shape
+        assert value.dtype == expected.dtype
+        np.testing.assert_allclose(
+            value, expected, rtol=0, atol=float(ulps(4, np.max(np.abs(expected))))
+        )
 
 
 def test_at_and_at_each_match_stored_outputs(precision):
@@ -751,11 +774,31 @@ def test_at_and_at_each_match_stored_outputs(precision):
         stored = dict(np.load(_AT_GOLDEN)) if _AT_GOLDEN.exists() else {}
         stored.update({k: np.asarray(v) for k, v in actual.items()})
         np.savez(_AT_GOLDEN, **stored)
-    stored = np.load(_AT_GOLDEN)
-    for key, value in actual.items():
-        expected = stored[key]
-        assert value.shape == expected.shape
-        assert value.dtype == expected.dtype
-        np.testing.assert_allclose(
-            value, expected, rtol=0, atol=float(ulps(4, np.max(np.abs(expected))))
-        )
+    _assert_matches_stored(actual)
+
+
+def test_jitted_at_and_at_each_match_stored_outputs(precision):
+    """Fails if the jitted at or at_each leaves the stored outputs.
+
+    Truth and allowance as the eager pin: the same stored values at 4 ulps of
+    each array's peak. Removing the optimization barriers moves jitted outputs
+    by at most 1 ulp, inside this allowance, so this case guards the compiled
+    path's value and shape and the barrier test below guards the barriers.
+    """
+    lane = np.dtype(precision).name
+    _assert_matches_stored(_at_golden_outputs(lane, jit=True))
+
+
+def test_jitted_at_and_at_each_keep_the_optimization_barriers(precision):
+    """Fails if a hoist drops the barriers that keep the plane-to-sky sum unfused.
+
+    A fused multiply-add changes jitted outputs by at most 1 ulp, which the 4-ulp
+    stored pin cannot see, so the program is checked: every traced evaluation
+    must contain optimization_barrier.
+    """
+    orbit = _at_golden_orbit()
+    for call, times in (
+        (lambda o, t: o.at(t), _AT_TIMES),
+        (lambda o, t: o.at_each(t), _AT_EACH_TIMES),
+    ):
+        assert "optimization_barrier" in str(jax.make_jaxpr(call)(orbit, times))
