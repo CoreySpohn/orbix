@@ -387,12 +387,35 @@ def test_angular_sep_gradient_finite_at_poles(pole):
         assert jnp.all(jnp.isfinite(g))
 
 
-@pytest.mark.parametrize("angle", [1e-2, 1e-1, 1.0, 60.0, 120.0, 179.0, 179.9, 179.99])
+def test_angular_sep_value_at_poles():
+    """Identical vectors give a rounding-scale residue; opposite give exactly 180."""
+    from orbix.observatory.keepout import _angular_sep_deg
+
+    v1 = jnp.array([0.3, -0.4, 0.5])
+    eps = float(jnp.finfo(v1.dtype).eps)
+    assert abs(float(_angular_sep_deg(v1, v1))) <= float(np.degrees(2 * eps))
+    assert float(_angular_sep_deg(v1, -v1)) == 180.0
+
+
+_NEAR_POLE = [1e-3, 1e-2, 1e-1, 179.9, 179.99]
+
+
+def _slope_error(sep_of_angle, angle):
+    """Distance of d(separation)/d(angle) from the exact unit slope."""
+    return abs(float(jax.grad(sep_of_angle)(jnp.asarray(angle))) - 1.0)
+
+
+def _slope_tol(dtype):
+    return 5e-3 if dtype == jnp.float32 else 1e-9
+
+
+@pytest.mark.parametrize(
+    "angle", [1e-3, 1e-2, 1e-1, 1.0, 60.0, 120.0, 179.0, 179.9, 179.99]
+)
 def test_angular_sep_gradient_is_unit_slope_including_near_poles(angle):
     """Rotating v2 by d(angle) changes the separation by exactly d(angle)."""
-    g = jax.grad(_sep_of_angle)(jnp.asarray(angle))
-    tol = 5e-3 if g.dtype == jnp.float32 else 1e-9
-    assert abs(float(g) - 1.0) < tol
+    err = _slope_error(_sep_of_angle, angle)
+    assert err < _slope_tol(jnp.asarray(angle).dtype)
 
 
 def test_angular_sep_gradient_matches_central_difference():
@@ -410,21 +433,19 @@ def test_angular_sep_gradient_matches_central_difference():
         assert abs(float(g[k] - fd)) < tol
 
 
+def _old_sep_of_angle(angle_deg):
+    return _old_angular_sep_deg(*_pair_at(angle_deg))
+
+
 def test_old_arccos_form_fails_the_gradient_tests():
-    """Mutant guard: the arccos form breaks the pole or near-pole gradient."""
-    v1 = jnp.array([0.3, -0.4, 0.5])
-    exact = [
-        jax.grad(_old_angular_sep_deg, argnums=(0, 1))(v1, v2)
-        for v2 in (v1, -v1, 2.0 * v1, -3.0 * v1)
-    ]
-    finite = all(bool(jnp.all(jnp.isfinite(g))) for pair in exact for g in pair)
-    tol = 5e-3 if v1.dtype == jnp.float32 else 1e-9
+    """Mutant guard: the arccos form fails the same slope check by a wide margin.
 
-    def slope(angle):
-        return jax.grad(lambda a: _old_angular_sep_deg(*_pair_at(a)))(
-            jnp.asarray(angle)
-        )
-
-    near = [1e-2, 1e-1, 179.9, 179.99]
-    accurate = all(abs(float(slope(a)) - 1.0) < tol for a in near)
-    assert not (finite and accurate)
+    At 1e-3 degrees the old form misses the unit slope by more than ten times the
+    tolerance in both lanes, so the kill does not rest on a tolerance edge. The new form
+    passes every near-pole angle.
+    """
+    tol = _slope_tol(jnp.asarray(1.0).dtype)
+    for angle in _NEAR_POLE:
+        assert _slope_error(_sep_of_angle, angle) < tol
+    old_err = _slope_error(_old_sep_of_angle, 1e-3)
+    assert old_err > 10 * tol or not np.isfinite(old_err)

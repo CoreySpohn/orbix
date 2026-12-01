@@ -30,7 +30,10 @@ def _angular_sep_deg(v1: jnp.ndarray, v2: jnp.ndarray) -> jnp.ndarray:
 
     Uses ``arctan2(|u1 x u2|, u1 . u2)``, which stays accurate and has a finite
     gradient at 0 and 180 degrees, where ``arccos`` is singular. Exactly at a
-    pole the gradient is the zero subgradient of the cone-shaped separation.
+    pole the value and gradient are finite but not exactly the cone's: for
+    identical vectors the cross product is a rounding residue (about 4e-16 degrees
+    in float64, 9e-7 in float32) whose gradient has an arbitrary direction, while
+    opposite vectors give exactly 180 degrees.
     """
     u1 = _unit_vector(v1)
     u2 = _unit_vector(v2)
