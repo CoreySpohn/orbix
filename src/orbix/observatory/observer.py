@@ -26,7 +26,7 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 from hwoutils.epoch import Epoch
-from hwoutils.leaves import as_float_leaf, is_traced
+from hwoutils.leaves import as_float_leaf, is_concrete, is_traced
 from hwoutils.precision import like
 from jaxtyping import Array, ArrayLike
 
@@ -135,7 +135,7 @@ class AbstractObserver(eqx.Module):
         """
         if is_traced(time_d):
             raise TypeError("covers is host-only: pass concrete times")
-        if any(is_traced(leaf) for leaf in jax.tree.leaves(self)):
+        if not is_concrete(self):
             raise TypeError("covers is host-only: pass a concrete observer")
         return self._covers_on_host(epoch, time_d)
 

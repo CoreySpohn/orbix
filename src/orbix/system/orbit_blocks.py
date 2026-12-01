@@ -59,7 +59,7 @@ import priorities
 from hwoutils.blocks import AbstractBlock
 from hwoutils.constants import GM_SUN_AU3_PER_D2, two_pi
 from hwoutils.conversions import arcsec_to_au
-from hwoutils.leaves import as_float_leaf, is_traced
+from hwoutils.leaves import as_float_leaf, is_concrete, is_traced
 from hwoutils.model_paths import join, resolve
 from hwoutils.numerics import COARSEST
 from hwoutils.precision import like, require_float64
@@ -1063,7 +1063,7 @@ def _mapped_keys(chart, bounds) -> frozenset[str]:
 
 def _declared_walls(block, *laws):
     """Name concrete walls; traced readers use the static declaration for display."""
-    if any(is_traced(x) for x in jax.tree.leaves(laws)):
+    if not is_concrete(laws):
         if hasattr(block, "_walls"):
             return block._walls
         return tuple(block.wall_flags())

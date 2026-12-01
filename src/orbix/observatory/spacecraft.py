@@ -11,7 +11,7 @@ import equinox as eqx
 import jax
 import jax.numpy as jnp
 from hwoutils.epoch import Epoch
-from hwoutils.leaves import as_float_leaf, is_traced
+from hwoutils.leaves import as_float_leaf, is_concrete, is_traced
 from hwoutils.precision import like
 from jaxtyping import Array, ArrayLike
 
@@ -85,7 +85,7 @@ class Spacecraft(eqx.Module):
 
     def _orbit_on_host(self) -> bool:
         """Whether the orbit is concrete, so its span can be read on the host."""
-        return not any(is_traced(leaf) for leaf in jax.tree.leaves(self.orbit))
+        return is_concrete(self.orbit)
 
     def _is_observable_rel(self, ra_deg, dec_deg, epoch, time_d) -> Array:
         """Broadcast inputs and map the scalar keepout geometry over them."""
