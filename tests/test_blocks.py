@@ -814,6 +814,35 @@ def test_a_block_row_beyond_the_planet_count_is_refused(kind, precision):
             call()
 
 
+def test_same_layout_compares_type_rows_system_and_chart():
+    """Fails if a block with another chart (or type, rows, system) has the same layout.
+
+    The chart is a static field that sets the coordinates a block lays out, so two
+    blocks that differ only in chart must not share a layout, and identical ones must.
+    The law is not part of the layout.
+    """
+    base = _block(ClassicalChart(), (0,))
+    assert base.same_layout(_block(ClassicalChart(), (0,)))
+    assert base.same_layout(_block(ClassicalChart(), (0,), P_LAW))
+    assert not base.same_layout(_block(FrameChart(), (0,)))
+    assert not base.same_layout(_block(ClassicalChart(), (1,)))
+    assert not base.same_layout(_block(ClassicalChart(), (0,), system="other"))
+    assert not base.same_layout(_ti_block())
+
+    def ti(sheet):
+        return ThieleInnesBlock(
+            A_LAW,
+            priorities.Uniform(0.9, 1.3),
+            rows=(0,),
+            system="dynamics",
+            chart=ThieleInnesChart(sheet=sheet),
+        )
+
+    assert ti(1).same_layout(ti(1))
+    assert ti(1).same_layout(_ti_block(P_LAW))
+    assert not ti(1).same_layout(ti(-1))
+
+
 def test_same_map_compares_the_support_and_nothing_else_of_the_law():
     """Fails if a block with another chart, rows, system or law bounds is the same map.
 
