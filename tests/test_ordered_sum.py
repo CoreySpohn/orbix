@@ -4,6 +4,7 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 import pytest
+from hwoutils.testbudget.compiles import compile_count, install
 
 from orbix.system import barycentric_to_jacobi, core, enclosed_mu, jacobi_to_barycentric
 
@@ -128,13 +129,8 @@ def test_second_system_of_same_shape_compiles_nothing(precision):
     second = jnp.asarray(_masses(dtype, (7, 3), seed=11))
     star = jnp.ones((7,), dtype)
     enclosed_mu(star, first)  # warm every eager helper
-    events = []
-
-    def listener(event, duration, **kwargs):
-        events.append(event)
-
-    jax.monitoring.register_event_duration_secs_listener(listener)
+    install()
+    before = compile_count()
     for _ in range(3):
         enclosed_mu(star, second)
-    compiles = [e for e in events if e.endswith("backend_compile_duration")]
-    assert compiles == []
+    assert compile_count() - before == 0
