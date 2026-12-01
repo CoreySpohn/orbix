@@ -26,6 +26,7 @@ from orbix.system import (
 _REFERENCE = Path(__file__).parent / "reference"
 _GOLDEN = _REFERENCE / "system_blocks_golden.npz"
 _STRUCTURE = _REFERENCE / "system_blocks_structure.txt"
+N_ULPS = 32  # tol: algorithm, 4x the Linux-vs-macOS drift of the block pins
 _E_LAW = priorities.Uniform(0.05, 0.8)
 _A_LAW = OrbitLaw(_E_LAW, a_AU=priorities.LogUniform(0.5, 10.0))
 
@@ -109,11 +110,15 @@ def test_block_forward_and_inverse_match_stored_outputs(precision):
     the three blocks shared a base; no second route computes these maps, so a
     live reference cannot exist. Forward takes the
     inverse coordinates shifted by a fixed amount. The routes are Kepler solves
-    and trigonometry on fixed operands, so the allowance is 4 ulps of each
-    array's peak, the basis of the frame-orbit pins. Regenerate with
+    and trigonometry on fixed operands. The references were made on the Mac CPU
+    build; on the Linux runner the worst key (``sky_position.forward`` orbit
+    ``ex``) differs by 7.2 ulps of its array's peak, so the allowance is
+    ``N_ULPS = 32``, four times that measurement rounded up. Regenerate with
     ORBIX_REGEN_GOLDEN=1 under float64.
     """
-    stored_reference(_GOLDEN, precision, _outputs(), PeakUlps(4), "ORBIX_REGEN_GOLDEN")
+    stored_reference(
+        _GOLDEN, precision, _outputs(), PeakUlps(N_ULPS), "ORBIX_REGEN_GOLDEN"
+    )
 
 
 def test_block_pytree_structure_and_field_order_match_stored_text():
