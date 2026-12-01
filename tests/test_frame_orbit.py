@@ -1,5 +1,8 @@
 """Frame-state contracts against Cartesian mechanics and classical elements."""
 
+import os
+from pathlib import Path
+
 import equinox as eqx
 import jax
 import jax.numpy as jnp
@@ -686,3 +689,68 @@ def test_from_unit_plane_matches_perifocal_coordinates():
     ]
     xy, _ = phase.perifocal_coordinates(TIMES)
     np.testing.assert_allclose(xy, recorded, rtol=2e-4, atol=1e-5)
+
+
+_AT_GOLDEN = Path(__file__).parent / "reference" / "frame_at_golden.npz"
+
+
+def _at_golden_outputs(lane):
+    """Positions and velocities of the outer and paired evaluations, keyed by lane."""
+    elements = np.array(
+        [
+            (1e-6, 0.7),
+            (0.6, 1.1),
+            (0.2, 2.6),
+            (0.0, 0.7),
+            (0.3, 0.0),
+            (0.3, np.pi),
+            (0.0, 0.0),
+            (0.0, np.pi),
+            (0.9, np.pi / 2),
+            (0.0, np.pi / 2),
+        ]
+    ).reshape(2, 5, 2)
+    mean = 0.2 + np.arange(10).reshape(2, 5) * 0.1
+    orbit = FrameOrbit.from_classical(
+        1.3,
+        elements[..., 0],
+        elements[..., 1],
+        0.4,
+        0.7,
+        mean,
+        mu_AU3_per_d2=1.0,
+        epoch_d=17.0,
+    )
+    outer = orbit.at(np.array([0.0, 0.37, 5.0]))
+    paired = orbit.at_each(np.array([0.1, 0.4, 1.3, 2.9, 7.0]))
+    return {
+        f"{lane}/at_position": outer[0],
+        f"{lane}/at_velocity": outer[1],
+        f"{lane}/at_each_position": paired[0],
+        f"{lane}/at_each_velocity": paired[1],
+    }
+
+
+def test_at_and_at_each_match_stored_outputs(precision):
+    """Fails if the plane-to-sky product in at or at_each changes value or shape.
+
+    Truth: outputs stored from the code before the product was written once; a
+    live reference cannot exist because the change deletes the second copy. The
+    product is two multiplies and a sum on fixed operands, so the allowance is 4
+    ulps of each array's peak, the basis of every other plane-to-sky check here.
+    Regenerate one lane with ORBIX_REGEN_GOLDEN=1 under that lane.
+    """
+    lane = np.dtype(precision).name
+    actual = _at_golden_outputs(lane)
+    if os.environ.get("ORBIX_REGEN_GOLDEN") == "1":
+        stored = dict(np.load(_AT_GOLDEN)) if _AT_GOLDEN.exists() else {}
+        stored.update({k: np.asarray(v) for k, v in actual.items()})
+        np.savez(_AT_GOLDEN, **stored)
+    stored = np.load(_AT_GOLDEN)
+    for key, value in actual.items():
+        expected = stored[key]
+        assert value.shape == expected.shape
+        assert value.dtype == expected.dtype
+        np.testing.assert_allclose(
+            value, expected, rtol=0, atol=float(ulps(4, np.max(np.abs(expected))))
+        )
