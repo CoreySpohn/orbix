@@ -120,7 +120,58 @@ def _rated(orbit: FrameOrbit, mu) -> FrameOrbit:
     )
 
 
-class OrbitBlock(AbstractBlock):
+class _SystemRowsBlock(AbstractBlock):
+    """Base of the blocks that free rows of the stacked orbits of a system.
+
+    The subclasses declare ``rows`` and ``system`` themselves, in their own field
+    order, so that constructor arguments and the pytree structure stay as they
+    are; this class holds what depends on the two only through their values.
+
+    Attributes:
+        rows: Indices of the freed rows of the stacked orbits.
+        system: Path of the system in the model.
+    """
+
+    rows: eqx.AbstractVar[tuple[int, ...]]
+    system: eqx.AbstractVar[str]
+
+    @property
+    def owns(self) -> str:
+        """Path of the stacked orbits."""
+        return join(self.system, "orbits")
+
+    @property
+    def _star_mass(self) -> str:
+        return join(self.system, "star.mass_Msun")
+
+    @property
+    def _planet_masses(self) -> str:
+        return join(self.system, "planets.mass_Msun")
+
+    def _layout_extra(self) -> tuple:
+        """Static values beyond type, rows and system that set the layout."""
+        return ()
+
+    def same_layout(self, other) -> bool:
+        """Whether ``other`` matches in type, rows, system and any chart.
+
+        The laws and, for a block of positions, the time are not part of the layout.
+
+        Args:
+            other: Block to compare with.
+
+        Returns:
+            True if the type, rows, system and chart match.
+        """
+        return (
+            type(other) is type(self)
+            and other.rows == self.rows
+            and other.system == self.system
+            and other._layout_extra() == self._layout_extra()
+        )
+
+
+class OrbitBlock(_SystemRowsBlock):
     """Free some rows of a stacked orbit through a chart that reads the masses.
 
     Works for every chart except the Thiele-Innes chart, whose coordinates imply the
@@ -187,19 +238,6 @@ class OrbitBlock(AbstractBlock):
             indicating whether that coordinate has a wall.
         """
         return _orbit_wall_flags(self.chart, self.law)
-
-    @property
-    def owns(self) -> str:
-        """Path of the stacked orbits."""
-        return join(self.system, "orbits")
-
-    @property
-    def _star_mass(self) -> str:
-        return join(self.system, "star.mass_Msun")
-
-    @property
-    def _planet_masses(self) -> str:
-        return join(self.system, "planets.mass_Msun")
 
     @property
     def reads(self) -> tuple[str, ...]:
@@ -367,21 +405,8 @@ class OrbitBlock(AbstractBlock):
             self.chart.unconstrain(coords, self.chart_support(model)),
         )
 
-    def same_layout(self, other) -> bool:
-        """Whether ``other`` matches in type, chart, rows and system; not the law.
-
-        Args:
-            other: Block to compare with.
-
-        Returns:
-            True if the type, chart, rows and system match.
-        """
-        return (
-            type(other) is type(self)
-            and other.chart == self.chart
-            and other.rows == self.rows
-            and other.system == self.system
-        )
+    def _layout_extra(self) -> tuple:
+        return (self.chart,)
 
     def same_map(self, other) -> bool:
         """Whether ``other`` has the same layout and the bounds the chart maps.
@@ -403,7 +428,7 @@ class OrbitBlock(AbstractBlock):
         )
 
 
-class ThieleInnesBlock(AbstractBlock):
+class ThieleInnesBlock(_SystemRowsBlock):
     """Free one row of a stacked orbit through the Thiele-Innes chart.
 
     The coordinates imply the total enclosed mass, so the block also writes the star
@@ -490,19 +515,6 @@ class ThieleInnesBlock(AbstractBlock):
             **_orbit_wall_flags(self.chart, self.law),
             "star_mass_Msun": jnp.any(jnp.isfinite(low)) | jnp.any(jnp.isfinite(high)),
         }
-
-    @property
-    def owns(self) -> str:
-        """Path of the stacked orbits."""
-        return join(self.system, "orbits")
-
-    @property
-    def _star_mass(self) -> str:
-        return join(self.system, "star.mass_Msun")
-
-    @property
-    def _planet_masses(self) -> str:
-        return join(self.system, "planets.mass_Msun")
 
     @property
     def reads(self) -> tuple[str, ...]:
@@ -677,21 +689,8 @@ class ThieleInnesBlock(AbstractBlock):
             self.chart.unconstrain(coords, self.chart_support(model)),
         )
 
-    def same_layout(self, other) -> bool:
-        """Whether ``other`` matches in type, chart, rows and system; not the law.
-
-        Args:
-            other: Block to compare with.
-
-        Returns:
-            True if the type, chart, rows and system match.
-        """
-        return (
-            type(other) is type(self)
-            and other.chart == self.chart
-            and other.rows == self.rows
-            and other.system == self.system
-        )
+    def _layout_extra(self) -> tuple:
+        return (self.chart,)
 
     def same_map(self, other) -> bool:
         """Whether ``other`` has the same layout and the bounds the chart maps.
@@ -744,7 +743,7 @@ def _inner_to_outer_center(rows, r, v, mu, weight, target):
     return moved
 
 
-class SkyPositionBlock(AbstractBlock):
+class SkyPositionBlock(_SystemRowsBlock):
     """Free the sky offset of some planets at one time; the orbit shape is held.
 
     The coordinates are the east and north offsets in arcseconds of each freed planet
@@ -836,19 +835,6 @@ class SkyPositionBlock(AbstractBlock):
     def walls(self) -> tuple[str, ...]:
         """None: each coordinate maps the whole support of its law onto the line."""
         return ()
-
-    @property
-    def owns(self) -> str:
-        """Path of the stacked orbits."""
-        return join(self.system, "orbits")
-
-    @property
-    def _star_mass(self) -> str:
-        return join(self.system, "star.mass_Msun")
-
-    @property
-    def _planet_masses(self) -> str:
-        return join(self.system, "planets.mass_Msun")
 
     @property
     def _dist(self) -> str:
@@ -1007,21 +993,6 @@ class SkyPositionBlock(AbstractBlock):
             jnp.stack(
                 [law.icdf(c[:, k]) for k, (_, law) in enumerate(self._named_laws)], -1
             )
-        )
-
-    def same_layout(self, other) -> bool:
-        """Whether ``other`` matches in type, rows and system; not the laws or time.
-
-        Args:
-            other: Block to compare with.
-
-        Returns:
-            True if the type, rows and system match.
-        """
-        return (
-            type(other) is type(self)
-            and other.rows == self.rows
-            and other.system == self.system
         )
 
     def same_map(self, other) -> bool:
