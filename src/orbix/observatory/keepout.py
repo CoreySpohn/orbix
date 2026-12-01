@@ -13,6 +13,7 @@ from hwoutils.epoch import Epoch
 from hwoutils.precision import like
 from jaxtyping import Array, ArrayLike
 
+from orbix.equations.orbit import _safe_norm
 from orbix.observatory.solar_system import (
     earth_position_ecliptic,
     equatorial_to_ecliptic_deg,
@@ -24,12 +25,16 @@ def _unit_vector(v: jnp.ndarray) -> jnp.ndarray:
     return v / jnp.maximum(jnp.linalg.norm(v), like(1e-30, v))
 
 
-def _angular_sep_deg(v1: jnp.ndarray, v2: jnp.ndarray) -> float:
-    """Angular separation between two direction vectors (degrees)."""
+def _angular_sep_deg(v1: jnp.ndarray, v2: jnp.ndarray) -> jnp.ndarray:
+    """Angular separation between two direction vectors (degrees).
+
+    Uses ``arctan2(|u1 x u2|, u1 . u2)``, which stays accurate and has a finite
+    gradient at 0 and 180 degrees, where ``arccos`` is singular. Exactly at a
+    pole the gradient is the zero subgradient of the cone-shaped separation.
+    """
     u1 = _unit_vector(v1)
     u2 = _unit_vector(v2)
-    cos_a = jnp.clip(jnp.dot(u1, u2), -1, 1)
-    return jnp.degrees(jnp.arccos(cos_a))
+    return jnp.degrees(jnp.arctan2(_safe_norm(jnp.cross(u1, u2)), jnp.dot(u1, u2)))
 
 
 def target_ecliptic_direction(ra_deg: float, dec_deg: float) -> jnp.ndarray:

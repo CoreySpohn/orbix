@@ -341,3 +341,90 @@ class TestKeepout:
         f = jax.jit(lambda: is_observable(obs_pos, 57.0, 29.0, _J2000, 0.0))
         result = f()
         assert isinstance(result, jax.Array)
+
+
+def _old_angular_sep_deg(v1, v2):
+    """The arccos form that ``_angular_sep_deg`` replaced (kept as the mutant)."""
+    from orbix.observatory.keepout import _unit_vector
+
+    cos_a = jnp.clip(jnp.dot(_unit_vector(v1), _unit_vector(v2)), -1, 1)
+    return jnp.degrees(jnp.arccos(cos_a))
+
+
+def _pair_at(angle_deg):
+    """A fixed vector and a second at ``angle_deg`` from it, in unequal lengths."""
+    a = jnp.radians(jnp.asarray(angle_deg))
+    v1 = jnp.array([1.0, 0.0, 0.0], dtype=a.dtype) * 2.0
+    v2 = jnp.stack([jnp.cos(a), jnp.sin(a), jnp.zeros_like(a)]) * 0.5
+    return v1, v2
+
+
+def test_angular_sep_matches_arccos_form_away_from_poles():
+    """Values agree with the old arccos form, and with the true angle, off the poles."""
+    from orbix.observatory.keepout import _angular_sep_deg
+
+    grid = jnp.linspace(20.0, 160.0, 29)
+    new = jnp.stack([_angular_sep_deg(*_pair_at(g)) for g in grid])
+    old = jnp.stack([_old_angular_sep_deg(*_pair_at(g)) for g in grid])
+    assert jnp.all(jnp.abs(new - old) <= ulps(8, 160.0).astype(new.dtype))
+    assert jnp.all(jnp.abs(new - grid) <= ulps(8, 160.0).astype(new.dtype))
+
+
+def _sep_of_angle(angle_deg):
+    from orbix.observatory.keepout import _angular_sep_deg
+
+    return _angular_sep_deg(*_pair_at(angle_deg))
+
+
+@pytest.mark.parametrize("pole", [0.0, 180.0])
+def test_angular_sep_gradient_finite_at_poles(pole):
+    """The gradient is finite at exactly 0 and 180 degrees."""
+    from orbix.observatory.keepout import _angular_sep_deg
+
+    v1 = jnp.array([0.3, -0.4, 0.5])
+    v2 = v1 if pole == 0.0 else -v1
+    for g in jax.grad(_angular_sep_deg, argnums=(0, 1))(v1, v2):
+        assert jnp.all(jnp.isfinite(g))
+
+
+@pytest.mark.parametrize("angle", [1e-2, 1e-1, 1.0, 60.0, 120.0, 179.0, 179.9, 179.99])
+def test_angular_sep_gradient_is_unit_slope_including_near_poles(angle):
+    """Rotating v2 by d(angle) changes the separation by exactly d(angle)."""
+    g = jax.grad(_sep_of_angle)(jnp.asarray(angle))
+    tol = 5e-3 if g.dtype == jnp.float32 else 1e-9
+    assert abs(float(g) - 1.0) < tol
+
+
+def test_angular_sep_gradient_matches_central_difference():
+    """The gradient agrees with a central difference."""
+    from orbix.observatory.keepout import _angular_sep_deg
+
+    v1 = jnp.array([1.0, 0.2, -0.3])
+    v2 = jnp.array([-0.4, 0.9, 0.1])
+    h = 1e-2 if v1.dtype == jnp.float32 else 1e-6
+    tol = 2e-2 if v1.dtype == jnp.float32 else 1e-7
+    g = jax.grad(_angular_sep_deg)(v1, v2)
+    for k in range(3):
+        e = jnp.zeros(3, v1.dtype).at[k].set(h)
+        fd = (_angular_sep_deg(v1 + e, v2) - _angular_sep_deg(v1 - e, v2)) / (2 * h)
+        assert abs(float(g[k] - fd)) < tol
+
+
+def test_old_arccos_form_fails_the_gradient_tests():
+    """Mutant guard: the arccos form breaks the pole or near-pole gradient."""
+    v1 = jnp.array([0.3, -0.4, 0.5])
+    exact = [
+        jax.grad(_old_angular_sep_deg, argnums=(0, 1))(v1, v2)
+        for v2 in (v1, -v1, 2.0 * v1, -3.0 * v1)
+    ]
+    finite = all(bool(jnp.all(jnp.isfinite(g))) for pair in exact for g in pair)
+    tol = 5e-3 if v1.dtype == jnp.float32 else 1e-9
+
+    def slope(angle):
+        return jax.grad(lambda a: _old_angular_sep_deg(*_pair_at(a)))(
+            jnp.asarray(angle)
+        )
+
+    near = [1e-2, 1e-1, 179.9, 179.99]
+    accurate = all(abs(float(slope(a)) - 1.0) < tol for a in near)
+    assert not (finite and accurate)
