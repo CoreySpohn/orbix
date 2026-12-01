@@ -27,14 +27,18 @@ from orbix.system.frame_orbit import FrameOrbit, _element_dtype
 _DEFAULT_SOLVER = Markley()
 
 
+def _add_carry(total, value):
+    total = total + value
+    return total, total
+
+
+@jax.jit
 def _ordered_sum(values):
-    """Return final sum and prefixes along axis zero, in fixed input order."""
+    """Return final sum and prefixes along axis zero, in fixed input order.
 
-    def add(total, value):
-        total = total + value
-        return total, total
-
-    return jax.lax.scan(add, jnp.zeros(values.shape[1:], values.dtype), values)
+    Module-level and jitted so the compile is cached by shape and dtype.
+    """
+    return jax.lax.scan(_add_carry, jnp.zeros(values.shape[1:], values.dtype), values)
 
 
 def _mass_arrays(star_mass, planet_mass):
