@@ -15,12 +15,12 @@ from pathlib import Path
 
 import equinox as eqx
 import interpax
-import jax
 import jax.numpy as jnp
 import numpy as np
 from hwoutils.constants import MJD_ZERO_JD
 from hwoutils.conversions import days_to_years, years_to_days
 from hwoutils.epoch import Epoch
+from hwoutils.leaves import is_traced
 from hwoutils.precision import like
 from jaxtyping import Array, ArrayLike
 
@@ -51,7 +51,7 @@ def epoch_mjd(epoch: Epoch, time_d: ArrayLike) -> np.ndarray:
     Raises:
         TypeError: If ``time_d`` is a traced value.
     """
-    if isinstance(time_d, jax.core.Tracer):
+    if is_traced(time_d):
         raise TypeError(
             "epoch_mjd is host-only: it would round an absolute date in the "
             "active dtype under a trace; pass (epoch, time_d) to the traced "

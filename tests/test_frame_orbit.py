@@ -308,8 +308,6 @@ def test_plane_factorization(time, solver, precision):
     )
     xy, xy_rate = orbit.plane_coordinates(time, solver=solver)
     basis = orbit.plane_basis()
-    np.testing.assert_array_equal(orbit.in_plane(time, solver=solver), (xy, xy_rate))
-    np.testing.assert_array_equal(orbit.linear_map, basis)
     assert basis.shape == (2, 5, 3, 2)
     assert xy.shape == xy_rate.shape == (2, 5, *np.shape(time), 2)
     basis = np.asarray(basis).reshape(2, 5, *(1,) * np.ndim(time), 3, 2)
@@ -329,19 +327,26 @@ def test_plane_factorization(time, solver, precision):
         orbit.at_each(paired_time, solver=solver),
         strict=True,
     ):
-        product = (orbit.linear_map @ coords[..., None])[..., 0]
+        product = (orbit.plane_basis() @ coords[..., None])[..., 0]
         np.testing.assert_allclose(
             product,
             state,
             atol=float(
-                ulps(4, jnp.max(jnp.abs(orbit.linear_map) @ jnp.abs(coords[..., None])))
+                ulps(
+                    4,
+                    jnp.max(jnp.abs(orbit.plane_basis()) @ jnp.abs(coords[..., None])),
+                )
             ),
             rtol=0,
         )
     if solver == Markley() and np.ndim(time) == 1:
 
         def factors(o):
-            return o.linear_map, o.in_plane(time), o.in_plane_each(paired_time[0])
+            return (
+                o.plane_basis(),
+                o.plane_coordinates(time),
+                o.in_plane_each(paired_time[0]),
+            )
 
         expected_basis, outer, paired = factors(orbit)
         loop = [factors(jax.tree.map(lambda a, k=k: a[k], orbit)) for k in range(2)]
@@ -417,7 +422,7 @@ def test_perifocal_coordinates_and_thiele_innes(e, inc):
     G = a * (-sO * sw + cO * cw * ci)
     # R(-M0) changes epoch mean-longitude axes to periapsis axes.
     c, s = np.cos(-mean), np.sin(-mean)
-    classical = orbit.linear_map[:2] @ np.array([[c, -s], [s, c]])
+    classical = orbit.plane_basis()[:2] @ np.array([[c, -s], [s, c]])
     constants = a * np.asarray(thiele_innes_constants(node, inc, peri))
     np.testing.assert_allclose(
         classical,
@@ -540,8 +545,8 @@ def test_linear_factors_stored_leaf_derivatives():
 
     def factors(flat, unravel):
         orbit = unravel(flat)
-        xy, rate = orbit.in_plane(0.37)
-        return jnp.concatenate([orbit.linear_map.ravel(), xy, rate])
+        xy, rate = orbit.plane_coordinates(0.37)
+        return jnp.concatenate([orbit.plane_basis().ravel(), xy, rate])
 
     for e, inc in ((0.0, 0.7), (0.3, 0.0), (0.0, np.pi)):
         orbit = FrameOrbit.from_classical(1.3, e, inc, 0.4, 0.7, 0.2, mu_AU3_per_d2=1.0)

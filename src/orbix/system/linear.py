@@ -121,7 +121,7 @@ def sky_block_to_frame(A, B, F, G, *, sheet=1) -> tuple[Array, Array]:
 
     A,F are north and B,G east, all in AU: the sky matrix is [[B,G],[A,F]].
     The columns can be any orthogonal in-plane axes, including the stored
-    epoch axes used by FrameOrbit.linear_map. Output shapes are B and
+    epoch axes used by FrameOrbit.plane_basis. Output shapes are B and
     B+(4,); the scalar-first quaternion maps those axes to east,north,away.
 
     Every finite nonzero real 2x2 block has a completion. Its largest
@@ -230,7 +230,7 @@ def sky_design(orbit_shape: FrameOrbit, time_d) -> Array:
     time = jnp.asarray(time_d)
     if orbit_shape.a_AU.ndim != 0 or time.ndim != 1:
         raise ValueError("Use an unbatched orbit and a (T,) time")
-    plane = orbit_shape.in_plane(time)[0]
+    plane = orbit_shape.plane_coordinates(time)[0]
     X, Y = plane[:, 0], plane[:, 1]
     zero = jnp.zeros_like(X)
     return jnp.stack(

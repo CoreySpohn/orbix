@@ -1069,7 +1069,7 @@ class ThieleInnesChart(AbstractChart):
     n is in radians/day and (ex,ey)=u/sqrt(1+norm(u)^2). The four constants
     are in AU on the stored epoch mean-longitude axes f,g, NOT periapsis
     axes: A,F are north, B,G east, so the sky block is [[B,G],[A,F]].
-    These are the east/north axes of SkyFrame observables. See linear_map
+    These are the east/north axes of SkyFrame observables. See plane_basis
     on FrameOrbit for the single rotation to classical Thiele-Innes constants.
 
     There are seven independent coordinates. The phase is already carried

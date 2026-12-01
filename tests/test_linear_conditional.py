@@ -73,7 +73,7 @@ def test_sky_design_reproduces_the_projected_positions():
     """
     orbit = _orbit()
     time = jnp.linspace(-30.0, 200.0, 7)
-    (B, G), (A, F) = np.asarray(orbit.linear_map[:2])
+    (B, G), (A, F) = np.asarray(orbit.plane_basis()[:2])
     design = sky_design(orbit, time)
     constants = jnp.array([A, B, F, G])
     predicted = design @ constants

@@ -345,7 +345,6 @@ def cases(geometry):
             64,
         ),
         "FrameOrbit.plane_basis": (FrameOrbit.plane_basis, (orbit,), 32),
-        "FrameOrbit.linear_map": (lambda o: o.linear_map, (orbit,), 32),
         "FrameOrbit.plane_coordinates": (
             FrameOrbit.plane_coordinates,
             (orbit, time),
@@ -356,7 +355,6 @@ def cases(geometry):
             (orbit, time),
             64,
         ),
-        "FrameOrbit.in_plane": (FrameOrbit.in_plane, (orbit, time), 64),
         "FrameOrbit.in_plane_each": (FrameOrbit.in_plane_each, (orbit, time[:2]), 64),
         "FrameOrbit.e": (lambda o: o.e, (orbit,), 16),
         "FrameOrbit.period_d": (lambda o: o.period_d, (orbit,), 16),
@@ -573,8 +571,8 @@ def cases(geometry):
     FrameOrbit.from_unit_plane_phase FrameOrbit.from_cartesian
     FrameOrbit.to_cartesian FrameOrbit.to_classical FrameOrbit.to_periapsis_elements
     FrameOrbit.at FrameOrbit.at_each FrameOrbit.offsets_arcsec FrameOrbit.plane_basis
-    FrameOrbit.linear_map FrameOrbit.plane_coordinates FrameOrbit.perifocal_coordinates
-    FrameOrbit.in_plane FrameOrbit.in_plane_each FrameOrbit.e FrameOrbit.period_d
+    FrameOrbit.plane_coordinates FrameOrbit.perifocal_coordinates
+    FrameOrbit.in_plane_each FrameOrbit.e FrameOrbit.period_d
     FrameOrbit.mu_AU3_per_d2 enclosed_mu enclosed_mu.host_star
     jacobi_to_barycentric barycentric_to_jacobi
     System.from_classical System.from_cartesian System.solve System.solve.clock

@@ -22,6 +22,13 @@ def _element_dtype(*values):
     return jnp.result_type(*jax.tree.leaves(values), 0.0)
 
 
+def _apply_basis(basis, coordinates):
+    """Return basis @ coordinates as two barriered products, so no fused sum forms."""
+    first = jax.lax.optimization_barrier(basis[..., 0] * coordinates[..., :1])
+    second = jax.lax.optimization_barrier(basis[..., 1] * coordinates[..., 1:])
+    return first + second
+
+
 class FrameOrbit(eqx.Module):
     """Elliptic kinematics in AU and days, with one free batch shape B.
 
@@ -396,13 +403,7 @@ class FrameOrbit(eqx.Module):
     def _at_time_parts(self, time, remainder, *, solver):
         xy, xy_rate = self._plane_coordinates_outer(time, remainder, solver=solver)
         basis = self.plane_basis().reshape((*self.a_AU.shape, *(1,) * time.ndim, 3, 2))
-
-        def apply(coordinates):
-            first = jax.lax.optimization_barrier(basis[..., 0] * coordinates[..., :1])
-            second = jax.lax.optimization_barrier(basis[..., 1] * coordinates[..., 1:])
-            return first + second
-
-        return apply(xy), apply(xy_rate)
+        return _apply_basis(basis, xy), _apply_basis(basis, xy_rate)
 
     def offsets_arcsec(self, time_d, dist_pc, *, solver=_DEFAULT_SOLVER):
         """Return east and north offsets in arcseconds at time_d (days).
@@ -471,48 +472,12 @@ class FrameOrbit(eqx.Module):
         g = rotate(self.quat, jnp.array([0.0, 1.0, 0.0], dtype=self.quat.dtype))
         return self.a_AU[..., None, None] * jnp.stack([f, g], -1)
 
-    @property
-    def linear_map(self) -> Array:
-        """Return a [f g], shape B + (3, 2), in (east, north, away) AU.
-
-        This is plane_basis() unchanged. The stored f axis points along
-        epoch mean longitude; g completes the right-handed orbital frame.
-        These axes remain defined at e=0 and face-on. Applied to in_plane
-        position/rate, this matrix gives at position/velocity.
-
-        For e>0, let phi=atan2(ey,ex) and
-        R(phi)=[[cos(phi),-sin(phi)],[sin(phi),cos(phi)]]. Then
-        linear_map[..., :2, :] @ R(phi) = [[B,G],[A,F]], where A,F are
-        north and B,G east, in the classical perifocal Thiele-Innes
-        convention. For from_classical, phi=-M0. No such rotation is
-        needed for propagation, including at circular eccentricity.
-        """
-        return self.plane_basis()
-
-    def in_plane(self, time_d, *, solver=_DEFAULT_SOLVER) -> tuple[Array, Array]:
-        """Return dimensionless (X,Y) and rates per day on stored f,g axes.
-
-        Both arrays have shape B + time_shape + (2,), exactly as in at.
-        Reuses plane_coordinates, which already has the required units:
-        no division by a and no additional Kepler solve is performed.
-        See linear_map for the circular-safe axes and perifocal rotation.
-
-        Args:
-            time_d: Times in days on the same axis as epoch_d.
-            solver: Value-only Kepler strategy. Defaults to Markley.
-
-        Returns:
-            Tuple of dimensionless plane position and its rate in 1/day, each of shape B
-            + time_shape + (2,).
-        """
-        return self.plane_coordinates(time_d, solver=solver)
-
     def in_plane_each(self, time_d, *, solver=_DEFAULT_SOLVER) -> tuple[Array, Array]:
         """Return paired plane position/rate, dimensionless and per day.
 
         Both arrays have shape broadcast(B,time_shape) + (2,), as in
         at_each. Reuses that method's single eccentric-longitude solve
-        and stored f,g axes; see linear_map for the axis convention.
+        and stored f,g axes; see plane_basis for the axis convention.
 
         Args:
             time_d: Times in days, broadcast against the batch shape B.
@@ -615,13 +580,7 @@ class FrameOrbit(eqx.Module):
             *self._time_parts(time_d), solver=solver
         )
         basis = self.plane_basis()
-
-        def apply(coordinates):
-            first = jax.lax.optimization_barrier(basis[..., 0] * coordinates[..., :1])
-            second = jax.lax.optimization_barrier(basis[..., 1] * coordinates[..., 1:])
-            return first + second
-
-        return apply(xy), apply(xy_rate)
+        return _apply_basis(basis, xy), _apply_basis(basis, xy_rate)
 
     def _time_parts(self, time_d):
         """Stage a date and its residual separately when the epoch may be traced."""

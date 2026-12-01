@@ -563,7 +563,7 @@ def test_fit_linear_map_rank_and_masks():
     print(f"Linear fit whitened-design condition: {condition:.9g}")
     assert condition < 5 and rank == 4
     floor = 128 * np.finfo(float).eps * 1.3
-    np.testing.assert_allclose(block, orbit.linear_map[:2], atol=floor, rtol=0)
+    np.testing.assert_allclose(block, orbit.plane_basis()[:2], atol=floor, rtol=0)
     assert chi < (floor / 0.01) ** 2 * 16
     cov = jnp.array([[0.0001, 0.00006], [0.00006, 0.0004]])
     masked = fit(
@@ -571,7 +571,7 @@ def test_fit_linear_map_rank_and_masks():
     )
     np.testing.assert_allclose(masked[0], block, atol=floor, rtol=0)
     one = fit(orbit, time[:1], xy[:1, 0], xy[:1, 1], cov)
-    coords = np.asarray(orbit.in_plane(time[:1])[0])[0]
+    coords = np.asarray(orbit.plane_coordinates(time[:1])[0])[0]
     np.testing.assert_allclose(
         one[0], np.outer(xy[0], coords) / (coords @ coords), atol=floor, rtol=0
     )
@@ -622,7 +622,7 @@ def test_fit_linear_map_noise_distribution():
         )(data)
 
     blocks, covariance, chis, ranks = fits(xy + noise)
-    delta = np.asarray(blocks - orbit.linear_map[:2])[:, [1, 0, 1, 0], [0, 0, 1, 1]]
+    delta = np.asarray(blocks - orbit.plane_basis()[:2])[:, [1, 0, 1, 0], [0, 0, 1, 1]]
     pulls = np.linalg.solve(np.linalg.cholesky(covariance[0]), delta.T).T
     statistics = [np.sum(chis), np.sum(pulls**2), 512 * np.sum(pulls.mean(axis=0) ** 2)]
     for statistic, dof in zip(statistics, [6144, 2048, 4], strict=True):

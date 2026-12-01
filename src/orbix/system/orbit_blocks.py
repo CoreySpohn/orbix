@@ -713,6 +713,37 @@ class ThieleInnesBlock(AbstractBlock):
         )
 
 
+def _inner_to_outer_center(rows, r, v, mu, weight, target):
+    """Move the freed rows to their star-relative targets, inside out.
+
+    The sky offset of the center of mass of the star and the inner planets from the
+    star is carried along: Jacobi rows run inside out, so a moved inner row moves
+    the center that the next freed row is measured from.
+
+    Args:
+        rows: The freed Jacobi indices.
+        r: Jacobi positions of every row, shape (n, 3).
+        v: Jacobi velocities of every row, shape (n, 3).
+        mu: Jacobi mu of every row.
+        weight: Mass of each row over the mass enclosed out to it, in the mu units.
+        target: Star-relative sky offsets of the freed rows in AU, shape (len(rows), 2).
+
+    Returns:
+        Dictionary from each freed row index to its moved Cartesian state.
+    """
+    center = jnp.zeros(3, r.dtype)
+    moved = {}
+    for k in range(max(rows) + 1):
+        r_k = r[k]
+        if k in rows:
+            moved[k] = _similar_state(
+                r[k], v[k], mu[k], target[rows.index(k)] - center[:2]
+            )
+            r_k = moved[k][:3]
+        center = center + weight[k] * r_k
+    return moved
+
+
 class SkyPositionBlock(AbstractBlock):
     """Free the sky offset of some planets at one time; the orbit shape is held.
 
@@ -889,18 +920,7 @@ class SkyPositionBlock(AbstractBlock):
         target = arcsec_to_au(offsets, like(resolve(model, self._dist), self))
         r, v = rated.at_each(self.time_d)
         weight = planets * GM_SUN_AU3_PER_D2 / mu
-        # Sky offset of the center of mass of the star and the inner planets from the
-        # star; Jacobi rows run inside out, so a moved inner row moves the center.
-        center = jnp.zeros(3, r.dtype)
-        moved = {}
-        for k in range(max(self.rows) + 1):
-            r_k = r[k]
-            if k in self.rows:
-                moved[k] = _similar_state(
-                    r[k], v[k], mu[k], target[self.rows.index(k)] - center[:2]
-                )
-                r_k = moved[k][:3]
-            center = center + weight[k] * r_k
+        moved = _inner_to_outer_center(self.rows, r, v, mu, weight, target)
         new = CartesianChart().to_orbit(
             jnp.stack([moved[k] for k in self.rows]),
             mu_AU3_per_d2=mu[jnp.asarray(self.rows)],
