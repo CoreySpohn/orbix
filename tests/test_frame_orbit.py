@@ -1,6 +1,5 @@
 """Frame-state contracts against Cartesian mechanics and classical elements."""
 
-import os
 from pathlib import Path
 
 import equinox as eqx
@@ -10,7 +9,7 @@ import numpy as np
 import pytest
 from hwoutils.constants import G, Msun2kg
 from hwoutils.numerics import roundoff
-from hwoutils.testing import ulps
+from hwoutils.testing import PeakUlps, stored_reference, ulps
 from jax.test_util import check_grads
 
 from orbix.equations.orbit import thiele_innes_constants
@@ -731,8 +730,8 @@ _AT_TIMES = np.array([0.0, 0.37, 5.0])
 _AT_EACH_TIMES = np.array([0.1, 0.4, 1.3, 2.9, 7.0])
 
 
-def _at_golden_outputs(lane, jit=False):
-    """Positions and velocities of the outer and paired evaluations, keyed by lane."""
+def _at_golden_outputs(jit=False):
+    """Positions and velocities of the outer and paired evaluations."""
     orbit = _at_golden_orbit()
     at = eqx.filter_jit(lambda o, t: o.at(t)) if jit else lambda o, t: o.at(t)
     at_each = (
@@ -741,22 +740,15 @@ def _at_golden_outputs(lane, jit=False):
     outer = at(orbit, _AT_TIMES)
     paired = at_each(orbit, _AT_EACH_TIMES)
     return {
-        f"{lane}/at_position": outer[0],
-        f"{lane}/at_velocity": outer[1],
-        f"{lane}/at_each_position": paired[0],
-        f"{lane}/at_each_velocity": paired[1],
+        "at_position": outer[0],
+        "at_velocity": outer[1],
+        "at_each_position": paired[0],
+        "at_each_velocity": paired[1],
     }
 
 
-def _assert_matches_stored(actual):
-    stored = np.load(_AT_GOLDEN)
-    for key, value in actual.items():
-        expected = stored[key]
-        assert value.shape == expected.shape
-        assert value.dtype == expected.dtype
-        np.testing.assert_allclose(
-            value, expected, rtol=0, atol=float(ulps(4, np.max(np.abs(expected))))
-        )
+def _assert_matches_stored(actual, lane):
+    stored_reference(_AT_GOLDEN, lane, actual, PeakUlps(4), "ORBIX_REGEN_GOLDEN")
 
 
 def test_at_and_at_each_match_stored_outputs(precision):
@@ -768,13 +760,7 @@ def test_at_and_at_each_match_stored_outputs(precision):
     ulps of each array's peak, the basis of every other plane-to-sky check here.
     Regenerate one lane with ORBIX_REGEN_GOLDEN=1 under that lane.
     """
-    lane = np.dtype(precision).name
-    actual = _at_golden_outputs(lane)
-    if os.environ.get("ORBIX_REGEN_GOLDEN") == "1":
-        stored = dict(np.load(_AT_GOLDEN)) if _AT_GOLDEN.exists() else {}
-        stored.update({k: np.asarray(v) for k, v in actual.items()})
-        np.savez(_AT_GOLDEN, **stored)
-    _assert_matches_stored(actual)
+    _assert_matches_stored(_at_golden_outputs(), precision)
 
 
 def test_jitted_at_and_at_each_match_stored_outputs(precision):
@@ -785,8 +771,7 @@ def test_jitted_at_and_at_each_match_stored_outputs(precision):
     by at most 1 ulp, inside this allowance, so this case guards the compiled
     path's value and shape and the barrier test below guards the barriers.
     """
-    lane = np.dtype(precision).name
-    _assert_matches_stored(_at_golden_outputs(lane, jit=True))
+    _assert_matches_stored(_at_golden_outputs(jit=True), precision)
 
 
 def test_jitted_at_and_at_each_keep_the_optimization_barriers(precision):
