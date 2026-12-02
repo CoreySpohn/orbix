@@ -320,37 +320,18 @@ def test_plane_factorization(time, solver, precision):
             rtol=0,
             atol=float(roundoff(scale, n_ops=4, dtype=state.dtype)),
         )
-    paired_time = jnp.asarray(mean)
-    for coords, state in zip(
-        orbit.in_plane_each(paired_time, solver=solver),
-        orbit.at_each(paired_time, solver=solver),
-        strict=True,
-    ):
-        product = (orbit.plane_basis() @ coords[..., None])[..., 0]
-        np.testing.assert_allclose(
-            product,
-            state,
-            atol=float(
-                ulps(
-                    4,
-                    jnp.max(jnp.abs(orbit.plane_basis()) @ jnp.abs(coords[..., None])),
-                )
-            ),
-            rtol=0,
-        )
     if solver == Markley() and np.ndim(time) == 1:
 
         def factors(o):
             return (
                 o.plane_basis(),
                 o.plane_coordinates(time),
-                o.in_plane_each(paired_time[0]),
             )
 
-        expected_basis, outer, paired = factors(orbit)
+        expected_basis, outer = factors(orbit)
         loop = [factors(jax.tree.map(lambda a, k=k: a[k], orbit)) for k in range(2)]
         stacked = jax.tree.map(lambda *a: jnp.stack(a), *loop)
-        for got_basis, got_outer, got_paired in (
+        for got_basis, got_outer in (
             jax.jit(factors)(orbit),
             jax.vmap(factors)(orbit),
             stacked,
@@ -358,10 +339,7 @@ def test_plane_factorization(time, solver, precision):
             np.testing.assert_allclose(
                 got_basis, expected_basis, atol=tol * 1.3, rtol=0
             )
-            for (xy, rate), (exp_xy, exp_rate), t in (
-                (got_outer, outer, time),
-                (got_paired, paired, paired_time[0]),
-            ):
+            for (xy, rate), (exp_xy, exp_rate), t in ((got_outer, outer, time),):
                 n = np.asarray(orbit.n_rad_per_d).reshape(
                     xy.shape[:-1][:2] + (1,) * (xy.ndim - 3)
                 )
@@ -634,36 +612,12 @@ def test_offsets_arcsec_matches_recorded_values(case, expected):
     assert float(jnp.linalg.norm(position)) == pytest.approx(a * (1 - e), rel=1e-5)
 
 
-@pytest.mark.parametrize("case", PERIAPSIS_CASES[1:])
-def test_periapsis_elements_round_trip(case):
-    """Rows recover the construction inputs and rebuild the same orbit."""
-    a, e, cos_i, node, cos_w, sin_w, tp, mass_kg = case
-    mu = G * mass_kg
-    orbit = FrameOrbit.from_periapsis_time(
-        a, e, cos_i, node, cos_w, sin_w, tp, mu_AU3_per_d2=mu
-    )
-    elements = orbit.to_periapsis_elements()
-    assert list(elements) == ["a_AU", "e", "cos_i", "W_rad", "cos_w", "sin_w", "tp_d"]
-    np.testing.assert_allclose(
-        list(elements.values()),
-        [a, e, cos_i, node, cos_w, sin_w, tp],
-        rtol=2e-4,
-        atol=2e-4,
-    )
-    rebuilt = FrameOrbit.from_periapsis_time(**elements, mu_AU3_per_d2=mu)
-    for name in ("a_AU", "n_rad_per_d", "ex", "ey", "quat", "epoch_d"):
-        np.testing.assert_allclose(
-            getattr(rebuilt, name), getattr(orbit, name), rtol=1e-4, atol=1e-4
-        )
-
-
-def test_periapsis_elements_batch_shape_and_offsets_broadcast():
-    """Batched orbits give batched rows, and dist_pc broadcasts over the batch."""
+def test_periapsis_offsets_broadcast_dist_pc_over_the_batch():
+    """Batched orbits give batched offsets, and dist_pc broadcasts over the batch."""
     a, e = jnp.array([1.0, 2.0, 3.0]), jnp.array([0.1, 0.2, 0.3])
     orbit = FrameOrbit.from_periapsis_time(
         a, e, 0.4, 1.0, 0.6, 0.8, 5.0, mu_AU3_per_d2=G * Msun2kg
     )
-    assert all(v.shape == (3,) for v in orbit.to_periapsis_elements().values())
     east, north = orbit.offsets_arcsec(TIMES, jnp.array([5.0, 10.0, 20.0]))
     assert east.shape == north.shape == (3, 4)
     single = FrameOrbit.from_periapsis_time(

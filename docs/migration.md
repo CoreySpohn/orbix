@@ -155,3 +155,7 @@ times = jnp.array([0.0, 10.0])
 position = orbit.position_ecliptic_AU(epoch, times)  # shape (2, 3)
 sun = sun_position_barycentric_AU(epoch, times)
 ```
+
+## Unused `FrameOrbit` methods are removed
+
+* `FrameOrbit.in_plane_each` and `FrameOrbit.to_periapsis_elements` are removed; nothing in the stack called them. For the paired position and rate use `FrameOrbit.at_each` and multiply by `plane_basis()`, or call `plane_coordinates` on a time array. To read periapsis elements back, use `to_classical()` and take `cos(i_rad)`, `cos(w_rad)` and `sin(w_rad)` from it; the time of periapsis is `epoch_d - M0_rad / n_rad_per_d`.

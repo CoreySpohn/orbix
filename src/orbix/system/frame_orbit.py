@@ -422,31 +422,6 @@ class FrameOrbit(eqx.Module):
         position, _ = self.at(time_d, solver=solver)
         return offset_arcsec(position, dist_pc)
 
-    def to_periapsis_elements(self):
-        """Return a_AU, e, cos_i, W_rad, cos_w, sin_w, tp_d as a dictionary.
-
-        The keys are the arguments of from_periapsis_time, so
-        ``from_periapsis_time(**elements, mu_AU3_per_d2=mu)`` rebuilds the
-        orbit. Each value has the orbit's batch shape. The time of periapsis
-        is the epoch minus the epoch mean anomaly over the mean motion, so it
-        lies within one period before the epoch. Classical angles are
-        undefined at e=0 and cos_i=+-1; the elements are for output only.
-
-        Returns:
-            Dictionary with a_AU (AU), e, cos_i, W_rad (radians), cos_w, sin_w and tp_d
-            (days), each of the orbit's batch shape.
-        """
-        elements = self.to_classical()
-        return {
-            "a_AU": elements["a_AU"],
-            "e": elements["e"],
-            "cos_i": jnp.cos(elements["i_rad"]),
-            "W_rad": elements["W_rad"],
-            "cos_w": jnp.cos(elements["w_rad"]),
-            "sin_w": jnp.sin(elements["w_rad"]),
-            "tp_d": self.epoch_d - elements["M0_rad"] / self.n_rad_per_d,
-        }
-
     def plane_basis(self) -> Array:
         """Return the constant B + (3, 2) plane-to-sky matrix in AU.
 
@@ -471,23 +446,6 @@ class FrameOrbit(eqx.Module):
         f = rotate(self.quat, jnp.array([1.0, 0.0, 0.0], dtype=self.quat.dtype))
         g = rotate(self.quat, jnp.array([0.0, 1.0, 0.0], dtype=self.quat.dtype))
         return self.a_AU[..., None, None] * jnp.stack([f, g], -1)
-
-    def in_plane_each(self, time_d, *, solver=_DEFAULT_SOLVER) -> tuple[Array, Array]:
-        """Return paired plane position/rate, dimensionless and per day.
-
-        Both arrays have shape broadcast(B,time_shape) + (2,), as in
-        at_each. Reuses that method's single eccentric-longitude solve
-        and stored f,g axes; see plane_basis for the axis convention.
-
-        Args:
-            time_d: Times in days, broadcast against the batch shape B.
-            solver: Value-only Kepler strategy. Defaults to Markley.
-
-        Returns:
-            Tuple of dimensionless plane position and its rate in 1/day, each of shape
-            broadcast(B, time_shape) + (2,).
-        """
-        return self._plane_coordinates_each(*self._time_parts(time_d), solver=solver)
 
     def plane_coordinates(
         self, time_d, *, solver=_DEFAULT_SOLVER

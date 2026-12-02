@@ -332,11 +332,6 @@ def cases(geometry):
         ),
         "FrameOrbit.to_cartesian": (FrameOrbit.to_cartesian, (orbit,), 64),
         "FrameOrbit.to_classical": (FrameOrbit.to_classical, (orbit,), 64),
-        "FrameOrbit.to_periapsis_elements": (
-            FrameOrbit.to_periapsis_elements,
-            (orbit,),
-            64,
-        ),
         "FrameOrbit.at": (FrameOrbit.at, (orbit, time), 64),
         "FrameOrbit.at_each": (FrameOrbit.at_each, (orbit, time[:2]), 64),
         "FrameOrbit.offsets_arcsec": (
@@ -355,7 +350,6 @@ def cases(geometry):
             (orbit, time),
             64,
         ),
-        "FrameOrbit.in_plane_each": (FrameOrbit.in_plane_each, (orbit, time[:2]), 64),
         "FrameOrbit.e": (lambda o: o.e, (orbit,), 16),
         "FrameOrbit.period_d": (lambda o: o.period_d, (orbit,), 16),
         "FrameOrbit.mu_AU3_per_d2": (lambda o: o.mu_AU3_per_d2, (orbit,), 16),
@@ -569,10 +563,10 @@ def cases(geometry):
     FrameOrbit.from_classical FrameOrbit.from_classical_trig
     FrameOrbit.from_periapsis_time FrameOrbit.from_unit_plane
     FrameOrbit.from_unit_plane_phase FrameOrbit.from_cartesian
-    FrameOrbit.to_cartesian FrameOrbit.to_classical FrameOrbit.to_periapsis_elements
+    FrameOrbit.to_cartesian FrameOrbit.to_classical
     FrameOrbit.at FrameOrbit.at_each FrameOrbit.offsets_arcsec FrameOrbit.plane_basis
     FrameOrbit.plane_coordinates FrameOrbit.perifocal_coordinates
-    FrameOrbit.in_plane_each FrameOrbit.e FrameOrbit.period_d
+    FrameOrbit.e FrameOrbit.period_d
     FrameOrbit.mu_AU3_per_d2 enclosed_mu enclosed_mu.host_star
     jacobi_to_barycentric barycentric_to_jacobi
     System.from_classical System.from_cartesian System.solve System.solve.clock
