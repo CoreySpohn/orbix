@@ -747,8 +747,13 @@ def _at_golden_outputs(jit=False):
     }
 
 
+# tol: algorithm, 4x the Linux maximum of at_velocity (2.85 ulps float32, 2.28 float64)
+_AT_STORED_ULPS = {"float32": 12, "float64": 10}
+
+
 def _assert_matches_stored(actual, lane):
-    stored_reference(_AT_GOLDEN, lane, actual, PeakUlps(4), "ORBIX_REGEN_GOLDEN")
+    bound = PeakUlps(_AT_STORED_ULPS[np.dtype(lane).name])
+    stored_reference(_AT_GOLDEN, lane, actual, bound, "ORBIX_REGEN_GOLDEN")
 
 
 def test_at_and_at_each_match_stored_outputs(precision):
@@ -756,8 +761,10 @@ def test_at_and_at_each_match_stored_outputs(precision):
 
     Truth: outputs stored from the code before the product was written once; a
     live reference cannot exist because the change deletes the second copy. The
-    product is two multiplies and a sum on fixed operands, so the allowance is 4
-    ulps of each array's peak, the basis of every other plane-to-sky check here.
+    product is two multiplies and a sum on fixed operands. The stored values come
+    from the Mac; on the Linux runner the worst key (``at_velocity``) differs by
+    2.85 ulps of its array's peak in float32 and 2.28 in float64, so the allowance
+    is 12 and 10 ulps, four times each rounded up.
     Regenerate one lane with ORBIX_REGEN_GOLDEN=1 under that lane.
     """
     _assert_matches_stored(_at_golden_outputs(), precision)
@@ -766,10 +773,11 @@ def test_at_and_at_each_match_stored_outputs(precision):
 def test_jitted_at_and_at_each_match_stored_outputs(precision):
     """Fails if the jitted at or at_each leaves the stored outputs.
 
-    Truth and allowance as the eager pin: the same stored values at 4 ulps of
-    each array's peak. Removing the optimization barriers moves jitted outputs
-    by at most 1 ulp, inside this allowance, so this case guards the compiled
-    path's value and shape and the barrier test below guards the barriers.
+    Truth and allowance as the eager pin: the same stored values at 12 (float32)
+    or 10 (float64) ulps of each array's peak. Removing the optimization
+    barriers moves jitted outputs by at most 1 ulp, inside this allowance, so
+    this case guards the compiled path's value and shape and the barrier test
+    below guards the barriers.
     """
     _assert_matches_stored(_at_golden_outputs(jit=True), precision)
 
@@ -777,8 +785,8 @@ def test_jitted_at_and_at_each_match_stored_outputs(precision):
 def test_jitted_at_and_at_each_keep_the_optimization_barriers(precision):
     """Fails if a hoist drops the barriers that keep the plane-to-sky sum unfused.
 
-    A fused multiply-add changes jitted outputs by at most 1 ulp, which the 4-ulp
-    stored pin cannot see, so the program is checked: every traced evaluation
+    A fused multiply-add changes jitted outputs by at most 1 ulp, which the stored
+    pin cannot see, so the program is checked: every traced evaluation
     must contain optimization_barrier.
     """
     orbit = _at_golden_orbit()
