@@ -83,7 +83,7 @@ orbit_a = orbit_from(0.001, 0.5, 1.0)
 orbit_b = orbit_from(0.001, 1.0, 0.5)
 time_d = jnp.linspace(0.0, 365.25, 200)
 
-fig, (ax_sky, ax_coord) = plt.subplots(1, 2, figsize=(9.0, 4.0), layout="constrained")
+fig, (ax_sky, ax_coord) = plt.subplots(1, 2, figsize=(7.4, 3.4), layout="constrained")
 east_a, north_a = orbit_a.offsets_arcsec(time_d, 10.0)
 east_b, north_b = orbit_b.offsets_arcsec(time_d, 10.0)
 ax_sky.plot(east_a, north_a, label=r"$\omega=0.5,\ M_0=1.0$")
@@ -92,7 +92,6 @@ ax_sky.set_xlim(*ax_sky.get_xlim()[::-1])
 ax_sky.set_aspect("equal")
 ax_sky.set_xlabel("East offset [arcsec]")
 ax_sky.set_ylabel("North offset [arcsec]")
-ax_sky.legend(frameon=False, loc="upper center", bbox_to_anchor=(0.5, -0.18), ncol=1, fontsize=8)
 
 w_line = np.linspace(0.0, 1.5, 2)
 ax_coord.plot(w_line, 1.5 - w_line, color=hwostyle.palette.yellow, lw=1.0)
@@ -100,7 +99,8 @@ ax_coord.plot(0.5, 1.0, "o", color="C0")
 ax_coord.plot(1.0, 0.5, "o", color="C1")
 ax_coord.set_xlabel(r"$\omega$ [rad]")
 ax_coord.set_ylabel(r"$M_0$ [rad]")
-ax_coord.set_aspect("equal");
+ax_coord.set_aspect("equal")
+ax_coord.legend(*ax_sky.get_legend_handles_labels(), frameon=False, loc="upper right", fontsize=8)
 ```
 
 On the sky the two orbits are one curve. In the plane of $(\omega, M_0)$ they are two
@@ -356,10 +356,10 @@ position_AU, velocity_AU_per_d = iso.to_orbit(x, mu_AU3_per_d2=mu).to_cartesian(
 normal = jnp.cross(position_AU, velocity_AU_per_d)
 normal = np.asarray(normal / jnp.linalg.norm(normal, axis=-1, keepdims=True))
 
-fig = plt.figure(figsize=(4.8, 4.4), layout="constrained")
+fig = plt.figure(figsize=(4.0, 3.6), layout="constrained")
 ax_sphere = fig.add_subplot(1, 1, 1, projection="3d")
 ax_sphere.scatter(*normal.T, s=1, alpha=0.4)
-ax_sphere.set_box_aspect((1, 1, 1))
+ax_sphere.set_box_aspect((1, 1, 1), zoom=1.2)
 ax_sphere.set_xlabel("East")
 ax_sphere.set_ylabel("North")
 ax_sphere.set_zlabel("Away");

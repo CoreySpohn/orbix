@@ -203,7 +203,7 @@ same system on the sky.
 import matplotlib.pyplot as plt
 from matplotlib.ticker import MaxNLocator
 
-fig = plt.figure(figsize=(6.0, 4.8), layout="constrained")
+fig = plt.figure(figsize=(5.2, 3.8), layout="constrained")
 ax3d = fig.add_subplot(projection="3d")
 ax3d.view_init(elev=42.0, azim=-130.0)
 
@@ -224,7 +224,7 @@ z_half = 1.15 * float(
 )
 xy_half = ax3d.get_xlim()[1]
 ax3d.set_zlim(-z_half, z_half)
-ax3d.set_box_aspect((1.0, 1.0, z_half / xy_half))
+ax3d.set_box_aspect((1.0, 1.0, z_half / xy_half), zoom=1.1)
 ax3d.zaxis.set_major_locator(MaxNLocator(3))
 ax3d.set_title("plot_orbit: star-centric, AU");
 ```
@@ -367,7 +367,7 @@ markers in the text color, and `style=` gives a source its own solid color inste
 fig, axes = plt.subplots(
     1,
     3,
-    figsize=(12.6, 4.2),
+    figsize=(9.6, 3.0),
     layout="constrained",
     subplot_kw={"projection": "3d"},
 )
@@ -382,6 +382,7 @@ orbit_variants = [
 for ax, (label, kw) in zip(axes, orbit_variants):
     ax.view_init(elev=42.0, azim=-130.0)
     viz.plot_orbit(system, time_d=t_system, ax=ax, **kw)
+    ax.set_box_aspect((1, 1, 1), zoom=1.1)
     ax.set_title(label, fontsize=10.5)
 ```
 
@@ -414,9 +415,18 @@ for history in ["all", 15, "none"]:
     anim.fig.savefig(buf, format="png", bbox_inches="tight", dpi=150)
     plt.close(anim.fig)
     buf.seek(0)
-    frames.append(plt.imread(buf))
+    image = plt.imread(buf)
+    # Crop the frame to its drawn content, so the tiles carry no blank margin.
+    content = np.where((image[..., :3] < 0.98).any(axis=-1))
+    pad = 8
+    frames.append(
+        image[
+            max(content[0].min() - pad, 0) : content[0].max() + pad,
+            max(content[1].min() - pad, 0) : content[1].max() + pad,
+        ]
+    )
 
-fig, axes = plt.subplots(1, 3, figsize=(12.6, 4.4), layout="constrained")
+fig, axes = plt.subplots(1, 3, figsize=(10.5, 3.2), layout="constrained")
 for ax, image, label in zip(
     axes, frames, ['history="all"', "history=15", 'history="none"']
 ):

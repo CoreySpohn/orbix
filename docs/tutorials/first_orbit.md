@@ -105,12 +105,13 @@ showcase = System.from_classical(
     M0_rad=[0.0],
 )
 showcase_period = float(showcase.orbits.period_d[0])
-fig = plt.figure(figsize=(5.2, 4.8), layout="constrained")
+fig = plt.figure(figsize=(4.4, 3.6), layout="constrained")
 ax = fig.add_subplot(projection="3d")
 ax.view_init(elev=15.0, azim=-60.0)
 viz.plot_orbit(
     showcase, time_d=jnp.linspace(0.0, showcase_period, 200), ax=ax, marks={"periapsis", "nodes"}
-);
+)
+ax.set_box_aspect((1, 1, 1), zoom=1.1);
 ```
 
 The star is at one focus of the ellipse. The diamond is periapsis, the closest point, and
@@ -171,10 +172,11 @@ the telescope's observer sits on the negative-away side, as the {doc}`../explana
 page draws it. The triangles mark the nodes.
 
 ```{code-cell} ipython3
-fig = plt.figure(figsize=(5.2, 4.8), layout="constrained")
+fig = plt.figure(figsize=(4.4, 3.6), layout="constrained")
 ax_3d = fig.add_subplot(projection="3d")
 ax_3d.view_init(elev=15.0, azim=-60.0)
 viz.plot_orbit(system, time_d=time_d, ax=ax_3d, marks={"nodes"})
+ax_3d.set_box_aspect((1, 1, 1), zoom=1.1)
 for axis in (ax_3d.xaxis, ax_3d.yaxis, ax_3d.zaxis):
     axis.set_major_locator(MaxNLocator(3))
 ```

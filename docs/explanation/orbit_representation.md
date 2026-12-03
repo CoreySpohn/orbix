@@ -75,13 +75,13 @@ def to_view(p):
     return p[..., 2], p[..., 0], p[..., 1]
 
 
-def observer_view(ax, lim=1.0, elev=20.0, azim=150.0):
+def observer_view(ax, lim=1.0, elev=20.0, azim=150.0, zoom=1.15):
     """A 3D view from the observer's side: north up, away into the page."""
     ax.view_init(elev=elev, azim=azim)
     ax.set_xlim(-lim, lim)
     ax.set_ylim(-lim, lim)
     ax.set_zlim(-lim, lim)
-    ax.set_box_aspect((1, 1, 1))
+    ax.set_box_aspect((1, 1, 1), zoom=zoom)
     ax.set_axis_off()
 
 
@@ -176,7 +176,7 @@ print(f"f . g = {f_axis @ g_axis:.1f}, f x g - h = {np.abs(np.cross(f_axis, g_ax
 times = float(walk.epoch_d) + float(walk.period_d) * np.linspace(0.0, 1.0, 200)
 orbit_AU = np.asarray(walk.at(jnp.asarray(times))[0])
 
-fig = plt.figure(figsize=(5.6, 4.8), layout="constrained")
+fig = plt.figure(figsize=(4.2, 3.6), layout="constrained")
 ax = fig.add_subplot(projection="3d")
 observer_view(ax, 1.0)
 sky_frame(ax)
@@ -291,11 +291,11 @@ plane to the same place. The figure shows the axes turning.
 ```{code-cell} ipython3
 :tags: [hide-input]
 
-fig = plt.figure(figsize=(8.4, 7.0), layout="constrained")
+fig = plt.figure(figsize=(6.6, 5.0), layout="constrained")
 titles = ["start: face-on, $f$ north, $g$ east", *(t for _, _, t in turns)]
 for k, (stage, title) in enumerate(zip(stages, titles)):
     ax = fig.add_subplot(2, 2, k + 1, projection="3d")
-    observer_view(ax, 1.0)
+    observer_view(ax, 1.0, zoom=1.3)
     sky_frame(ax)
     plane_disk(ax, stage[0], stage[1], radius=0.95)
     plane_axes(ax, *stage)
@@ -636,7 +636,7 @@ print(f"difference: {np.abs(position_AU - library_position).max():.1e}")
 ```{code-cell} ipython3
 :tags: [hide-input]
 
-fig = plt.figure(figsize=(5.8, 4.8), layout="constrained")
+fig = plt.figure(figsize=(4.4, 3.6), layout="constrained")
 ax = fig.add_subplot(projection="3d")
 observer_view(ax, 1.0, elev=20.0, azim=80.0)
 sky_frame(ax)

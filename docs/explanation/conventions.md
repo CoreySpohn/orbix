@@ -66,7 +66,7 @@ def to_view(p):
     return p[..., 2], p[..., 0], p[..., 1]
 
 
-def observer_view(ax, lim=1.3):
+def observer_view(ax, lim=1.3, zoom=1.35):
     """A 3D view from the observer's side: north up, away into the page.
 
     The plotting axes are (away, east, north). That order is a cyclic permutation of
@@ -77,7 +77,7 @@ def observer_view(ax, lim=1.3):
     ax.set_xlim(-lim, lim)
     ax.set_ylim(-lim, lim)
     ax.set_zlim(-lim, lim)
-    ax.set_box_aspect((1, 1, 1))
+    ax.set_box_aspect((1, 1, 1), zoom=zoom)
     ax.set_axis_off()
 
 
@@ -100,7 +100,7 @@ def draw_frame(ax, length=1.2):
     ax.text(*to_view(np.array([-1.0, 0.0, 0.0])), "sky plane", color="gray", ha="right")
 
 
-fig = plt.figure(figsize=(5.4, 4.4), layout="constrained")
+fig = plt.figure(figsize=(4.0, 3.4), layout="constrained")
 ax = fig.add_subplot(projection="3d")
 observer_view(ax)
 draw_frame(ax)
@@ -189,7 +189,7 @@ planet is nearer to us than the star and dashed where it is farther.
 ```{code-cell} ipython3
 :tags: [hide-input]
 
-def draw_orbit(ax, system, node_marks=True, lim=1.2):
+def draw_orbit(ax, system, node_marks=True, lim=1.2, zoom=1.9):
     """Draw the planet's orbit and, optionally, its two nodes, in the observer's view."""
     period = float(system.orbits.period_d[0])
     t = jnp.linspace(0.0, period, 400)
@@ -200,7 +200,7 @@ def draw_orbit(ax, system, node_marks=True, lim=1.2):
     for mask, style in ((near, "-"), (~near, "--")):
         part = np.where(mask[:, None], rel, np.nan)
         ax.plot(*to_view(part), style, color=color, lw=1.6)
-    observer_view(ax, lim)
+    observer_view(ax, lim, zoom)
     ax.plot(0, 0, 0, "*", color=hwostyle.palette.yellow, ms=14, mec="black", mew=0.5)
     if node_marks:
         ends = system.solve(jnp.array([0.0, period / 2]))
@@ -222,7 +222,7 @@ the descending node, drawn with a downward one. The dotted line through the star
 them is the line of nodes.
 
 ```{code-cell} ipython3
-fig = plt.figure(figsize=(5.4, 4.4), layout="constrained")
+fig = plt.figure(figsize=(4.0, 3.4), layout="constrained")
 ax = fig.add_subplot(projection="3d")
 draw_orbit(ax, system)
 ```
@@ -366,7 +366,7 @@ shifted = System.from_classical(
     w_rad=[np.pi],
     M0_rad=[0.0],
 )
-fig = plt.figure(figsize=(12.0, 4.2), layout="constrained")
+fig = plt.figure(figsize=(8.8, 2.8), layout="constrained")
 for k, (title, other) in enumerate(((r"$\Omega = 40^\circ,\ \omega = 0^\circ$", system),
                                     (r"$\Omega = 220^\circ,\ \omega = 180^\circ$", shifted))):
     ax = fig.add_subplot(1, 3, k + 1, projection="3d")

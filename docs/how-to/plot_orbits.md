@@ -217,8 +217,8 @@ orbit normal like this one, which squashes an ellipse to a fifth of its width.
 import matplotlib.pyplot as plt
 from matplotlib.lines import Line2D
 
-fig = plt.figure(figsize=(11.5, 4.8), layout="constrained")
-gs = fig.add_gridspec(1, 2, width_ratios=[1.25, 1.0])
+fig = plt.figure(figsize=(7.2, 3.4), layout="constrained")
+gs = fig.add_gridspec(1, 2, width_ratios=[0.85, 1.0])
 ax3d = fig.add_subplot(gs[0], projection="3d")
 ax3d.view_init(elev=-70.0, azim=90.0)
 axsky = fig.add_subplot(gs[1])
