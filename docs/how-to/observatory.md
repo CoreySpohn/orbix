@@ -20,8 +20,8 @@ interval is it. The same module also gives the two angles that the local zodiaca
 depends on.
 
 Times are days from a static `hwoutils.epoch.Epoch`, not absolute dates: a float32
-number cannot hold a Julian date to better than about a quarter of a day, while a few hundred
-days from a fixed epoch it keeps a few seconds. A target is its right ascension and
+number cannot hold a Julian date to better than the step printed below, while a few hundred
+days from a fixed epoch it keeps a small fraction of a second. A target is its right ascension and
 declination in degrees, J2000.
 
 ```{code-cell} ipython3
@@ -30,16 +30,13 @@ import jax
 import jax.numpy as jnp
 import matplotlib
 import matplotlib.pyplot as plt
+import numpy as np
 from hwoutils.epoch import Epoch
 
 from orbix.observatory import L2HaloObserver, Spacecraft, ecliptic_pointing
 
 jax.config.update("jax_enable_x64", True)
-hwostyle.use("dark")
-
-# Docs-builder setting, not a line to copy.
-matplotlib.rcParams["font.sans-serif"] += ["DejaVu Sans"]
-matplotlib.rcParams["figure.dpi"] = 140
+hwostyle.use("light")
 
 epoch = Epoch(2462502.5)  # 2030-01-01, the day that time_d counts from
 targets = {
@@ -52,6 +49,19 @@ spacecraft = Spacecraft(
     sun_keepout_min_deg=45.0,
     sun_keepout_max_deg=180.0,
 )
+print("float32 step at a Julian date [d]:", float(np.spacing(np.float32(epoch.jd1 + epoch.jd2))))
+print("float32 step at 300 days [s]:", float(np.spacing(np.float32(300.0))) * 86400.0)
+```
+
+The minimum Sun angle is 45 degrees here, a value chosen for the example, and there is no
+limit on the far side, so the maximum is 180 degrees.
+
+```{code-cell} ipython3
+:tags: [remove-cell]
+
+# Docs-builder rendering settings: a fallback font and a sharper figure.
+matplotlib.rcParams["font.sans-serif"] += ["DejaVu Sans"]
+matplotlib.rcParams["figure.dpi"] = 140
 ```
 
 ## The spacecraft and its observer
@@ -67,8 +77,8 @@ keepout geometry, and `position_AU` returns the position relative to the solar s
 barycentre on the ICRS axes, the frame of parallax.
 
 ```{code-cell} ipython3
-print(spacecraft.orbit.position_ecliptic_AU(epoch, 91.0))
-print(spacecraft.orbit.position_AU(epoch, 91.0))
+print("heliocentric ecliptic [AU]:", spacecraft.orbit.position_ecliptic_AU(epoch, 91.0))
+print("barycentric ICRS [AU]:     ", spacecraft.orbit.position_AU(epoch, 91.0))
 ```
 
 ## The keepout is a limit on the solar elongation
@@ -87,10 +97,10 @@ for name, (ra_deg, dec_deg) in targets.items():
         lambda t: spacecraft.orbit.solar_elongation_deg(ra_deg, dec_deg, epoch, t)
     )(time_d)
     ax.plot(time_d, elongation, label=name)
-ax.axhspan(0.0, float(spacecraft.sun_keepout_min_deg), color="gray", alpha=0.35)
+ax.axhspan(0.0, float(spacecraft.sun_keepout_min_deg), color="gray", alpha=0.35, label="keepout")
 ax.set_xlabel("time from epoch [d]")
 ax.set_ylabel("solar elongation [deg]")
-ax.legend(frameon=False, loc="center right")
+ax.legend(frameon=False, loc="lower right");
 ```
 
 A target at moderate ecliptic latitude sweeps through a large range of elongations in a
@@ -122,7 +132,8 @@ for name, (ra_deg, dec_deg) in targets.items():
 visible and hidden by bisection, so the fraction is accurate to a small part of the grid
 spacing. A keepout window narrower than the grid spacing can fall between two samples, so
 choose `n_samples` so that the spacing is smaller than the shortest window you care
-about. Both functions are pure, so `jax.vmap` over targets to score a whole list.
+about. The 73 samples above are one every five days, fine for a keepout that moves over
+weeks. Both functions are pure, so `jax.vmap` over targets to score a whole list.
 
 `orbix.observatory.is_observable` is the lower-level check at one position. It also takes
 Earth keepout limits, which `Spacecraft` leaves open.

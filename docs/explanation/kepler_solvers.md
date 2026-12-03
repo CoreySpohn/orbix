@@ -28,9 +28,14 @@ import numpy as np
 from orbix.kepler import Grid, Halley, Markley, kepler
 
 jax.config.update("jax_enable_x64", True)
-hwostyle.use("dark")
+hwostyle.use("light")
 
-# Docs-builder setting, not a line to copy.
+```
+
+```{code-cell} ipython3
+:tags: [remove-cell]
+
+# Docs-builder rendering settings: a fallback font and a sharper figure.
 matplotlib.rcParams["font.sans-serif"] += ["DejaVu Sans"]
 matplotlib.rcParams["figure.dpi"] = 140
 ```
@@ -55,7 +60,7 @@ for e in (0.0, 0.5, 0.9, 0.99):
     ax.plot(mean, np.unwrap(np.arctan2(sin_e, cos_e)), label=f"$e = {e}$")
 ax.set_xlabel("mean anomaly $M$ [rad]")
 ax.set_ylabel("eccentric anomaly $E$ [rad]")
-ax.legend(frameon=False)
+ax.legend(frameon=False);
 ```
 
 At $e = 0$ the curve is a straight line. As $e$ grows it develops a near-vertical stretch at
@@ -65,13 +70,15 @@ an eccentric one.
 
 ## The non-singular form
 
-orbix does not take $M$ and $e$ directly. `orbix.kepler.kepler` takes the mean longitude
-$\lambda$ and the eccentricity vector $(e_x, e_y) = e(\cos\varpi, \sin\varpi)$, with
-$\varpi$ the longitude of periapsis, and returns $\sin F$ and $\cos F$ of the eccentric
-longitude $F$, which solves $\lambda = F - e_x \sin F + e_y \cos F$. At $e = 0$ the
-direction of periapsis does not exist, but the vector $(0, 0)$ does, so the solver and its
-derivatives stay regular on circular orbits. The solvers themselves work on $M$ and $e$
-and return $(\sin E, \cos E)$, and `kepler` converts at the boundary.
+On a circular orbit the equation is trivial, $E = M$, but $M$ is measured from periapsis,
+and a circle has no periapsis. orbix therefore does not take $M$ and $e$ directly.
+`orbix.kepler.kepler` takes the mean longitude $\lambda$, an angle from a fixed direction
+instead of from periapsis, and the eccentricity vector
+$(e_x, e_y) = e(\cos\varpi, \sin\varpi)$, with $\varpi$ the longitude of periapsis. It
+returns $\sin F$ and $\cos F$ of the eccentric longitude $F$, which solves
+$\lambda = F - e_x \sin F + e_y \cos F$. At $e = 0$ the vector is $(0, 0)$ and $F = \lambda$,
+so the solver and its derivatives stay regular on circular orbits. The solvers themselves
+work on $M$ and $e$ and return $(\sin E, \cos E)$, and `kepler` converts at the boundary.
 
 ## How closely each solver solves it
 
@@ -82,7 +89,9 @@ All three solvers are strategies for the value of the root, with one interface:
 - `Halley` runs a fixed number of Halley iterations, `steps=6` by default.
 - `Grid` interpolates a precomputed table in $(M, e)$ with `n_e` by `n_M` nodes.
 
-We measure the error as the residual of the equation: how far $\lambda - (F - e\sin F)$ is
+We run in double precision, enabled at the top of the page with
+`jax.config.update("jax_enable_x64", True)`, because the residuals below are far under the
+single-precision rounding step. We measure the error as the residual of the equation: how far $\lambda - (F - e\sin F)$ is
 from a whole number of turns, over a fine grid of $\lambda$, for each $e$.
 
 ```{code-cell} ipython3
@@ -110,15 +119,16 @@ for name, solver in solvers.items():
     ax.semilogy(ecc, errors, "o-", label=name)
 ax.set_xlabel("eccentricity $e$")
 ax.set_ylabel("largest residual [rad]")
-ax.legend(frameon=False, fontsize=8)
+ax.legend(frameon=False, fontsize=8);
 ```
 
 `Markley` and the six-step `Halley` sit at rounding error for every eccentricity, so
-their curves overlap. A three-step `Halley` is as good
+their curves overlap, on the plotted grid of eccentricities. A three-step `Halley` is as good
 until the orbit gets eccentric and then degrades, which is what a fixed iteration count
 means: it is exact for the orbits it was sized for and silently worse past them.
 `Grid` is a lookup, so its error is set by the table spacing and does not reach rounding
-error at any eccentricity. `Halley`'s docstring gives the limit of its default step
+error at any eccentricity. It is not monotonic in $e$, because how the table nodes line up
+with the sampled $e$ changes the interpolation error. `Halley`'s docstring gives the limit of its default step
 count.
 
 ## Gradients do not differentiate the solver
@@ -159,18 +169,25 @@ differentiating the table.
 
 Under JAX's default single precision the residual is limited by the rounding of the
 inputs and outputs, whichever solver runs. The cell below solves the same equation at
-`float32` and measures the residual in double precision.
+`float32` with each solver and measures the residual in double precision.
 
 ```{code-cell} ipython3
 lam32 = lam.astype(jnp.float32)
-sin_32, cos_32 = kepler(lam32, jnp.float32(0.5), jnp.float32(0.0))
-F_32 = jnp.arctan2(sin_32.astype(jnp.float64), cos_32.astype(jnp.float64))
-r = lam32.astype(jnp.float64) - (F_32 - 0.5 * sin_32.astype(jnp.float64))
-print("largest float32 residual [rad]:", float(jnp.abs(r).max()))
+for name, solver in solvers.items():
+    sin_32, cos_32 = kepler(lam32, jnp.float32(0.5), jnp.float32(0.0), solver=solver)
+    sin_64, cos_64 = sin_32.astype(jnp.float64), cos_32.astype(jnp.float64)
+    F_32 = jnp.arctan2(sin_64, cos_64)
+    r = lam32.astype(jnp.float64) - (F_32 - 0.5 * sin_64)
+    print(f"{name:18s} largest float32 residual [rad]: {float(jnp.abs(r).max()):.1e}")
 ```
 
-Enable double precision with `jax.config.update("jax_enable_x64", True)` before the
-first JAX call when you need the residuals of the figure above. For a phase far from the
-epoch, supply a reduced longitude: a float32 mean longitude of a few thousand radians has
-already lost its fractional part. Host arrays that are wider than the working dtype are
-reduced before they are narrowed.
+For a phase far from the epoch, supply a reduced longitude. A float32 holds a mean
+longitude of a few thousand radians only to a rounding step of the size printed below,
+which is an error of that many radians in the planet's angle.
+
+```{code-cell} ipython3
+print("float32 step at 4000 rad:", float(np.spacing(np.float32(4000.0))))
+```
+
+Host arrays that are wider than the working dtype are reduced to a signed angle before
+they are narrowed.

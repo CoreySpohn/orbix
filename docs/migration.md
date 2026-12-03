@@ -159,3 +159,50 @@ sun = sun_position_barycentric_AU(epoch, times)
 ## Unused `FrameOrbit` methods are removed
 
 * `FrameOrbit.in_plane_each` and `FrameOrbit.to_periapsis_elements` are removed; nothing in the stack called them. For the paired position and rate use `FrameOrbit.at_each` and multiply by `plane_basis()`, or call `plane_coordinates` on a time array. To read periapsis elements back, use `to_classical()` and take `cos(i_rad)`, `cos(w_rad)` and `sin(w_rad)` from it; the time of periapsis is `epoch_d - M0_rad / n_rad_per_d`.
+
+## Sky-track functions in `orbix.viz`
+
+Earlier releases drew sky tracks directly through `eyepiece.plot.sky_fan`.
+`plot_sky_track` and `animate_orbit(kind="sky")` now prepare the tracks first and render
+them through eyepiece (see {doc}`how-to/prepared_sky_tracks`), which changes the following
+behavior.
+
+- Bare tracks are shaped `(K, T, 2)`, (RA, Dec) last, or given as an
+  `(ra, dec)` pair of `(T,)` or `(K, T)` arrays. The earlier `(2, T)` and
+  `(K, 2, T)` arrays are no longer read: pass a `(2, T)` array as the pair
+  `tuple(tracks)`, and a `(K, 2, T)` array as `np.moveaxis(tracks, 1, 2)`.
+- `invert_ra=` is removed. RA always increases to the left.
+- `plot_sky_track` returns an `eyepiece.mpl.MplResult`, not a `PlotResult`.
+  Track `k`'s line is `result.parts["path/k"]`, and the IWA disk and the
+  observations are `result.parts["iwa"]` and `result.parts["observations"]`.
+- Bare tracks are in arcsec and get the same RA and Dec offset axis labels
+  as propagated orbits.
+- A lone track is drawn at opacity 0.80, the top of the shared weight
+  mapping, rather than 0.75. Heads carry their track's weight and fade with
+  it; the star and the observations carry the top track weight, so they
+  stay at full opacity.
+- `plot_sky_track` and `animate_orbit(kind="sky")` take the measured offsets as
+  `observations=(xy, xerr, yerr)` and the inner working angle as `iwa_arcsec=`;
+  the earlier `data=` and `iwa=` keywords are gone. Convert `(ra, dec, err)` by
+  hand:
+
+```python
+import matplotlib
+
+matplotlib.use("Agg")
+import numpy as np
+from orbix.viz import plot_sky_track
+
+t = np.linspace(0.0, 6.0, 10)
+ra, dec, err = np.cos(t), np.sin(t), np.full(10, 0.05)
+result = plot_sky_track(
+    (ra, dec),
+    observations=(np.column_stack([ra, dec]), err, err),
+    iwa_arcsec=0.1,
+)
+```
+
+- `animate_orbit(kind="sky")` refuses `style=`, `base_ms=`, and `marks=`,
+  which apply to `kind="3d"` only; sky colors come from the cast. It needs
+  `time_d=` for bare tracks too, because the sample times drive its clock and
+  its physical-time playback.

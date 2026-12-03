@@ -25,6 +25,7 @@ pip install orbix
 
 ```python
 import jax.numpy as jnp
+import numpy as np
 from hwoutils.constants import G, Msun2kg
 from orbix.system import FrameOrbit, offset_arcsec, phase_angle_rad, distance_AU
 
@@ -32,7 +33,7 @@ orbit = FrameOrbit.from_classical(
     a_AU=1.0,
     e=0.0167,
     W_rad=0.0,
-    i_rad=0.0,
+    i_rad=np.deg2rad(60.0),
     w_rad=0.0,
     M0_rad=0.0,
     epoch_d=0.0,
@@ -42,8 +43,8 @@ time_d = jnp.linspace(0.0, 365.25, 5)
 r_AU, v_AU_per_d = orbit.at(time_d)
 beta_rad = phase_angle_rad(r_AU)
 radius_AU = distance_AU(r_AU)
-raoff, decoff = offset_arcsec(r_AU, 10.0)
-print(r_AU.shape)  # (5, 3): (T times, xyz)
+east_arcsec, north_arcsec = offset_arcsec(r_AU, 10.0)
+print(r_AU.shape)  # (5, 3): five times, then (east, north, away)
 ```
 
 `FrameOrbit` stores a non-singular orbit frame and propagates through
@@ -56,16 +57,12 @@ so the subtraction keeps sub-day offsets before the device cast.
 The package root exports only `__version__`; import engine names from
 `orbix.system` and solver names from `orbix.kepler`.
 
-Raw orbit rows are **(east, north, away)** in AU, a right-handed frame.
-Velocities share this order in AU/day; dz/dt is the body's radial velocity
-relative to the star, positive receding. `state_vector_to_keplerian` takes
-position and velocity in that frame. `offset_arcsec` returns `(raoff,
-decoff)` = (Delta alpha cos delta, Delta delta), east and north offsets in
-arcsec. Omega is the ascending (receding) node's PA measured north through
-east; i < 90 deg gives increasing PA, and omega is measured from that node
-in the direction of motion. Phase angle is beta, with cos(beta) = z/r;
-alpha denotes angular separation. See the documentation's
-[frames and angle conventions](https://orbix.readthedocs.io/en/latest/explanation/conventions.html).
+Raw orbit rows are (east, north, away) in AU, a right-handed frame, and velocities share the
+order in AU/day. `offset_arcsec` returns the east and north offsets on the sky in arcsec.
+The angles, the sign of the radial velocity and the phase angle are defined on the
+documentation's
+[frames and angle conventions](https://orbix.readthedocs.io/en/latest/explanation/conventions.html)
+page.
 
 The default solver is the table-free `Markley()` strategy. Pass `solver=Halley()` or
 `solver=Grid()` to `at`, `solve`, or the non-singular `kepler` function from

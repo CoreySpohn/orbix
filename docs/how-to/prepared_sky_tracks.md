@@ -52,22 +52,23 @@ from orbix.system import FrameOrbit, offset_arcsec
 from hwoutils.constants import G, Msun2kg
 from orbix.viz import prepare_sky_track, prepare_sky_view
 
-hwostyle.use("dark")
+hwostyle.use("light")
 
-# Docs-builder concerns, not lines to copy into your own scripts: a fallback
-# face for builders without the style's fonts, and small page images.
-matplotlib.rcParams["font.sans-serif"] = list(
-    matplotlib.rcParams["font.sans-serif"]
-) + ["DejaVu Sans"]
-matplotlib.rcParams["savefig.dpi"] = 120
-
-# One cast and one profile for every output on this page, sized from the
-# active style's rc settings.
+# One cast (a color per planet) and one profile (text and stroke sizes) for every output
+# on this page, sized from the active style.
 CAST = SourceCast(["planet b"])
 PROFILE = snapshot_profile(
     text_size_pt=plt.rcParams["font.size"],
     stroke_width_pt=plt.rcParams["lines.linewidth"],
 )
+```
+
+```{code-cell} ipython3
+:tags: [remove-cell]
+
+# Docs-builder rendering settings: a fallback font and small page images.
+matplotlib.rcParams["font.sans-serif"] += ["DejaVu Sans"]
+matplotlib.rcParams["savefig.dpi"] = 120
 ```
 
 ## A posterior and its data
@@ -81,8 +82,7 @@ DIST_PC = 10.0
 MU = G * Msun2kg
 A_AU, ECC, INC_RAD = 1.3, 0.31, 1.05
 BIG_OMEGA_RAD, SMALL_OMEGA_RAD, M0_RAD = 2.3, -0.7, 0.4
-T0_D = 0.0
-# Float days from the chosen epoch.
+T0_D = 0.0  # float days from the chosen epoch
 PERIOD_D = 2 * np.pi * np.sqrt(A_AU**3 / MU)
 PERIAPSIS_D = T0_D - M0_RAD * PERIOD_D / (2.0 * np.pi)
 
@@ -101,8 +101,8 @@ rng = np.random.default_rng(0)
 # Observed positions: the true orbit at three epochs, perturbed by the error.
 SIGMA_ARCSEC = 0.008
 t_obs = T0_D + np.array([70.0, 250.0, 430.0])
-ra, dec = offset_arcsec(orbit.at(t_obs)[0], DIST_PC)
-xy_obs = np.column_stack([np.asarray(ra), np.asarray(dec)])
+east, north = offset_arcsec(orbit.at(t_obs)[0], DIST_PC)
+xy_obs = np.column_stack([np.asarray(east), np.asarray(north)])
 xy_obs = xy_obs + SIGMA_ARCSEC * rng.standard_normal(xy_obs.shape)
 sigma = np.full(len(t_obs), SIGMA_ARCSEC)
 observations = (xy_obs, sigma, sigma)
@@ -135,8 +135,8 @@ draw stays addressable, while `source_ids="planet b"` names the one planet
 they all describe, so they share one color from the cast. The weights become
 relative opacity. The observations carry their error bars, and
 `iwa_arcsec` adds the inner working angle as a shaded disk about the star.
-RA offset increases to the left and the two axes share one scale; both are
-part of the view, not options.
+East offset increases to the left and the two axes share one scale; both are part of
+the view, not options.
 
 ```{code-cell} ipython3
 view = prepare_sky_view(
@@ -150,6 +150,8 @@ view = prepare_sky_view(
 )
 fig, ax = plt.subplots(figsize=(4.2, 4.0), layout="constrained")
 fan_still = mpl.render(view, ax=ax, cast=CAST, profile=PROFILE)
+ax.set_xlabel("east offset [arcsec]")
+ax.set_ylabel("north offset [arcsec]")
 print(len(fan_still.parts), "parts, including", sorted(fan_still.parts)[:4])
 ```
 
@@ -212,6 +214,9 @@ the forty heads is the posterior uncertainty in its position at that time.
 picks = [0, 60, 120]
 fig, axes = plt.subplots(1, 3, figsize=(10.0, 3.6), layout="constrained")
 strip = mpl.render(sequence.strip(picks), axes=axes, cast=CAST, profile=PROFILE)
+for ax in axes:
+    ax.set_xlabel("east offset [arcsec]")
+axes[0].set_ylabel("north offset [arcsec]");
 ```
 
 ## A movie
@@ -238,7 +243,7 @@ for a movie that needs no other output.
 
 Tracks that were propagated elsewhere, or loaded from a file, enter through
 the same functions: an array of arcsecond offsets shaped `(K, T, 2)`, or an
-`(ra, dec)` pair of `(T,)` or `(K, T)` arrays. A bare array is borrowed as
+`(east, north)` pair of `(T,)` or `(K, T)` arrays. A bare array is borrowed as
 given, without a copy. `prepare_sky_view` draws bare tracks with no times at
 all, and `prepare_sky_track` takes the times they were sampled at. A row with
 a nonfinite coordinate is a gap in the track.
@@ -258,8 +263,6 @@ with a profile sized for slides and the same cast, so the planet keeps its
 color from paper to talk. The code below is shown rather than run, because
 rendering Manim media needs system libraries a documentation builder does
 not have.
-
-This block needs Manim and its system rendering libraries.
 
 ```python notest
 import manim
@@ -281,50 +284,3 @@ Render it with Manim's caching disabled (`manim --disable_caching`). The
 playback follows the same physical-time schedule as the Matplotlib movie.
 Eyepiece's [Manim guide](https://eyepiece.readthedocs.io/en/latest/manim.html)
 covers the parts, reveals, and Manim Slides.
-
-## Migrating from the earlier sky-track functions
-
-Earlier releases drew sky tracks directly through `eyepiece.plot.sky_fan`.
-`plot_sky_track` and `animate_orbit(kind="sky")` now prepare the tracks
-first and render them through eyepiece, which changes the following
-behavior.
-
-- Bare tracks are shaped `(K, T, 2)`, (RA, Dec) last, or given as an
-  `(ra, dec)` pair of `(T,)` or `(K, T)` arrays. The earlier `(2, T)` and
-  `(K, 2, T)` arrays are no longer read: pass a `(2, T)` array as the pair
-  `tuple(tracks)`, and a `(K, 2, T)` array as `np.moveaxis(tracks, 1, 2)`.
-- `invert_ra=` is removed. RA always increases to the left.
-- `plot_sky_track` returns an `eyepiece.mpl.MplResult`, not a `PlotResult`.
-  Track `k`'s line is `result.parts["path/k"]`, and the IWA disk and the
-  observations are `result.parts["iwa"]` and `result.parts["observations"]`.
-- Bare tracks are in arcsec and get the same RA and Dec offset axis labels
-  as propagated orbits.
-- A lone track is drawn at opacity 0.80, the top of the shared weight
-  mapping, rather than 0.75. Heads carry their track's weight and fade with
-  it; the star and the observations carry the top track weight, so they
-  stay at full opacity.
-- `plot_sky_track` and `animate_orbit(kind="sky")` take the measured offsets as
-  `observations=(xy, xerr, yerr)` and the inner working angle as `iwa_arcsec=`;
-  the earlier `data=` and `iwa=` keywords are gone. Convert `(ra, dec, err)` by
-  hand:
-
-```python
-import matplotlib
-
-matplotlib.use("Agg")
-import numpy as np
-from orbix.viz import plot_sky_track
-
-t = np.linspace(0.0, 6.0, 10)
-ra, dec, err = np.cos(t), np.sin(t), np.full(10, 0.05)
-result = plot_sky_track(
-    (ra, dec),
-    observations=(np.column_stack([ra, dec]), err, err),
-    iwa_arcsec=0.1,
-)
-```
-
-- `animate_orbit(kind="sky")` refuses `style=`, `base_ms=`, and `marks=`,
-  which apply to `kind="3d"` only; sky colors come from the cast. It needs
-  `time_d=` for bare tracks too, because the sample times drive its clock and
-  its physical-time playback.

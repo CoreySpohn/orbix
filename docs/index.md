@@ -37,8 +37,14 @@ system = System.from_classical(
 )
 ephemeris = system.solve(jnp.linspace(0.0, 365.25, 5))  # days from the epoch
 east_arcsec, north_arcsec = ephemeris.offset_arcsec(1)  # body 0 is the star
-print(np.asarray(east_arcsec).round(3), np.asarray(north_arcsec).round(3))
+print("east [arcsec]: ", np.asarray(east_arcsec).round(3))
+print("north [arcsec]:", np.asarray(north_arcsec).round(3))
 ```
+
+The five times are a quarter year apart. The planet starts about 0.1 arcsec north of the star,
+swings east a quarter orbit later, is south of it at half an orbit, then west, and is back
+north after a year. The east offset is smaller than the north one because the orbit is tilted
+by 60 degrees.
 
 Install it with `pip install orbix`, or `pip install 'orbix[viz]'` for the plotting
 functions in `orbix.viz`, which are built on [eyepiece](https://eyepiece.readthedocs.io).
@@ -57,8 +63,11 @@ functions in `orbix.viz`, which are built on [eyepiece](https://eyepiece.readthe
   {doc}`explanation/orbit_representation`, {doc}`explanation/charts` and
   {doc}`explanation/kepler_solvers`.
 - To put light on the orbits: {doc}`explanation/with_skyscapes`.
+- For every function and class: the {doc}`API reference <autoapi/index>`, and
+  {doc}`reference/viz_gallery` for the plotting functions.
 
 ```{toctree}
+:hidden:
 :maxdepth: 1
 :caption: Tutorials
 
@@ -66,6 +75,7 @@ tutorials/first_orbit
 ```
 
 ```{toctree}
+:hidden:
 :maxdepth: 1
 :caption: How-to guides
 
@@ -78,6 +88,7 @@ how-to/choose_kepler_solver
 ```
 
 ```{toctree}
+:hidden:
 :maxdepth: 1
 :caption: Explanation
 
@@ -89,6 +100,7 @@ explanation/with_skyscapes
 ```
 
 ```{toctree}
+:hidden:
 :maxdepth: 1
 :caption: Reference
 

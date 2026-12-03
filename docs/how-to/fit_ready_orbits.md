@@ -15,7 +15,9 @@ kernelspec:
 A fit needs three things from an orbit: a vector of real numbers to move, a prior on
 the orbit those numbers describe, and a gradient through the orbit to the data. This page
 builds all three for one planet, from the chart that maps an orbit to coordinates to the
-block that a fitting code frees. The {doc}`../explanation/charts` page explains why the
+block that a fitting code frees. The page stops at a differentiable log density: the
+samplers and optimizers that consume it are in
+[photomancy](https://photomancy.readthedocs.io). The {doc}`../explanation/charts` page explains why the
 library offers several charts.
 
 ```{code-cell} ipython3
@@ -65,9 +67,12 @@ x = chart.from_orbit(system.orbits)
 print(dict(zip(chart.coordinate_names, np.asarray(x[0]).round(3))))
 ```
 
-The semi-major axis is stored as its logarithm, the eccentricity through a logit, and
-the inclination as $\mathrm{atanh}(\cos i)$. The inverse needs the gravitational parameter
-of the central mass, because an orbit also carries its rate.
+The angles are only defined modulo a turn, so an angle of zero may print as $2\pi$ or
+$-0$. The semi-major axis is stored as its logarithm, the eccentricity through a logit, and
+the inclination as $\mathrm{atanh}(\cos i)$. The inverse needs a gravitational parameter,
+because an orbit also carries its rate. `mu` in the setup cell is that of one solar mass,
+which differs from the mass the system's own orbit was rated with by the planet's
+3e-6 solar masses, a difference far below what matters here.
 
 ```{code-cell} ipython3
 orbit = chart.to_orbit(x, mu_AU3_per_d2=mu)
@@ -84,7 +89,7 @@ what turns a prior on orbits into a density on the coordinates.
 
 An `orbix.system.OrbitLaw` is the prior on an orbit, independent of the chart. It takes a
 law on the size, either `a_AU` or `period_d`, and a law on the eccentricity. Orientation
-is isotropic and the phase uniform. The scalar laws come from `priorities`.
+is isotropic and the phase uniform. The scalar laws come from the `priorities` package, a dependency of orbix.
 
 ```{code-cell} ipython3
 law = OrbitLaw(period_d=LogUniform(100.0, 10_000.0), eccentricity=Uniform(0.0, 0.9))
@@ -93,8 +98,8 @@ print(f"a = {float(draw.a_AU):.2f} AU, e = {float(draw.e):.2f}")
 print("log density:", float(law.log_prob(draw)))
 ```
 
-Because the law is chosen on the period, the support in $a$ moves with the stellar mass
-and stays normalized.
+The law is on the period, so the semi-major axis that a draw gets follows Kepler's third
+law for the mass it is drawn at.
 
 ## Put chart, law and rows together in a block
 
@@ -135,6 +140,8 @@ epochs below and ask for the gradient of the log posterior with respect to the
 coordinates of a draw.
 
 ```{code-cell} ipython3
+# Errors of 5 mas, and three epochs spread over most of a period so that the data
+# constrain the whole orbit.
 SIGMA_ARCSEC = 0.005
 t_obs = jnp.array([40.0, 140.0, 260.0])
 truth_east, truth_north = system.orbits.offsets_arcsec(t_obs, 10.0)
@@ -155,8 +162,8 @@ gradient = jax.grad(log_posterior)(coordinates)
 print({name: float(value[0]) for name, value in gradient.items()})
 ```
 
-Each entry is the slope of the log posterior along one coordinate. These are the numbers a
-gradient-based sampler such as HMC uses, and `jax.vmap` evaluates the same function over
+Each entry is the slope of the log posterior along one coordinate, in the order of
+`block.coordinate_names`. These are the numbers a gradient-based sampler such as HMC uses, and `jax.vmap` evaluates the same function over
 a batch of coordinate draws.
 
 ## Two orbits with one sky track

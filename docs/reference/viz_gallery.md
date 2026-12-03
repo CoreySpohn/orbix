@@ -11,15 +11,12 @@ kernelspec:
 
 # The viz reference
 
-Every function `orbix.viz` exports, with the smallest call that produces a
-real picture. This page is a reference rather than a walkthrough: it is
-organized by function, not by task, so it answers "what does this one draw?"
-For the narrative version, which builds a figure up argument by argument,
-see {doc}`../how-to/plot_orbits`.
+Every function `orbix.viz` exports, with the smallest call that produces a picture. The page
+is organized by function, so it answers "what does this one draw?" The walkthrough that
+builds a figure up argument by argument is {doc}`../how-to/plot_orbits`.
 
-Every figure below is executed when these docs are built, on seeded
-synthetic data and nothing else, so a function that stops rendering fails
-the build rather than the documentation host.
+Every figure is made from seeded synthetic data and runs when the docs are built, so a
+function that stops rendering fails the build.
 
 ```{code-cell} ipython3
 import hwostyle
@@ -34,30 +31,18 @@ from orbix.system import Body, FrameOrbit, SkyFrame, System, offset_arcsec
 from hwoutils.constants import G, Msun2kg
 from orbix import viz
 
-hwostyle.use("dark")
-
-# Docs-builder concerns, not lines to copy into your own scripts. hwostyle asks
-# for Inter/Helvetica/Arial and a CI builder has none of them, so name the face
-# matplotlib always ships as a last resort -- otherwise every figure emits a
-# findfont warning. And render at a resolution that holds up on a high-DPI
-# screen; the notebook default of 100 dpi does not.
-matplotlib.rcParams["font.sans-serif"] = list(
-    matplotlib.rcParams["font.sans-serif"]
-) + ["DejaVu Sans"]
-matplotlib.rcParams["figure.dpi"] = 160
+hwostyle.use("light")
 
 MU = G * Msun2kg
 styles = ep.style.SourceStyles(["planet b", "planet c", "planet d"])
 
-# One eccentric, inclined orbit carries most of this page. Its elements are
-# named here because the posterior fan further down is built around them.
+# One eccentric, inclined orbit carries most of this page. Its elements are named
+# because the posterior fan below is built around them.
 A_AU, ECC, INC_RAD = 1.3, 0.31, 1.05
 BIG_OMEGA_RAD, SMALL_OMEGA_RAD, M0_RAD = 2.3, -0.7, 0.4
-T0_D = 0.0
-# Float days from the chosen epoch.
+T0_D = 0.0  # float days from the chosen epoch
 
-# Kepler's third law for a solar-mass star, so the track below can span
-# exactly one period and close on itself.
+# Kepler's third law for a solar-mass star, so the track spans one period and closes.
 PERIOD_D = 2 * np.pi * np.sqrt(A_AU**3 / MU)
 PERIAPSIS_D = T0_D - M0_RAD * PERIOD_D / (2.0 * np.pi)
 
@@ -73,11 +58,8 @@ orbit = FrameOrbit.from_classical(
 )
 time_d = jnp.linspace(T0_D, T0_D + PERIOD_D, 240)
 
-# A second cast for the 3D views: three near-coplanar planets, the way a
-# planetary system actually sits. Keeping the mutual inclinations small (7 to
-# 16 degrees) keeps the z excursion to about a quarter of the in-plane extent,
-# so the orbits read as nested ellipses seen from above rather than as thin
-# slivers pointed at the camera.
+# Three near-coplanar planets for the 3D views. Their inclinations are small (7 to 16
+# degrees), so the orbits read as nested ellipses.
 PLANETS = ["planet b", "planet c", "planet d"]
 SYS_A_AU = np.array([0.72, 1.30, 2.35])
 SYS_ECC = np.array([0.05, 0.21, 0.40])
@@ -99,9 +81,8 @@ system = System.from_classical(
     epoch_d=T0_D,
 )
 
-# The same three planets one at a time. plot_orbit applies a single style to
-# every track it is handed -- a fan of draws for one planet is one source -- so
-# giving each planet its own colour means one call per planet.
+# The same three planets one at a time. plot_orbit applies one style to every track it
+# is handed, so a planet gets its own color through its own call.
 one_planet = [
     FrameOrbit.from_classical(
         a_AU=SYS_A_AU[k : k + 1],
@@ -120,13 +101,22 @@ OUTER_PERIOD_D = 2 * np.pi * np.sqrt(SYS_A_AU[-1] ** 3 / MU)
 t_system = jnp.linspace(T0_D, T0_D + OUTER_PERIOD_D, 240)
 ```
 
+```{code-cell} ipython3
+:tags: [remove-cell]
+
+# Docs-builder rendering settings: a fallback font and a sharper figure.
+matplotlib.rcParams["font.sans-serif"] += ["DejaVu Sans"]
+matplotlib.rcParams["figure.dpi"] = 160
+```
+
 ## `plot_sky_track`
 
-The sky-plane track in arcseconds: RA offset increasing to the left per the
-astronomical convention, Dec offset up, the star at the origin, equal
-aspect. The direction of RA and the equal aspect are part of the prepared
-view, not options. `iwa_arcsec` shades the inner working angle a coronagraph
-cannot see into.
+The sky-plane track in arcseconds, with the star at the origin and an equal aspect. East
+offset increases to the left, as on the sky, and north is up. The direction and the aspect
+are part of the prepared view, not options. `iwa_arcsec` shades the inner working angle a
+coronagraph cannot see into. The function labels its axes "RA offset" and "Dec offset", so
+the figures here relabel them east and north to match the
+{doc}`../explanation/conventions`.
 
 ```{code-cell} ipython3
 result = viz.plot_sky_track(
@@ -137,6 +127,8 @@ result = viz.plot_sky_track(
     profile=replace(ep.style.snapshot_profile(), colors=(styles["planet b"]["color"],)),
     iwa_arcsec=0.06,
 )
+result.ax.set_xlabel("east offset [arcsec]")
+result.ax.set_ylabel("north offset [arcsec]");
 ```
 
 The same function draws a `(K,)`-batched orbit as a fan of candidates faded
@@ -146,24 +138,22 @@ measured epochs as points with error bars, given as `(xy, xerr, yerr)` with
 
 ```{code-cell} ipython3
 rng = np.random.default_rng(11)
-# The measured epochs come FROM the orbit above, perturbed by the measurement
-# error -- otherwise the figure shows a posterior next to data it disagrees
-# with, which is exactly the thing a fan is supposed to rule out.
+# Three fake measurements: points on the orbit above, perturbed by the measurement error.
 SIGMA_ARCSEC = 0.008
 t_obs = T0_D + np.array([70.0, 250.0, 430.0])
-ra_true, dec_true = offset_arcsec(orbit.at(t_obs)[0], 10.0)
+east_true, north_true = offset_arcsec(orbit.at(t_obs)[0], 10.0)
 epochs = (
     np.column_stack(
         [
-            np.asarray(ra_true) + SIGMA_ARCSEC * rng.standard_normal(3),
-            np.asarray(dec_true) + SIGMA_ARCSEC * rng.standard_normal(3),
+            np.asarray(east_true) + SIGMA_ARCSEC * rng.standard_normal(3),
+            np.asarray(north_true) + SIGMA_ARCSEC * rng.standard_normal(3),
         ]
     ),
     np.full(3, SIGMA_ARCSEC),
     np.full(3, SIGMA_ARCSEC),
 )
 
-# ... and the fan is a posterior scattered around that same orbit.
+# The fan is a posterior scattered around the same orbit.
 K = 60
 periods_d = PERIOD_D * (1.0 + 0.04 * rng.standard_normal(K))
 periapsis_d = PERIAPSIS_D + 12.0 * rng.standard_normal(K)
@@ -188,44 +178,35 @@ result = viz.plot_sky_track(
     iwa_arcsec=0.06,
     observations=epochs,
 )
+result.ax.set_xlabel("east offset [arcsec]")
+result.ax.set_ylabel("north offset [arcsec]");
 ```
 
-Bare arrays work anywhere an orbit does, so tracks loaded from a file draw
-through the same door: `viz.plot_sky_track((ra, dec))`.
+Bare arrays work anywhere an orbit does, so tracks loaded from a file draw the same way:
+`viz.plot_sky_track((east, north))`.
 
 ## `plot_orbit`
 
-Orbit vectors use the right-handed (east, north, away) frame in AU.
-The 3D axes show these components directly. An orthographic camera set
-with `ax.view_init(elev=-90, azim=90, roll=0)` looks from the observer
-at -z and shows east left and north up, matching the sky panel.
-Velocities share the frame in AU/day; positive dz/dt means receding.
+Orbit vectors use the right-handed (east, north, away) frame in AU, and velocities share
+the frame in AU/day; positive dz/dt means receding. The 3D axes show these components
+directly. Looking along the line of sight from the observer, `elev=-90, azim=90`, shows
+east to the left and north up, matching the sky panel.
 
-The star-centric orbits in three dimensions, in AU, through `eyepiece.plot.trail`,
-shown next to the same system on the sky so the two doors can be read against
-each other. `SourceStyles` is what ties them together: each planet keeps its
-colour across both panels, so the yellow ring 2.35 AU out in the left panel is
-the yellow ring reaching 0.24 arcsec in the right one. That is the whole point
-of the eyepiece identity helpers, and it is worth more here than any single
-view.
+`plot_orbit` draws star-centric orbits in AU. The figure below puts the three-planet system
+beside the same system on the sky. Each planet keeps its color in both panels, because the
+colors come from one `SourceStyles`: the yellow ring 2.35 AU out on the left is the yellow
+ring reaching about 0.3 arcsec on the right. The left panel is the geometry the star sees,
+with the outer planet's eccentricity visible as the star sitting off center. The right
+panel is the geometry the telescope sees, with the inner working angle that decides what is
+observable.
 
-The two panels tell you different things. The left one shows the geometry the
-star sees: three near-coplanar orbits, nested, with the outer planet's
-eccentricity visible as the star sitting off centre. The right one shows the
-geometry the telescope sees, in arcseconds, with the inner working angle that
-decides what is observable at all.
+The camera looks down on the system's plane. The default 3D view sits 79 degrees off an
+orbit normal like this one, which squashes an ellipse to a fifth of its width, while
+`elev=42, azim=-130` is open enough to read and far enough from face-on for the depth cue
+to work. `marks` adds the exact periapsis as a diamond in each planet's color.
 
-Point the 3D camera down on the system's own plane rather than at its edge. The
-default 3D view sits 79 degrees off an orbit normal like this one, which
-squashes an ellipse to a fifth of its width and reads as a sliver aimed at the
-viewer; `elev=42, azim=-130` is open enough to read and still far enough from
-face-on for the depth cue to work. `marks` adds the exact periapsis as a
-diamond in each planet's own colour.
-
-Set the camera *before* calling: the per-point depth cue on a still is baked
-from the camera at call time, so a `view_init` afterwards moves the scene
-without moving the cue. That is also why this page creates the 3D axes by
-hand here rather than letting the function do it.
+Set the camera before calling, because the depth cue on a still is baked from the camera at
+call time. That is why this page creates the 3D axes by hand.
 
 ```{code-cell} ipython3
 import matplotlib.pyplot as plt
@@ -247,11 +228,9 @@ for name, planet in zip(PLANETS, one_planet):
         marks={"periapsis"},
     )
 
-# plot_orbit sizes the 3D box as a cube. That is right for a steep orbit, but a
-# near-coplanar system then leaves about three quarters of the height empty.
-# Shrinking the z limit and the box aspect by the SAME factor fills the frame
-# and keeps the scale equal on all three axes; the tick locator keeps the
-# shorter axis from crowding its labels together.
+# plot_orbit sizes the 3D box as a cube, which leaves a flat system mostly empty height.
+# Shrinking the z limit and the box aspect by the same factor fills the frame and keeps
+# the scale equal on all three axes.
 z_half = 1.15 * float(
     np.max(np.abs(np.asarray(system.solve(t_system).position_AU)[1:, :, 2]))
 )
@@ -259,7 +238,7 @@ xy_half = ax3d.get_xlim()[1]
 ax3d.set_zlim(-z_half, z_half)
 ax3d.set_box_aspect((1.0, 1.0, z_half / xy_half))
 ax3d.zaxis.set_major_locator(MaxNLocator(3))
-ax3d.set_title("plot_orbit -- star-centric, AU")
+ax3d.set_title("plot_orbit: star-centric, AU")
 
 viz.plot_sky_track(
     system,
@@ -274,7 +253,9 @@ viz.plot_sky_track(
     ),
     iwa_arcsec=0.06,
 )
-axsky.set_title("plot_sky_track -- as seen from Earth")
+axsky.set_title("plot_sky_track: as seen from Earth")
+axsky.set_xlabel("east offset [arcsec]")
+axsky.set_ylabel("north offset [arcsec]")
 axsky.legend(
     handles=[
         Line2D([], [], color=styles[n]["color"], lw=2.5, label=n) for n in PLANETS
@@ -282,36 +263,32 @@ axsky.legend(
     loc="upper left",
     frameon=False,
     fontsize=9,
-)
+);
 ```
 
 ## `animate_orbit`
 
-Returns a lazy `eyepiece.render.Animation`: nothing renders until a sink is asked
-for, and one animation feeds several sinks in a single draw pass
-(`.save("orbit.mp4", "orbit.gif")`). Here it goes to `jshtml`, which needs
-no ffmpeg and so survives any documentation builder.
+Returns a lazy `eyepiece.render.Animation`. Nothing renders until you ask for a sink, and one
+animation feeds several sinks in a single draw pass (`.save("orbit.mp4", "orbit.gif")`).
+Here it goes to `jshtml`, which needs no ffmpeg.
 
-`kind="3d"` gives the star-chart presentation, `kind="sky"` the sky-plane
-track. `history` controls the trail: `"all"` accumulates, an integer keeps a
-trailing window, `"none"` moves the heads alone.
+`kind="3d"` draws the orbits in AU and `kind="sky"` the sky-plane track. `history` controls
+the trail: `"all"` accumulates, an integer keeps a trailing window, and `"none"` moves the
+heads alone.
 
-`rotate` controls the camera sweep. A dict of `(start_deg, stop_deg)` pairs
-gives full manual control, and any axis left out is held at its current value,
-so the call below is a single-axis azimuth sweep with elevation pinned.
+`rotate` controls the camera sweep. A dict of `(start_deg, stop_deg)` pairs gives manual
+control, and any axis left out is held, so the call below sweeps azimuth alone with the
+elevation pinned. `rotate="auto"` instead travels a cone about the orbit normal at fixed
+tilt, which holds the drawn size exactly but moves azimuth and elevation together, and
+`None` holds the camera still.
 
-Where you put that sweep still matters. The projected area of a planar ellipse
-is `pi * a * b * cos(tilt)`, with `tilt` measured to the orbit normal, so an
-azimuth sweep that changes the tilt changes the drawn size and the orbits read
-as inflating rather than turning. A near-coplanar system makes this easy,
-because its normal is only 14 degrees off the rotation axis: centred on that
-normal's own azimuth the window below holds the drawn size to 1.02x, where a
-window placed a quarter turn away gives 1.18x. Elevation 46 leaves the camera
-58 degrees off the normal, far enough from face-on that the depth cue still
-reads across the outer planet (0.07 to 0.93 of full scale). `rotate="auto"`
-sidesteps the placement question by travelling a cone about the orbit normal at
-fixed tilt, which holds the size exactly but moves azimuth and elevation
-together; `None` holds the camera still.
+Place the sweep with care. The projected area of a planar ellipse is
+`pi * a * b * cos(tilt)`, with the tilt measured to the orbit normal, so an azimuth sweep
+that changes the tilt changes the drawn size, and the orbits look like they inflate instead
+of turning. This system's normal is only 14 degrees off the rotation axis. A window centered
+on that normal's azimuth holds the drawn size to 1.02 times, where a window a quarter turn
+away gives 1.18 times. Elevation 46 puts the camera 58 degrees off the normal, far enough
+from face-on that the depth cue still reads across the outer planet.
 
 ```{code-cell} ipython3
 from IPython.display import HTML
@@ -332,16 +309,14 @@ HTML(anim.jshtml(dpi=130))
 
 ## `prepare_sky_view` and `prepare_sky_track`
 
-The two functions under `plot_sky_track` and `animate_orbit(kind="sky")`.
-They do the orbit science once, propagating over the whole time grid and
-projecting to arcseconds, and return eyepiece prepared records rather than a
-figure: `prepare_sky_view` a static `TrackView`, and `prepare_sky_track` a
-`Sequence` whose samples are the propagated epochs, with a head per track, an
-optional trail, and a clock. `eyepiece.mpl` draws either one, and
-`eyepiece.manim` draws the same records natively for a talk. Each element has
-a stable ID (`path/<k>`, `head/<k>`, `trail/<k>`, `observations`, `iwa`,
-`star`, `clock`), which is how a caller reaches its artist afterwards.
-{doc}`../how-to/prepared_sky_tracks` takes one sequence to a still, a strip, and a movie.
+These two functions sit under `plot_sky_track` and `animate_orbit(kind="sky")`. They
+propagate over the whole time grid once, project to arcseconds, and return eyepiece prepared
+records rather than a figure. `prepare_sky_view` returns a static `TrackView`.
+`prepare_sky_track` returns a `Sequence` whose samples are the propagated epochs, with a
+head per track, an optional trail and a clock. `eyepiece.mpl` draws either one. Each element
+has a stable ID (`path/<k>`, `head/<k>`, `trail/<k>`, `observations`, `iwa`, `star`,
+`clock`), which is how you reach its artist afterwards. {doc}`../how-to/prepared_sky_tracks`
+takes one sequence to a still, a strip and a movie.
 
 ```{code-cell} ipython3
 import eyepiece.mpl as mpl
@@ -367,8 +342,7 @@ sequence = viz.prepare_sky_track(
     history=60,
 )
 cast = SourceCast(["planet b"])
-# A profile names one font family: give it the face Matplotlib finds from the
-# style's list, since the first choice may not be installed on a builder.
+# A profile names one font family, so give it the face Matplotlib resolves from the style.
 profile = snapshot_profile(
     font_family=FontProperties(family=plt.rcParams["font.sans-serif"]).get_name(),
     text_size_pt=plt.rcParams["font.size"],
@@ -379,25 +353,24 @@ mpl.render(view, ax=axes[0], cast=cast, profile=profile)
 axes[0].set_title("prepare_sky_view", fontsize=10.5)
 mpl.render(sequence.frame(100), ax=axes[1], cast=cast, profile=profile)
 axes[1].set_title("prepare_sky_track, frame 100", fontsize=10.5)
+for ax in axes:
+    ax.set_xlabel("east offset [arcsec]")
+    ax.set_ylabel("north offset [arcsec]")
 ```
 
 ## The same plot, different options
 
-Each function above takes the same data and renders it several ways. These
-matrices vary one argument at a time so the effect of each is visible on its
-own, rather than described.
+Each function above takes the same data and renders it several ways. These panels vary one
+argument at a time, so the effect of each shows on its own.
 
 `plot_sky_track` on one posterior fan, one option added per panel:
 
 ```{code-cell} ipython3
-# Three colours from ONE SourceStyles: a fresh SourceStyles restarts the
-# palette, so asking for three separate ones would give the same colour thrice.
-# Three period-alias families as sources: the renderer colors each track by its
-# source through one cast.
+# Three period-alias families as sources: the renderer colors each track by its source.
 aliases = [f"alias {c}" for c in "ABC"] * (len(weights) // 3)
 alias_cast = SourceCast(["alias A", "alias B", "alias C"])
 
-# Deliberately lumpy weights; a near-uniform posterior fades almost invisibly.
+# Lumpy weights, because a near-uniform posterior fades almost invisibly.
 lumpy = np.random.default_rng(3).dirichlet(np.full(len(weights), 0.35))
 
 planet_b_profile = replace(ep.style.snapshot_profile(), colors=(styles["planet b"]["color"],))
@@ -420,17 +393,17 @@ for ax, (label, kw) in zip(axes.ravel(), variants):
         **{"profile": planet_b_profile, **kw},
     )
     ax.set_title(label, fontsize=10.5)
+    ax.set_xlabel("east offset [arcsec]")
+    ax.set_ylabel("north offset [arcsec]")
 ```
 
-`source_ids=` with a cast has the renderer color each track by its source, so
-the three alias families each get their own color; that panel passes
-`profile=None` to keep the cast colors, and the other panels pass a render
-profile with one color. RA increases to the left in every panel: the view fixes the
-direction, so no option flips it.
+With a cast, `source_ids=` has the renderer color each track by its source, so the three
+alias families each get a color. That panel passes `profile=None` to keep the cast colors,
+and the other panels pass a profile with one color. East increases to the left in every
+panel, because the view fixes the direction.
 
-`plot_orbit` on the same system. With no `style` it uses the star-chart look --
-markers in the mode's text colour over a transparent dashed grey path -- and
-`style=` opts into a source's solid colour instead:
+Next, `plot_orbit` on the same system. With no `style` it draws a dashed gray path with
+markers in the text color, and `style=` gives a source its own solid color instead:
 
 ```{code-cell} ipython3
 fig, axes = plt.subplots(
@@ -454,14 +427,12 @@ for ax, (label, kw) in zip(axes, orbit_variants):
     ax.set_title(label, fontsize=10.5)
 ```
 
-And the trail. `history` decides how much of the path behind each planet stays
-drawn, which is the difference between a plot that reads as motion and one that
-reads as a snapshot. Note that this only shows up against a solid `style`: under
-the star-chart default the trail is the same dim grey as the ghost path and the
-three settings look identical.
+Last, the trail. `history` decides how much of the path behind each planet stays drawn.
+This only shows against a solid `style`, because under the default the trail is the same
+dim gray as the ghost path and the three settings look identical.
 
-`animate_orbit` builds its own figure and takes no `ax`, unlike the static
-functions, so these three frames are rendered separately and tiled:
+`animate_orbit` builds its own figure and takes no `ax`, unlike the static functions, so
+these three frames are rendered separately and tiled:
 
 ```{code-cell} ipython3
 import io
@@ -498,34 +469,30 @@ for ax, image, label in zip(
 
 ## `size_by_radius`
 
-Marker diameters from planet radii, interpolated geometrically between
-Mercury and Jupiter by default. The resting marker size is the anchor the
-depth cue swells around, so it is the place physical meaning belongs.
+Marker diameters from planet radii in Earth radii, interpolated geometrically between
+Mercury and Jupiter by default. The resting marker size is the anchor the depth cue swells
+around, so it is where physical meaning belongs.
 
 ```{code-cell} ipython3
 names = ["Mercury", "Earth", "Neptune", "Jupiter"]
 radii = [0.38, 1.0, 3.9, 11.2]
 
-# One vectorized call: the result is always an array of shape (K,), so a
-# scalar radius comes back as a one-element array rather than a float.
+# One vectorized call. The result is always an array of shape (K,).
 for name, r_earth, ms in zip(names, radii, viz.size_by_radius(radii)):
     print(f"{name:8s} {r_earth:5.2f} R_earth -> {ms:5.2f} pt")
 ```
 
-The result is a set of marker **diameters**, which is what
-`animate_orbit(base_ms=...)` takes. Do not hand it to
-`plot_orbit(marker_scale=...)`: that reaches `scatter(s=...)`, an area, so
-the encoding would be silently square-rooted.
+The result is a set of marker diameters, which is what `animate_orbit(base_ms=...)` takes.
+Do not hand it to `plot_orbit(marker_scale=...)`, which reaches `scatter(s=...)`, an area,
+so the encoding would be silently square-rooted.
 
 ## `depth_scale` and `depth_size`
 
-The two halves of the depth cue, public so a caller can reproduce it on
-their own artist. `depth_scale` turns positions and a camera into a factor
-in `[0, 1]` -- 0 at the far side of the orbit, 1 at the near side.
-`depth_size` maps that factor onto a marker-diameter multiplier.
-
-Positions are `(N, 3)`, one row per point, exactly as returned by an
-unbatched `FrameOrbit.at`.
+The two halves of the depth cue, public so you can reproduce it on your own artist.
+`depth_scale` turns positions and a camera into a factor in `[0, 1]`, with 0 at the far side
+of the orbit and 1 at the near side. `depth_size` maps that factor onto a marker-diameter
+multiplier. Positions are `(N, 3)`, one row per point, as an unbatched `FrameOrbit.at`
+returns them.
 
 ```{code-cell} ipython3
 xyz = np.asarray(orbit.at(time_d)[0])
@@ -536,10 +503,7 @@ print(f"depth  in [{depth.min():.2f}, {depth.max():.2f}]")
 print(f"marker in [{mult.min():.3f}, {mult.max():.3f}] x base")
 ```
 
-Both return plain arrays rather than figures, so this last picture is drawn
-with bare matplotlib. There is no eyepiece primitive for a mapping curve and
-there should not be: a primitive that wrapped `ax.plot` would be
-reimplementing matplotlib, not adding anything.
+Both return plain arrays, so the last picture is drawn with plain matplotlib.
 
 ```{code-cell} ipython3
 fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(9.0, 3.2), layout="constrained")
@@ -553,9 +517,8 @@ grid = np.linspace(0.0, 1.0, 200)
 ax2.plot(grid, viz.depth_size(grid), lw=1.5)
 ax2.set_xlabel("depth factor")
 ax2.set_ylabel("diameter multiplier")
-ax2.set_title("depth_size, peaking at +22%")
+ax2.set_title("depth_size, peaking at +22%");
 ```
 
-The far side is the anchor at exactly the base size and the near side swells
-by about a fifth, so depth reads as a brief swell rather than a shrink, and
-the resting size stays free to mean something physical.
+The far side stays at exactly the base size and the near side swells by about a fifth, so
+depth reads as a brief swell and the resting size stays free to mean something physical.

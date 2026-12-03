@@ -19,10 +19,10 @@ a Cartesian snapshot, and with a calendar of observation dates.
 ```{code-cell} ipython3
 import jax.numpy as jnp
 import numpy as np
-from hwoutils.constants import GM_SUN_AU3_PER_D2, Mjup2kg, Msun2kg
+from hwoutils.constants import Mjup2kg, Msun2kg
 from hwoutils.epoch import Epoch
 
-from orbix.system import Body, SkyFrame, System
+from orbix.system import Body, SkyFrame, System, enclosed_mu
 ```
 
 ## From orbital elements
@@ -50,15 +50,16 @@ print(ephemeris)
 ```
 
 The ephemeris has the star as body 0 and then the planets in the order given, so Jupiter
-is body 2.
+is body 2. Its position arrays are barycentric, and its observable methods, such as
+`offset_arcsec(2)`, take the star as the reference unless you name another body.
 
 ## What an orbit is relative to
 
 The orbit of planet $j$ is the Jacobi orbit: planet $j$ relative to the center of mass of
 the star and every inner planet, with the gravitational parameter of all of that mass.
 The order of the planets therefore matters, and the chain must run inner to outer. The
-`Ephemeris` still reports positions relative to the star (or any body you name as
-`reference`), so the Jacobi bookkeeping stays inside the system.
+observables of the `Ephemeris` still report a planet relative to the star, or to any body
+you name as `reference`, so the Jacobi bookkeeping stays inside the system.
 
 ## From a Cartesian snapshot
 
@@ -70,17 +71,21 @@ is absent from the dynamics. Solved at the snapshot epoch, the system returns th
 star-relative positions, here to float32 rounding.
 
 ```{code-cell} ipython3
+planet_masses = jnp.array([3.0e-6, jupiter_mass])
+radius_AU = jnp.array([1.0, 5.2])
 origin_AU = jnp.array([2.0, -3.0, 0.7])
 origin_velocity = jnp.array([0.01, -0.02, 0.03])
 input_position = origin_AU + jnp.array(
     [[0.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 5.2, 0.0]]
 )
-speeds = jnp.sqrt(GM_SUN_AU3_PER_D2 * (1.0 + jupiter_mass) / jnp.array([1.0, 5.2]))
+# Circular speeds around the mass each planet orbits: the star and the inner planets.
+mu_enclosed = enclosed_mu(jnp.array(1.0), planet_masses)
+speeds = jnp.sqrt(mu_enclosed / radius_AU)
 input_velocity = jnp.zeros((3, 3)).at[1:, 0].set(speeds) + origin_velocity
 snapshot_epoch_d = 23.0
 cartesian_system = System.from_cartesian(
     Body(1.0),
-    Body(jnp.array([jupiter_mass, jupiter_mass])),
+    Body(planet_masses),
     SkyFrame(10.0),
     position_AU=input_position,
     velocity_AU_per_d=input_velocity,
@@ -89,7 +94,7 @@ cartesian_system = System.from_cartesian(
 snapshot = cartesian_system.solve(snapshot_epoch_d)
 input_relative = input_position[1:] - input_position[0]
 reproduced = snapshot.position_AU[1:] - snapshot.position_AU[0]
-print("Input (east, north, away) AU | Reproduced (east, north, away) AU")
+print("Input (east, north, away) AU | Reproduced (east, north, away) AU, one row per planet")
 print(np.round(np.asarray(jnp.concatenate([input_relative, reproduced], axis=-1)), 5))
 ```
 
@@ -110,6 +115,8 @@ dated = System.from_classical(
     W_rad=[0.0], w_rad=[0.0], M0_rad=[0.0],
 )
 days = frame.time_d(jd=dates_jd)
-print(days)
-print(dated.solve(days).offset_arcsec(1))
+print("days from the epoch:", days)
+east, north = dated.solve(days).offset_arcsec(1)
+print("east [arcsec]:", np.asarray(east).round(4))
+print("north [arcsec]:", np.asarray(north).round(4))
 ```

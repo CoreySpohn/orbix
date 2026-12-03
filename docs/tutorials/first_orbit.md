@@ -25,15 +25,17 @@ import jax.numpy as jnp
 import matplotlib
 import matplotlib.pyplot as plt
 import numpy as np
-from IPython.display import display
 
 from orbix import viz
 from orbix.system import Body, SkyFrame, System
 
-hwostyle.use("dark")
+hwostyle.use("light")  # the light style, for figures that read on a white page
+```
 
-# Docs-builder setting, not a line to copy: a fallback face for builders without the
-# style's fonts, and a sharper figure.
+```{code-cell} ipython3
+:tags: [remove-cell]
+
+# Docs-builder rendering settings: a fallback font and a sharper figure.
 matplotlib.rcParams["font.sans-serif"] += ["DejaVu Sans"]
 matplotlib.rcParams["figure.dpi"] = 140
 ```
@@ -47,10 +49,10 @@ Sun-like star 10 parsecs away with an Earth-like planet at 1 AU.
 
 - `Body(1.0)` is the star, with a mass in solar masses.
 - `Body([3.0e-6])` is a list of planet masses in solar masses, one entry per planet. Here
-  the list holds one planet.
+  the list holds one planet, with the mass of the Earth.
 - `SkyFrame(10.0)` is the distance in parsecs.
 - The orbital elements are one value per planet. `a_AU` is the semi-major axis and `e` the
-  eccentricity. `i_rad` is the inclination, the tilt of the orbit against the sky plane.
+  eccentricity, here the Earth's. `i_rad` is the inclination, the tilt of the orbit against the sky plane.
   The remaining three, `W_rad`, `w_rad` and `M0_rad`, orient the ellipse and place the
   planet on it at `epoch_d`.
 
@@ -88,18 +90,33 @@ print(ephemeris)
 
 The arrays read `(bodies, times, 3)`. Body 0 is the star and body 1 the planet, and the
 last axis is the (east, north, away) triple in AU that {doc}`../explanation/conventions`
-defines. Here is what those positions look like to the telescope.
+defines. These are barycentric positions, measured from the center of mass of the system.
+The observables below take the star as their reference by default, so they report the
+planet relative to the star.
+
+Here is the orbit in three dimensions, beside what the telescope sees of it.
 
 ```{code-cell} ipython3
+fig = plt.figure(figsize=(10.0, 4.6), layout="constrained")
+ax_3d = fig.add_subplot(1, 2, 1, projection="3d")
+ax_3d.view_init(elev=15.0, azim=-60.0)
+viz.plot_orbit(system, time_d=time_d, ax=ax_3d, marks={"nodes"})
+ax_sky = fig.add_subplot(1, 2, 2)
 result = viz.plot_sky_track(
-    system, time_d=time_d, dist_pc=10.0, source_ids=["Earth analog"]
+    system, time_d=time_d, dist_pc=10.0, ax=ax_sky, source_ids=["Earth analog"]
 )
+ax_sky.set_xlabel("east offset [arcsec]")
+ax_sky.set_ylabel("north offset [arcsec]");
 ```
 
-The planet circles the star in a year. The orbit is tilted 60 degrees to the sky plane,
-so the circle projects to an ellipse: full size along the line of nodes, where the orbit
-crosses the sky plane, and squeezed by $\cos i$ across it. The star sits at the origin.
-East points left and north up, as on a sky chart.
+In three dimensions the orbit is a circle tilted 60 degrees to the plane of the sky, which
+is the plane containing the east and north axes. The triangles mark the two **nodes**,
+where the orbit crosses the sky plane, and the dashed line joining them is the line of
+nodes. Because we set `W_rad` to zero, the nodes lie along the north-south direction.
+
+On the sky the circle projects to an ellipse: full size along the line of nodes, which
+is why the ellipse is long in the north-south direction, and squeezed by $\cos i$ across
+it. The star sits at the origin. East points left and north up, as on a sky chart.
 
 ## What the telescope measures
 
@@ -108,11 +125,10 @@ The `Ephemeris` turns those positions into the observables, each for one target 
 - `offset_arcsec(1)` is the east and north offset of the planet from the star in
   arcseconds. These are the two axes of the figure above.
 - `separation_arcsec(1)` is the angular distance from the star, the length of that offset.
-- `phase_angle_rad(1)` is the angle at the planet between the star and the observer. At
-  zero we see the planet fully lit, and at 180 degrees we see only its dark side.
+- `phase_angle_rad(1)` is the angle at the planet between the star and the observer, the
+  phase angle $\beta$ defined in {doc}`../explanation/conventions`.
 
 ```{code-cell} ipython3
-east_arcsec, north_arcsec = ephemeris.offset_arcsec(1)
 separation_arcsec = ephemeris.separation_arcsec(1)
 phase_deg = jnp.rad2deg(ephemeris.phase_angle_rad(1))
 
@@ -123,7 +139,7 @@ ax_sep.plot(time_d, separation_arcsec)
 ax_sep.set_ylabel("separation [arcsec]")
 ax_phase.plot(time_d, phase_deg, color=hwostyle.palette.pink)
 ax_phase.set_ylabel("phase angle [deg]")
-ax_phase.set_xlabel("time from epoch [d]")
+ax_phase.set_xlabel("time from epoch [d]");
 ```
 
 The separation swings twice per orbit. It is largest where the planet crosses the sky

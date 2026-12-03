@@ -46,7 +46,8 @@ print(orbit)
   third law for the mass the orbit was built with, so an orbit carries its own mass and
   needs no `mu` to propagate.
 - `ex` and `ey` are the eccentricity vector, $e(\cos\varpi, \sin\varpi)$, in the orbit
-  plane. It is a vector rather than $(e, \omega)$ so that a circular orbit is the
+  plane, with $\varpi$ the longitude of periapsis measured from the axis along which the
+  mean longitude is zero at the epoch, not from the node. It is a vector rather than $(e, \omega)$ so that a circular orbit is the
   point $(0, 0)$ and not a place where the direction is undefined.
 - `quat` is the orientation of the orbit plane, as a unit quaternion that rotates the
   orbit's own axes into (east, north, away).
@@ -74,12 +75,16 @@ and a fit over those angles meets it as a ridge. The quaternion names the plane 
 `FrameOrbit` stays differentiable through it.
 
 ```{code-cell} ipython3
-def east_at_100_days(W_rad):
-    return orbit_from(W_rad, 0.5, i_rad=0.0).offsets_arcsec(jnp.array(100.0), 10.0)[0]
+def east_at_100_days(W_rad, w_rad):
+    return orbit_from(W_rad, w_rad, i_rad=0.0).offsets_arcsec(jnp.array(100.0), 10.0)[0]
 
 
-print("d east / d Omega at i = 0:", float(jax.grad(east_at_100_days)(0.2)))
+d_east_d_node, d_east_d_periapsis = jax.grad(east_at_100_days, argnums=(0, 1))(0.2, 0.5)
+print(f"d east / d Omega = {float(d_east_d_node):.4f}, d east / d omega = {float(d_east_d_periapsis):.4f}")
 ```
+
+The two derivatives are equal and finite: at $i = 0$ the orbit responds to the sum of the
+angles only, and the derivatives are still defined.
 
 ## Going back to classical elements
 
@@ -88,8 +93,11 @@ back. The angles come back as one representative modulo a turn, and for a degene
 orbit as one of the many equivalent splits.
 
 ```{code-cell} ipython3
-print(orbit.to_classical())
+print(orbit_from(0.5, 0.7).to_classical())
 ```
+
+The node of 0.5 and the argument of periapsis of 0.7 come back as they went in. An angle
+of zero may come back as $2\pi$ or $-0$, since the angles are only defined modulo a turn.
 
 `from_cartesian` and `to_cartesian` do the same for a position and velocity at the epoch,
 and `FrameOrbit.period_d` and `FrameOrbit.e` read the derived quantities.
