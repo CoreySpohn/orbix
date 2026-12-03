@@ -383,6 +383,16 @@ The two orbits share a plane and the axis $f$, and they differ in the direction 
 eccentricity vector. The reason $f$ sits at $u$, and not at $\omega$ or at the node, is the
 subject of the next two steps.
 
+The clip replays the three turns and the one turn, with the same $f$, $g$, $h$ at the end.
+
+```{raw} html
+<video controls playsinline preload="metadata" poster="../_static/animations/quaternion-turns-poster.png" aria-label="Animation. A star sits at the center of a gray disk seen face-on, with three arrows from it: f pointing north in cyan, g pointing east in pink and h pointing toward the observer in purple, and an ellipse in the disk. Three turns play one at a time with a dashed axis drawn first and an angle readout counting: u = omega + M0 about the line of sight, the inclination about the line of nodes, then the node longitude about the line of sight; each finished step dims in the list beside the scene. The layout then returns to the start, faint arrows mark where the three turns ended, and one turn about one new dashed axis, with its rotation angle counting, carries the same f, g and h onto exactly those faint arrows. The clip ends on the final layout and the four stored numbers of the quaternion." style="width:100%;max-width:960px;display:block;margin:1em auto">
+  <source src="../_static/animations/quaternion-turns.mp4" type="video/mp4">
+</video>
+```
+
+Watch the faint arrows: they mark where the three turns end, and the single quaternion turn about its own dashed axis carries $f$, $g$ and $h$ onto exactly those marks.
+
 ### Step 4: The eccentricity vector sits in the plane
 
 The shape of the ellipse is two numbers, and so is the direction of its long axis. `ex` and
@@ -747,6 +757,16 @@ and spread at the other: the planet is quick near periapsis and slow near apoaps
 panel is the plane panel seen at a tilt, so the ellipse is squeezed along one direction and
 the star no longer sits at a focus of it.
 
+The clip assembles this whole orbit from its stored numbers, in one pass.
+
+```{raw} html
+<video controls playsinline preload="metadata" poster="../_static/animations/assembled-orbit-poster.png" aria-label="Animation. A star sits at the center of a gray disk seen face-on, with three arrows from it: f north in cyan, g east in pink and h toward the observer in purple. A purple eccentricity vector grows in the plane and a circle becomes an ellipse with a black periapsis dot. One dashed axis appears with a counting angle, and a single turn carries the plane, the ellipse, the vector and the arrows onto their tilted place on the sky. A pink planet appears on the ellipse; a mean-longitude counter runs from 0 to 360 degrees while the planet goes once around, a dotted line drops from it to the sky plane, and at the right a sky panel, east to the left and north up, draws the track its foot makes. The clip ends on the finished tilted orbit with its sky track." style="width:100%;max-width:960px;display:block;margin:1em auto">
+  <source src="../_static/animations/assembled-orbit.mp4" type="video/mp4">
+</video>
+```
+
+Watch one dashed axis and one turn carry the plane, the ellipse and the vector onto the sky, and then the planet's foot trace out the sky track on the right.
+
 ## Why each field has this form
 
 The walkthrough used the stored numbers as given. The sections that follow say why a vector
@@ -769,6 +789,16 @@ the point is a regular place to be: moving the vector slightly away from it chan
 orbit smoothly. The pair $(e, \omega)$ is not smooth there, because the direction is
 undefined at the origin of a polar plane. This is the same reason the polar coordinates of the
 origin of a map have no angle.
+
+The clip moves the vector through the origin and shows the same path in $(e, \omega)$.
+
+```{raw} html
+<video controls playsinline preload="metadata" poster="../_static/animations/eccentricity-vector-poster.png" aria-label="Animation. Left, an orbit plane with the star, the f axis in cyan pointing right and the g axis in pink pointing up, and a circle around the star. Right, an empty rectangle with e on the horizontal axis and the periapsis angle omega, from 0 to 2 pi, on the vertical axis. A purple eccentricity vector grows from the star: its length is e, it points to periapsis, and the circle becomes an ellipse while a purple dot traces the same state in the rectangle. The vector turns, and the ellipse and dot follow. The vector is then carried in a straight line toward the star: the ellipse relaxes to a circle at e = 0, where the periapsis marker disappears, and in the rectangle the dot jumps by pi in omega, joined to its old place by a dashed line. The vector continues out the other side, the ellipse grows the other way round, and the dot rises again at the new omega. The clip ends with the straight path of the vector on the left and the jump on the right." style="width:100%;max-width:960px;display:block;margin:1em auto">
+  <source src="../_static/animations/eccentricity-vector.mp4" type="video/mp4">
+</video>
+```
+
+Watch the dot in the right-hand rectangle: it leaps by $\pi$ in $\omega$ as the vector crosses the origin, while the ellipse on the left changes smoothly.
 
 
 ### Why a quaternion instead of three angles

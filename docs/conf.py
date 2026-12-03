@@ -56,6 +56,8 @@ html_theme_options = {
     "show_toc_level": 2,
 }
 html_context = {"default_mode": "dark"}
+# Rendered explainer clips (docs/animations/render.py) live in docs/_static/animations.
+html_static_path = ["_static"]
 source_suffix = {
     ".rst": "restructuredtext",
     ".md": "myst-nb",
