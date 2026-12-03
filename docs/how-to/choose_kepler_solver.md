@@ -101,8 +101,8 @@ yours and not as a ranking.
   error is acceptable. It is built once per resolution and dtype, `n_e` and `n_M` set the
   table size and the error, and the error grows near $e = 1$. A lookup is not faster than
   `Markley` on every backend.
-- Gradients are exact for the solver's value in every case, so the choice does not change
-  which derivative you get.
+- The gradient is taken at the solver's value, so it is as accurate as that value. `Grid` has a
+  gradient error as large as its value error, and the other solvers are accurate to rounding.
 
 To write a different strategy, subclass `orbix.kepler.AbstractKeplerSolver` and implement
 `solve(mean_anomaly, e)` returning $(\sin E, \cos E)$ with static fields only. `kepler`

@@ -26,8 +26,7 @@ again, so they cannot disagree about where the planet is.
 - `prepare_sky_track` returns a `Sequence` whose samples are the propagated
   epochs, with a head per track, an optional trail, and a clock.
 
-Their module imports NumPy, JAX, the orbit types, and `eyepiece.prepared`,
-and no renderer. Drawing belongs to
+Drawing belongs to
 `eyepiece.mpl` for figures and movies and `eyepiece.manim` for native Manim
 clips. The records, scales, and sample-and-hold time rules are described in
 eyepiece's
@@ -216,7 +215,12 @@ fig, axes = plt.subplots(1, 3, figsize=(10.0, 3.6), layout="constrained")
 strip = mpl.render(sequence.strip(picks), axes=axes, cast=CAST, profile=PROFILE)
 for ax in axes:
     ax.set_xlabel("East offset [arcsec]")
-axes[0].set_ylabel("North offset [arcsec]");
+    ax.set_ylabel("North offset [arcsec]")
+    ax.tick_params(labelleft=True)
+for name, artist in strip.parts.items():
+    if "head" in name:
+        artist.set_markersize(9) if hasattr(artist, "set_markersize") else artist.set_sizes([80])
+        artist.set_markeredgecolor("black") if hasattr(artist, "set_markeredgecolor") else artist.set_edgecolor("black");
 ```
 
 ## A movie
@@ -260,9 +264,7 @@ print(np.shares_memory(find_element(bare, "path/0").xy, tracks))
 
 The same sequence plays as a native Manim clip through `eyepiece.manim`,
 with a profile sized for slides and the same cast, so the planet keeps its
-color from paper to talk. The code below is shown rather than run, because
-rendering Manim media needs system libraries a documentation builder does
-not have.
+color from paper to talk. The code below is a sketch and is not run.
 
 ```python notest
 import manim

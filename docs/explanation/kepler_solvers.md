@@ -42,15 +42,66 @@ matplotlib.rcParams["figure.dpi"] = 140
 
 ## The equation
 
-A planet moves around its orbit at a steady angular rate in time, but not in angle. The
-steady angle is the mean anomaly $M = n (t - t_0)$. The angle that places the planet
-on its ellipse is the eccentric anomaly $E$, and the two are tied by Kepler's equation,
+A planet moves around its orbit at a steady rate in time, but not in angle: it hurries near
+periapsis and dawdles near apoapsis. Time therefore gives a steady angle that is not the planet's
+real angle. That steady angle is the mean anomaly $M = n (t - t_0)$, where $n$ is the mean motion
+(`n_rad_per_d` of the stored orbit) and $t_0$ is the time at which $M = 0$.
+
+To place the planet we need its real position, and the route goes through a helper angle. Draw a
+circle of radius $a$ around the center of the ellipse, the **auxiliary circle**. Drop a line from
+the planet, perpendicular to the major axis, up to the circle. The angle at the center to that point on the
+circle is the **eccentric anomaly** $E$. It is not the angle the planet makes at the star, which is the
+true anomaly $f$. The figure shows both for an orbit with $e = 0.6$.
+
+```{code-cell} ipython3
+e_pic, E_pic = 0.6, 1.1
+a_pic = 1.0
+b_pic = a_pic * np.sqrt(1.0 - e_pic**2)
+theta = np.linspace(0.0, 2 * np.pi, 400)
+planet_xy = np.array([a_pic * np.cos(E_pic), b_pic * np.sin(E_pic)])
+circle_xy = np.array([a_pic * np.cos(E_pic), a_pic * np.sin(E_pic)])
+focus_x = a_pic * e_pic
+f_pic = np.arctan2(planet_xy[1], planet_xy[0] - focus_x)
+fig, ax = plt.subplots(figsize=(5.4, 4.4), layout="constrained")
+ax.plot(a_pic * np.cos(theta), a_pic * np.sin(theta), color="0.6", lw=1.0)
+ax.plot(a_pic * np.cos(theta), b_pic * np.sin(theta), color="C0", lw=1.6)
+ax.plot([planet_xy[0], circle_xy[0]], [planet_xy[1], circle_xy[1]], color="0.4", ls=":")
+ax.plot([0.0, circle_xy[0]], [0.0, circle_xy[1]], color="C1", lw=1.4)
+ax.plot([focus_x, planet_xy[0]], [0.0, planet_xy[1]], color="C2", lw=1.4)
+ax.plot([-a_pic, a_pic], [0.0, 0.0], color="0.6", lw=0.8)
+ax.plot([focus_x], [0.0], marker="*", color="goldenrod", ms=12, ls="none")
+ax.plot([0.0], [0.0], marker="+", color="0.3", ls="none")
+ax.plot(*planet_xy, "o", color="C0")
+ax.plot(*circle_xy, "o", color="0.5", ms=4)
+arc = np.linspace(0.0, E_pic, 40)
+ax.plot(0.3 * np.cos(arc), 0.3 * np.sin(arc), color="C1")
+ax.text(0.34 * np.cos(E_pic / 2), 0.34 * np.sin(E_pic / 2) - 0.03, "$E$", color="C1")
+arc_f = np.linspace(0.0, f_pic, 40)
+ax.plot(focus_x + 0.5 * np.cos(arc_f), 0.5 * np.sin(arc_f), color="C2")
+ax.text(focus_x + 0.56 * np.cos(f_pic / 2), 0.56 * np.sin(f_pic / 2), "$f$", color="C2")
+ax.text(-0.08, -0.12, "center", ha="right", color="0.3")
+ax.text(focus_x + 0.03, -0.12, "star", color="0.3")
+ax.text(planet_xy[0] - 0.05, planet_xy[1] - 0.04, "planet", color="C0", ha="right")
+ax.set_aspect("equal")
+ax.set_xlabel("along the major axis [$a$]")
+ax.set_ylabel("across the major axis [$a$]");
+```
+
+The grey circle is the auxiliary circle and the blue curve is the orbit. At $e = 0$ the two are the
+same circle and $E = f = M$. Kepler's equation ties the steady angle to the helper angle,
 
 $$
-M = E - e \sin E .
+M = E - e \sin E ,
 $$
 
-Time gives $M$, and we need $E$. Here is $E$ against $M$ for several eccentricities.
+and the geometry then gives the planet's position from $E$. Time gives $M$, and we need $E$.
+
+Before plotting $E$ against $M$, we need what the function takes. `orbix.kepler.kepler` is written
+for the form of the equation used by the rest of orbix, which the sections below derive. For now, the
+call `kepler(mean, e, 0.0)` means a mean anomaly array, an eccentricity $e$ along the $x$ axis of
+the eccentricity vector, and zero along the $y$ axis, so that periapsis sits at the reference
+axis and the returned angle is $E$ itself. It returns $(\sin E, \cos E)$, and we recover the angle with
+`arctan2`. Here is $E$ against $M$ for several eccentricities.
 
 ```{code-cell} ipython3
 mean = np.linspace(0.0, 2 * np.pi, 400)
@@ -110,7 +161,8 @@ $\lambda = F - e\cos\varpi\,\sin F + e\sin\varpi\,\cos F$, which is the equation
 
 `orbix.kepler.kepler` takes $\lambda$, $e_x$ and $e_y$ and returns $\sin F$ and $\cos F$.
 The solvers themselves work on $M$ and $e$ and return $(\sin E, \cos E)$, and `kepler`
-converts at the boundary. We check that its answer satisfies the new form of the equation, for
+converts at the boundary. Returning a sine and a cosine, and not an angle, avoids a jump
+at $\pm\pi$ in the value and in its derivative. We check that its answer satisfies the new form of the equation, for
 an eccentric orbit whose periapsis is at 0.8 rad.
 
 ```{code-cell} ipython3
@@ -127,7 +179,8 @@ print(f"F = {float(F_demo):.6f} rad, residual of the equation = {float(residual_
 All three solvers are strategies for the value of the root, with one interface:
 `AbstractKeplerSolver.solve(mean_anomaly, e)`.
 
-- `Markley` is a table-free cubic starter with a fifth-order correction.
+- `Markley` is a closed-form starting guess followed by one high-order correction, with no
+  lookup table and no loop.
 - `Halley` runs a fixed number of Halley iterations, `steps=6` by default.
 - `Grid` interpolates a precomputed table in $(M, e)$ with `n_e` by `n_M` nodes.
 
@@ -164,8 +217,8 @@ ax.set_ylabel("largest residual [rad]")
 ax.legend(frameon=False, fontsize=8);
 ```
 
-`Markley` and the six-step `Halley` sit at rounding error for every eccentricity, so
-their curves overlap, on the plotted grid of eccentricities. A three-step `Halley` is as good
+On the plotted grid of eccentricities, `Markley` and the six-step `Halley` sit at rounding
+error, so their curves overlap. A three-step `Halley` is as good
 until the orbit gets eccentric and then degrades, which is what a fixed iteration count
 means: it is exact for the orbits it was sized for and silently worse past them.
 
@@ -187,7 +240,8 @@ $$
 $$
 
 evaluated at the solver's own value of $F$. The solver is closed over and never
-differentiated. The rule holds at circular orbits and to higher orders.
+differentiated. The denominator stays near $1 - e$, which is positive for every bound orbit, so the rule is
+regular at circular orbits as well.
 
 ```{admonition} Where the rule comes from
 :class: dropdown
@@ -253,8 +307,8 @@ print(f"error storing the reduced angle:      {abs(reduced):.1e} rad")
 ```
 
 The reduced angle is stored far more accurately, so for a phase far from the epoch, supply a
-reduced longitude. Host arrays that are wider than the working dtype are reduced to a signed
-angle before they are narrowed.
+reduced longitude. An array given in double precision is reduced to a signed angle before it is
+narrowed to single precision, so a long-baseline phase loses nothing to the narrowing.
 
 ## Where this leads
 

@@ -133,12 +133,13 @@ result.ax.set_xlabel("East offset [arcsec]")
 result.ax.set_ylabel("North offset [arcsec]");
 ```
 
-The shaded disk is an inner working angle: the region a coronagraph
-cannot see into, in the same arcsecond units as the track.
+The shaded disk is the inner working angle: the smallest angle from the star at which a
+coronagraph can still detect a planet, drawn here in the same arcsecond units as the track.
 
 ## A posterior fan
 
-A `(K,)`-batched orbit draws as a fan of candidate tracks, faded by per-track weights.
+A `(K,)`-batched orbit draws as a fan of candidate tracks. Optional per-track weights fade the
+less likely ones, and the weights here are equal, so every track has the same strength.
 `FrameOrbit.from_classical` broadcasts the sampled elements into a batch. The sampled
 periods set the semi-major axes through the gravitational parameter.
 
@@ -203,21 +204,23 @@ Set the camera before calling it, because the depth cue on a still is baked from
 at call time. `marks` adds the exact periapsis (a diamond) and the line of nodes (triangles
 where each orbit pierces the sky plane).
 
-The next figure draws the three-planet system beside the same system on the sky, so the two
-views can be read against each other. Each planet keeps its color in both panels: the outer
-yellow ring at 2.35 AU on the left is the yellow ring reaching about 0.3 arcsec on the right.
-The 3D camera looks down on the system's plane. The default view sits 79 degrees off an
+The next figure draws the three-planet system beside the same system on the sky. Each planet
+keeps its colour in both panels: the outer yellow ring at 2.35 AU on the left is the yellow ring
+reaching about 0.3 arcsec on the right. The 3D camera here looks nearly along the line of sight,
+`elev=-70, azim=90`, tipped 20 degrees off it so that the near half of each orbit can still be told
+from the far half. East is then to the left and north up, as in the sky panel, and each ellipse
+on the left can be matched to the one on the right. The away axis points almost at the viewer, so
+its ticks are left off. The default view sits 79 degrees off an
 orbit normal like this one, which squashes an ellipse to a fifth of its width.
 
 ```{code-cell} ipython3
 import matplotlib.pyplot as plt
 from matplotlib.lines import Line2D
-from matplotlib.ticker import MaxNLocator
 
 fig = plt.figure(figsize=(11.5, 4.8), layout="constrained")
 gs = fig.add_gridspec(1, 2, width_ratios=[1.25, 1.0])
 ax3d = fig.add_subplot(gs[0], projection="3d")
-ax3d.view_init(elev=42.0, azim=-130.0)
+ax3d.view_init(elev=-70.0, azim=90.0)
 axsky = fig.add_subplot(gs[1])
 
 for name, planet in zip(PLANETS, one_planet):
@@ -238,8 +241,10 @@ z_half = 1.15 * float(
 xy_half = ax3d.get_xlim()[1]
 ax3d.set_zlim(-z_half, z_half)
 ax3d.set_box_aspect((1.0, 1.0, z_half / xy_half))
-ax3d.zaxis.set_major_locator(MaxNLocator(3))
-ax3d.set_title("plot_orbit: star-centric, AU")
+# Nearly along the line of sight, the away axis is foreshortened and its labels crowd.
+ax3d.set_zticks([])
+ax3d.set_zlabel("")
+ax3d.set_title("plot_orbit: star-centric, AU", pad=26)
 
 viz.plot_sky_track(
     system,
@@ -261,7 +266,7 @@ axsky.legend(
     handles=[
         Line2D([], [], color=styles[n]["color"], lw=2.5, label=n) for n in PLANETS
     ],
-    loc="upper left",
+    loc="lower left",
     frameon=False,
     fontsize=9,
 );
@@ -278,12 +283,35 @@ axis you leave out, so the call below sweeps azimuth alone. `rotate="auto"` inst
 travels a cone about the orbit normal, and `None` holds the camera still.
 
 Place the sweep with care. The projected area of a planar ellipse goes as the cosine of the
-tilt to the orbit normal, so an azimuth window that changes the tilt changes the drawn size,
-and the orbits look like they inflate instead of turning. This near-coplanar system has its
-normal only 14 degrees off the rotation axis. A window centered on that normal's azimuth
-holds the drawn size to 1.02 times, where a window a quarter turn away gives 1.18 times.
-Elevation 46 puts the camera 58 degrees off the normal, far enough from face-on that the
-depth cue still reads.
+angle between the line of sight and the orbit normal, so an azimuth window that changes that
+angle changes the drawn size, and the orbits look like they inflate instead of turning. We
+measure it for the middle planet over the 40 degree window used below, at elevation 46, once
+centered on the azimuth where the camera is closest to the normal and once a quarter turn away.
+
+```{code-cell} ipython3
+f_axis, g_axis = np.asarray(one_planet[1].plane_basis())[0].T
+normal = np.cross(f_axis, g_axis)
+normal /= np.linalg.norm(normal)
+
+
+def drawn_size_ratio(azim_start_deg):
+    azim = np.deg2rad(azim_start_deg + np.linspace(0.0, 40.0, 200))
+    elev = np.deg2rad(46.0)
+    camera = np.stack(
+        [np.cos(elev) * np.cos(azim), np.cos(elev) * np.sin(azim), np.sin(elev) * np.ones_like(azim)],
+        axis=1,
+    )
+    area = np.abs(camera @ normal)
+    return area.max() / area.min()
+
+
+print(f"window used below (azimuth -150 to -110): {drawn_size_ratio(-150.0):.2f} times")
+print(f"window a quarter turn away:               {drawn_size_ratio(-60.0):.2f} times")
+```
+
+The first window holds the drawn size nearly fixed and the second changes it by about a seventh.
+Elevation 46 keeps the camera between about 32 and 56 degrees off the normal for this planet, far
+enough from face-on that the depth cue still reads.
 
 The `history` argument controls the trail. `"all"` accumulates from the first epoch, an
 integer keeps a trailing window, and `"none"` moves the head markers alone. The base marker

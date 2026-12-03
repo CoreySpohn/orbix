@@ -33,7 +33,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 from hwoutils.constants import G, Msun2kg
 
-from orbix.system import FrameOrbit
+from orbix.system import FrameChart, FrameOrbit
 
 jax.config.update("jax_enable_x64", True)
 hwostyle.use("light")
@@ -101,17 +101,55 @@ orbit smoothly. The pair $(e, \omega)$ is not smooth there, because the directio
 undefined at the origin of a polar plane. This is the same reason the polar coordinates of the
 origin of a map have no angle.
 
-The vector's direction is an angle, $\varpi$, the **longitude of periapsis**. It is
-measured in the orbit plane from a reference axis $f$, which the next sections define, and
-`ex`, `ey` are $e\cos\varpi$ and $e\sin\varpi$.
+The vector's direction is an angle, $\varpi$, the **longitude of periapsis**: the angle from a
+reference axis $f$ in the orbit plane to the direction of periapsis. The next section says what $f$
+is, and `ex`, `ey` are $e\cos\varpi$ and $e\sin\varpi$.
 
 ### Where did $M_0$ go?
 
-The stored fields have no mean anomaly. The reference axis $f$ is chosen as the direction
-of the planet's mean position at `epoch_d`, so that the **mean longitude**, the angle of the
-mean position measured from $f$, is zero at that moment. The phase of the planet is then
-carried by where periapsis sits relative to $f$: periapsis lies $M_0$ behind the planet's
-mean position, so $\varpi = -M_0$. We built the orbit above with $M_0 = 0.7$.
+The stored fields have no mean anomaly, and the reason needs one picture. The mean anomaly $M$
+is a steady angle: imagine a point, the **mean position**, that circles the center of the
+orbit at the constant rate $n$ and passes periapsis when $M = 0$. $M$ is the angle of that point
+measured from periapsis. This is the angle that grows steadily with time, as the
+{doc}`kepler_solvers` page explains.
+
+Measured from periapsis, the angle depends on where periapsis is, and on a circle that is
+nowhere in particular. orbix measures it from a fixed axis instead. Choose the axis $f$ in the orbit
+plane as the direction of the mean position at the moment `epoch_d`. The angle of the mean position
+from $f$ is the **mean longitude** $\lambda$. It equals $M + \varpi$, since $M$ runs from periapsis
+and periapsis sits $\varpi$ from $f$. At `epoch_d` the mean position lies along $f$, so
+$\lambda = 0$ there, and $M = M_0$ there by definition of $M_0$. Putting these together,
+
+$$
+0 = M_0 + \varpi \quad\Rightarrow\quad \varpi = -M_0 .
+$$
+
+Periapsis lies $M_0$ behind $f$, and the planet's phase is the position of periapsis. The
+figure shows it for $M_0 = 0.7$.
+
+```{code-cell} ipython3
+m0_pic = 0.7
+theta = np.linspace(0.0, 2 * np.pi, 300)
+fig, ax = plt.subplots(figsize=(4.4, 4.4), layout="constrained")
+ax.plot(np.cos(theta), np.sin(theta), color="0.7", lw=1.0)
+ax.annotate("", xy=(1.25, 0.0), xytext=(0.0, 0.0), arrowprops=dict(arrowstyle="->", color="0.3"))
+ax.text(1.28, 0.02, "$f$", va="bottom")
+ax.plot([0.0, np.cos(-m0_pic)], [0.0, np.sin(-m0_pic)], color="C3", lw=1.4)
+ax.plot(np.cos(-m0_pic), np.sin(-m0_pic), "o", color="C3")
+ax.text(1.05 * np.cos(-m0_pic), 1.05 * np.sin(-m0_pic) - 0.08, "periapsis", color="C3", ha="center")
+ax.plot(1.0, 0.0, "o", color="C0")
+ax.text(1.05, -0.12, "mean position\nat the epoch", color="C0", va="top")
+arc = np.linspace(-m0_pic, 0.0, 40)
+ax.plot(0.45 * np.cos(arc), 0.45 * np.sin(arc), color="C1")
+ax.text(0.52, -0.16, "$M_0$", color="C1")
+ax.plot([0.0], [0.0], marker="*", color="goldenrod", ms=12, ls="none")
+ax.set_xlim(-1.3, 1.9)
+ax.set_ylim(-1.35, 1.1)
+ax.set_aspect("equal")
+ax.axis("off");
+```
+
+We built the orbit above with $M_0 = 0.7$, so the stored vector should be $e(\cos M_0, -\sin M_0)$.
 
 ```{code-cell} ipython3
 e = float(orbit.e)
@@ -178,14 +216,48 @@ fig.colorbar(image, ax=axes, label="East offset at day 100 [arcsec]");
 
 On the left the contours are straight diagonals, lines of constant $\Omega + \omega$. A fit
 that moves along a diagonal changes nothing and sees a ridge in its posterior, which a sampler
-crawls along. On the right the tilt breaks the symmetry and the contours bend. The
-quaternion has no such flat direction at any orientation, and `FrameOrbit` stays
-differentiable through it. The two derivatives at the face-on orbit are equal and finite.
+crawls along. On the right the tilt breaks the symmetry and the contours bend.
+
+The ridge is a property of the three angles, and we can count it. The orientation of the plane
+is three numbers, and a good set of coordinates lets each of the three move it in its own
+direction. The Jacobian of the plane's two axes with respect to $(\Omega, i, \omega)$ has three
+singular values, which are the strengths of the three independent directions. At $i = 1$ rad all
+three are nonzero. At $i = 0$ one is zero.
 
 ```{code-cell} ipython3
-d_node, d_periapsis = jax.grad(east_at_100_days, argnums=(0, 1))(0.2, 0.5, 0.0)
-print(f"d east / d Omega = {float(d_node):.4f}, d east / d omega = {float(d_periapsis):.4f}")
+def axes_from_angles(x):
+    return orbit_from(x[0], x[2], i_rad=x[1]).plane_basis().ravel()
+
+
+for i_value in (1.0, 0.0):
+    jac = jax.jacobian(axes_from_angles)(jnp.array([0.3, i_value, 0.5]))
+    strengths = np.linalg.svd(np.asarray(jac), compute_uv=False)
+    print(f"i = {i_value}: strengths {strengths.round(3)}")
 ```
+
+At $i = 0$ the third strength is zero, so the angles have lost a direction. The quaternion keeps
+all three, wherever the orbit points. We take the same Jacobian with respect to the four
+numbers of the quaternion chart of the {doc}`charts` page, at a face-on orientation and at a generic one.
+
+```{code-cell} ipython3
+chart = FrameChart()
+
+
+def axes_from_quaternion(v):
+    x = jnp.concatenate([jnp.array([0.0, 0.1, 0.1]), v])[None]
+    return chart.to_orbit(x, mu_AU3_per_d2=mu).plane_basis().reshape(-1)
+
+
+for label, v in (("face-on", [1.0, 0.0, 0.0, 0.0]), ("generic", [0.3, 0.5, -0.4, 0.8])):
+    jac = jax.jacobian(axes_from_quaternion)(jnp.array(v))
+    strengths = np.linalg.svd(np.asarray(jac), compute_uv=False)
+    print(f"{label}: strengths {strengths.round(3)}")
+```
+
+Both cases have three nonzero strengths. The fourth is zero in both and is not a loss: it is the
+overall length of the four numbers, which changes nothing about the orientation and which the
+chart handles with a gauge. The quaternion has no flat direction among the three that matter, at
+any orientation, and `FrameOrbit` stays differentiable through it.
 
 ## Going back to classical elements
 

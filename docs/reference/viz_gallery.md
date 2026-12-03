@@ -15,8 +15,7 @@ Every function `orbix.viz` exports, with the smallest call that produces a pictu
 is organized by function, so it answers "what does this one draw?" The walkthrough that
 builds a figure up argument by argument is {doc}`../how-to/plot_orbits`.
 
-Every figure is made from seeded synthetic data and runs when the docs are built, so a
-function that stops rendering fails the build.
+Every figure is made from seeded synthetic data.
 
 ```{code-cell} ipython3
 import hwostyle
@@ -115,8 +114,8 @@ The sky-plane track in arcseconds, with the star at the origin and an equal aspe
 offset increases to the left, as on the sky, and north is up. The direction and the aspect
 are part of the prepared view, not options. `iwa_arcsec` shades the inner working angle a
 coronagraph cannot see into. The function labels its axes "RA offset" and "Dec offset", so
-the figures here relabel them east and north to match the
-{doc}`../explanation/conventions`.
+the figures here relabel them "East offset" and "North offset", the names the
+{doc}`../explanation/conventions` page uses. Do the same in your own figures.
 
 ```{code-cell} ipython3
 result = viz.plot_sky_track(
@@ -127,8 +126,8 @@ result = viz.plot_sky_track(
     profile=replace(ep.style.snapshot_profile(), colors=(styles["planet b"]["color"],)),
     iwa_arcsec=0.06,
 )
-result.ax.set_xlabel("east offset [arcsec]")
-result.ax.set_ylabel("north offset [arcsec]");
+result.ax.set_xlabel("East offset [arcsec]")
+result.ax.set_ylabel("North offset [arcsec]");
 ```
 
 The same function draws a `(K,)`-batched orbit as a fan of candidates faded
@@ -178,8 +177,8 @@ result = viz.plot_sky_track(
     iwa_arcsec=0.06,
     observations=epochs,
 )
-result.ax.set_xlabel("east offset [arcsec]")
-result.ax.set_ylabel("north offset [arcsec]");
+result.ax.set_xlabel("East offset [arcsec]")
+result.ax.set_ylabel("North offset [arcsec]");
 ```
 
 Bare arrays work anywhere an orbit does, so tracks loaded from a file draw the same way:
@@ -192,32 +191,21 @@ the frame in AU/day; positive dz/dt means receding. The 3D axes show these compo
 directly. Looking along the line of sight from the observer, `elev=-90, azim=90`, shows
 east to the left and north up, matching the sky panel.
 
-`plot_orbit` draws star-centric orbits in AU. The figure below puts the three-planet system
-beside the same system on the sky. Each planet keeps its color in both panels, because the
-colors come from one `SourceStyles`: the yellow ring 2.35 AU out on the left is the yellow
-ring reaching about 0.3 arcsec on the right. The left panel is the geometry the star sees,
-with the outer planet's eccentricity visible as the star sitting off center. The right
-panel is the geometry the telescope sees, with the inner working angle that decides what is
-observable.
-
-The camera looks down on the system's plane. The default 3D view sits 79 degrees off an
-orbit normal like this one, which squashes an ellipse to a fifth of its width, while
-`elev=42, azim=-130` is open enough to read and far enough from face-on for the depth cue
-to work. `marks` adds the exact periapsis as a diamond in each planet's color.
-
-Set the camera before calling, because the depth cue on a still is baked from the camera at
-call time. That is why this page creates the 3D axes by hand.
+`plot_orbit` draws star-centric orbits in AU, one colour per body from a shared
+`SourceStyles`. `marks` adds the exact periapsis as a diamond in each planet's colour. Set the
+camera before calling, because the depth cue on a still is baked from the camera at call time,
+which is why the 3D axes are made by hand. The default 3D view sits 79 degrees off an orbit
+normal like this one and squashes an ellipse to a fifth of its width, while `elev=42, azim=-130`
+is open enough to read. The how-to {doc}`../how-to/plot_orbits` draws this figure beside the
+same system on the sky.
 
 ```{code-cell} ipython3
 import matplotlib.pyplot as plt
-from matplotlib.lines import Line2D
 from matplotlib.ticker import MaxNLocator
 
-fig = plt.figure(figsize=(11.5, 4.8), layout="constrained")
-gs = fig.add_gridspec(1, 2, width_ratios=[1.25, 1.0])
-ax3d = fig.add_subplot(gs[0], projection="3d")
+fig = plt.figure(figsize=(6.0, 4.8), layout="constrained")
+ax3d = fig.add_subplot(projection="3d")
 ax3d.view_init(elev=42.0, azim=-130.0)
-axsky = fig.add_subplot(gs[1])
 
 for name, planet in zip(PLANETS, one_planet):
     viz.plot_orbit(
@@ -238,32 +226,7 @@ xy_half = ax3d.get_xlim()[1]
 ax3d.set_zlim(-z_half, z_half)
 ax3d.set_box_aspect((1.0, 1.0, z_half / xy_half))
 ax3d.zaxis.set_major_locator(MaxNLocator(3))
-ax3d.set_title("plot_orbit: star-centric, AU")
-
-viz.plot_sky_track(
-    system,
-    time_d=t_system,
-    dist_pc=10.0,
-    ax=axsky,
-    source_ids=PLANETS,
-    profile=replace(
-        ep.style.snapshot_profile(),
-        colors=tuple(styles[name]["color"] for name in PLANETS),
-        stroke_width_pt=1.8,
-    ),
-    iwa_arcsec=0.06,
-)
-axsky.set_title("plot_sky_track: as seen from Earth")
-axsky.set_xlabel("east offset [arcsec]")
-axsky.set_ylabel("north offset [arcsec]")
-axsky.legend(
-    handles=[
-        Line2D([], [], color=styles[n]["color"], lw=2.5, label=n) for n in PLANETS
-    ],
-    loc="upper left",
-    frameon=False,
-    fontsize=9,
-);
+ax3d.set_title("plot_orbit: star-centric, AU");
 ```
 
 ## `animate_orbit`
@@ -282,13 +245,8 @@ elevation pinned. `rotate="auto"` instead travels a cone about the orbit normal 
 tilt, which holds the drawn size exactly but moves azimuth and elevation together, and
 `None` holds the camera still.
 
-Place the sweep with care. The projected area of a planar ellipse is
-`pi * a * b * cos(tilt)`, with the tilt measured to the orbit normal, so an azimuth sweep
-that changes the tilt changes the drawn size, and the orbits look like they inflate instead
-of turning. This system's normal is only 14 degrees off the rotation axis. A window centered
-on that normal's azimuth holds the drawn size to 1.02 times, where a window a quarter turn
-away gives 1.18 times. Elevation 46 puts the camera 58 degrees off the normal, far enough
-from face-on that the depth cue still reads across the outer planet.
+The sweep window matters: a window that changes the tilt to the orbit normal changes the drawn
+size. {doc}`../how-to/plot_orbits` works out how much for this system.
 
 ```{code-cell} ipython3
 from IPython.display import HTML
@@ -354,8 +312,8 @@ axes[0].set_title("prepare_sky_view", fontsize=10.5)
 mpl.render(sequence.frame(100), ax=axes[1], cast=cast, profile=profile)
 axes[1].set_title("prepare_sky_track, frame 100", fontsize=10.5)
 for ax in axes:
-    ax.set_xlabel("east offset [arcsec]")
-    ax.set_ylabel("north offset [arcsec]")
+    ax.set_xlabel("East offset [arcsec]")
+    ax.set_ylabel("North offset [arcsec]")
 ```
 
 ## The same plot, different options
@@ -393,8 +351,8 @@ for ax, (label, kw) in zip(axes.ravel(), variants):
         **{"profile": planet_b_profile, **kw},
     )
     ax.set_title(label, fontsize=10.5)
-    ax.set_xlabel("east offset [arcsec]")
-    ax.set_ylabel("north offset [arcsec]")
+    ax.set_xlabel("East offset [arcsec]")
+    ax.set_ylabel("North offset [arcsec]")
 ```
 
 With a cast, `source_ids=` has the renderer color each track by its source, so the three

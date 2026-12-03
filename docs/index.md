@@ -46,7 +46,7 @@ The five times are a quarter year apart. The planet starts north of the star, sw
 quarter orbit later, is south of it at half an orbit, then west, and is back north after a
 year. One AU seen from 10 pc is 0.1 arcsec, which the separation reaches where the orbit is
 not foreshortened. The east offset is smaller than the north one because the orbit is tilted
-by 60 degrees.
+by 60 degrees with its line of nodes pointing north.
 
 Install it with `pip install orbix`, or `pip install 'orbix[viz]'` for the plotting
 functions in `orbix.viz`, which are built on [eyepiece](https://eyepiece.readthedocs.io).

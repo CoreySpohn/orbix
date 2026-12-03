@@ -81,17 +81,19 @@ and so how much of its light a coronagraph lets through. All three come from the
 ## What crosses
 
 A `skyscapes.Scene` is built from the same masses, elements and distance as the `System` above,
-and it holds that system in its `dynamics` attribute. skyscapes is not part of the orbix
-documentation environment, so the call is shown and not run.
+and it holds that system in its `dynamics` attribute. The call below is a sketch and is not run.
 
 ```python notest
-# not run here: skyscapes is not installed in the orbix documentation environment
 from skyscapes import Scene
 from skyscapes.physical_model import LambertianPhysicalModel
 from skyscapes.scene import BlackbodyStar, Planet
 
-star = BlackbodyStar(teff_K=5772.0, radius_m=6.957e8)
-earth = Planet(jnp.ones(1), LambertianPhysicalModel(Ag=jnp.array([0.3])))
+star = BlackbodyStar(
+    teff_K=5772.0, radius_m=6.957e8
+)  # the Sun: temperature, radius in metres
+earth = Planet(
+    jnp.ones(1), LambertianPhysicalModel(Ag=jnp.array([0.3]))
+)  # 1 Earth radius, albedo 0.3
 scene = Scene.from_classical(
     star,
     earth,
@@ -106,7 +108,7 @@ scene = Scene.from_classical(
     M0_rad=0.0,
 )
 scene.dynamics  # an orbix.system.System, built from the same elements
-scene.contrasts(550.0, time_d)  # the planet-to-star flux ratio at each time
+scene.contrasts(550.0, time_d)  # at 550 nm: the planet-to-star flux ratio at each time
 ```
 
 Everything the scene says about geometry is read from `scene.dynamics`, so its numbers are the
@@ -120,7 +122,7 @@ the `Ephemeris` itself. The quantities that cross are these.
 | Phase angle $\beta$ | star-planet-observer angle at the planet, zero at full phase | the planet's physical model, through `scene.contrasts` and `scene.planet_flux_densities` |
 | Star-planet distance $r$ | length of the star-planet vector, AU | the same model, which scales the planet's light by $1/r^2$ |
 | Separation | projected distance from the star, arcsec | an image simulator, which places the planet on the detector and applies the coronagraph's response at that separation |
-| Ecliptic latitude and helioecliptic longitude | direction of the target seen from the Sun | the local zodiacal-light models |
+| Ecliptic latitude and helioecliptic longitude | where the target lies above the ecliptic, and how far from the Sun along it | the local zodiacal-light models |
 
 The first four are properties of the orbit and arrive through `scene.dynamics`. The last is a
 property of the observatory, and it travels the other way: orbix computes it, and skyscapes asks

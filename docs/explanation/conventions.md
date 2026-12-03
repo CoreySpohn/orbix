@@ -96,7 +96,7 @@ def draw_frame(ax, length=1.2):
     ax.plot(*to_view(np.array([0.0, 0.0, -1.2])), "o", color=hwostyle.palette.pink, ms=7)
     ax.text(*to_view(np.array([0.0, -0.18, -1.2])), "observer", ha="center", va="top")
     ax.plot(0, 0, 0, "*", color=hwostyle.palette.yellow, ms=14)
-    ax.text(*to_view(np.array([-0.05, 0.0, 0.0])), "star", ha="center", va="top")
+    ax.text(*to_view(np.array([0.0, -0.14, 0.0])), "star", ha="center", va="top")
     ax.text(*to_view(np.array([-1.0, 0.0, 0.0])), "sky plane", color="gray", ha="right")
 
 
@@ -106,7 +106,8 @@ observer_view(ax)
 draw_frame(ax)
 ```
 
-The shaded plane is the sky. The observer sits on the negative side of the third axis, so
+The shaded plane is the sky. The observer is drawn nearer to us than the plane, and the dotted line
+shows that it lies off the plane, on the near side of the star. The observer sits on the negative side of the third axis, so
 a positive away coordinate means farther from the observer than the star is. A
 velocity along that axis is a radial velocity in its usual sign: positive when a body
 recedes.
@@ -319,19 +320,19 @@ print("position / distance [pc]:", np.asarray(position[:2] / 10.0).round(5))
 ### Which way the planet moves
 
 For an inclination below 90 degrees the position angle increases with time, so the planet
-moves counterclockwise on the panel, from north through east. The arrow marks the
+moves counterclockwise on the panel, from north through east. The arrows mark the
 direction on the track.
 
 ```{code-cell} ipython3
 fig, ax = plt.subplots(figsize=(4.6, 4.6), layout="constrained")
 sky_track(ax, system)
-k = 14
-ax.annotate(
-    "",
-    xy=(float(east_arcsec[k + 3]), float(north_arcsec[k + 3])),
-    xytext=(float(east_arcsec[k]), float(north_arcsec[k])),
-    arrowprops={"arrowstyle": "-|>", "lw": 1.6, "color": "black"},
-)
+for k in (10, 35, 60, 85):
+    ax.annotate(
+        "",
+        xy=(float(east_arcsec[k + 4]), float(north_arcsec[k + 4])),
+        xytext=(float(east_arcsec[k]), float(north_arcsec[k])),
+        arrowprops={"arrowstyle": "-|>", "lw": 2.0, "color": "black", "mutation_scale": 20},
+    )
 ax.plot(node_east[0], node_north[0], "^", color="black", ms=8)
 ```
 
@@ -365,15 +366,22 @@ shifted = System.from_classical(
     w_rad=[np.pi],
     M0_rad=[0.0],
 )
-fig = plt.figure(figsize=(9.0, 4.2), layout="constrained")
+fig = plt.figure(figsize=(12.0, 4.2), layout="constrained")
 for k, (title, other) in enumerate(((r"$\Omega = 40^\circ,\ \omega = 0^\circ$", system),
                                     (r"$\Omega = 220^\circ,\ \omega = 180^\circ$", shifted))):
-    ax = fig.add_subplot(1, 2, k + 1, projection="3d")
+    ax = fig.add_subplot(1, 3, k + 1, projection="3d")
     draw_orbit(ax, other)
     ax.set_title(title)
+ax = fig.add_subplot(1, 3, 3)
+sky_track(ax, system)
+shifted_east, shifted_north = (np.asarray(v) for v in shifted.solve(time_d).offset_arcsec(1))
+ax.plot(shifted_east, shifted_north, "--", color="black", lw=1.0)
+ax.set_aspect("equal")
+ax.set_title("both, on the sky")
 ```
 
-The dashed half, the far half, and the pair of nodes have traded places. The upward
+The dashed half, the far half, and the pair of nodes have traded places, while the right panel
+shows the two sky tracks lying on top of each other. The upward
 triangle that marked the ascending node on the left is now at the opposite end of the line of
 nodes, and the planet that approached at that end now recedes at the other. The two element
 sets give one sky track.
@@ -430,9 +438,9 @@ sky_axes(ax, 0.17)
 ax.plot([0.0, 0.0], [0.0, 0.16], "--", color="gray", lw=1.0)
 ax.plot([0.0, at_periapsis[0]], [0.0, at_periapsis[1]], "--", color="black", lw=1.0)
 ax.plot(*at_periapsis, "o", color="black", ms=6)
-ax.text(at_periapsis[0] - 0.01, at_periapsis[1] + 0.012, "periapsis", ha="right")
-ax.add_patch(Arc((0, 0), 0.12, 0.12, theta1=90 - 50, theta2=90, color="black", lw=1.4))
-ax.text(0.02, 0.075, r"$\omega$", ha="center")
+ax.text(at_periapsis[0] + 0.008, at_periapsis[1], "periapsis", ha="right", va="center")
+ax.add_patch(Arc((0, 0), 0.05, 0.05, theta1=90 - 50, theta2=90, color="black", lw=1.4))
+ax.text(0.0145, 0.034, r"$\omega$", ha="center", va="center")
 ```
 
 The mean anomaly $M_0$ (`M0_rad`) says where the planet is on the ellipse at `epoch_d`.
@@ -458,9 +466,22 @@ fig, ax = plt.subplots(figsize=(4.6, 4.6), layout="constrained")
 ax.plot(track_east, track_north, color=hwostyle.palette.cyan, lw=1.6)
 sky_axes(ax, 0.17)
 ax.plot(*at_periapsis, "o", color="black", ms=6)
-ax.text(at_periapsis[0] - 0.01, at_periapsis[1] + 0.012, "periapsis", ha="right")
+ax.text(at_periapsis[0] + 0.008, at_periapsis[1], "periapsis", ha="right", va="center")
 ax.plot(epoch_east, epoch_north, "o", color=hwostyle.palette.pink, ms=8)
-ax.text(epoch_east - 0.012, epoch_north - 0.004, "planet at the epoch", ha="left", va="center")
+ax.annotate(
+    "planet at the epoch",
+    xy=(epoch_east, epoch_north),
+    xytext=(0.09, -0.145),
+    ha="center",
+    arrowprops={"arrowstyle": "-", "color": "gray"},
+)
+angle_periapsis = np.rad2deg(np.arctan2(at_periapsis[1], at_periapsis[0]))
+angle_epoch = np.rad2deg(np.arctan2(epoch_north, epoch_east))
+ax.add_patch(
+    Arc((0, 0), 0.07, 0.07, theta1=min(angle_periapsis, angle_epoch),
+        theta2=max(angle_periapsis, angle_epoch), color=hwostyle.palette.pink, lw=1.6)
+)
+ax.text(0.025, -0.045, f"swept {swept:.0f}$^\\circ$", color=hwostyle.palette.pink, ha="center")
 ```
 
 The planet has swept around the star by more than $M_0$, because it moves fastest near
@@ -516,14 +537,14 @@ day number means, and `epoch_d` fixes when the planet is at $M_0$.
 
 ### Observatory frames
 
-The observatory functions take the sky position in degrees and name the frame in the
+The observatory functions take an epoch and a time in days from it, and name the frame in the
 function: `position_ecliptic_AU` is heliocentric, in the ecliptic frame whose plane is the
 plane of the Earth's orbit, and `position_AU` is barycentric on the ICRS axes, the
 equatorial frame of right ascension and declination.
 
 ```{code-cell} ipython3
 observer = L2HaloObserver.from_default()
-print("distance from the Sun [AU]:", float(jnp.linalg.norm(observer.position_ecliptic_AU(frame.epoch, 91.0))))
+print("distance from the Sun [AU]:", float(jnp.linalg.norm(observer.position_ecliptic_AU(frame.epoch, time_d=91.0))))
 ```
 
 The distance is slightly more than one AU, as it should be for a spacecraft at the second

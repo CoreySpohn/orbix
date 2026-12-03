@@ -21,7 +21,7 @@ depends on.
 
 Times are days from a static `hwoutils.epoch.Epoch`, not absolute dates: a float32
 number cannot hold a Julian date to better than the step printed below, while a few hundred
-days from a fixed epoch it keeps a small fraction of a second. A target is its right ascension and
+days from a fixed epoch it keeps a resolution of a few seconds. A target is its right ascension and
 declination in degrees, J2000.
 
 ```{code-cell} ipython3

@@ -28,6 +28,7 @@ import matplotlib
 import matplotlib.pyplot as plt
 import numpy as np
 from matplotlib.patches import Arc
+from matplotlib.ticker import MaxNLocator
 
 from orbix import viz
 from orbix.system import Body, SkyFrame, System
@@ -141,7 +142,7 @@ print(ephemeris)
 ```
 
 The arrays read `(bodies, times, 3)`. Body 0 is the star and body 1 the planet, and the
-last axis is the (east, north, away) triple in AU that {doc}`../explanation/conventions`
+last axis is the (east, north, away) triple in AU, where away is the direction away from the observer, that {doc}`../explanation/conventions`
 defines. These are barycentric positions, measured from the center of mass of the system.
 
 ### The star moves too
@@ -150,10 +151,11 @@ Both bodies orbit their common center of mass, so the star is not at rest. We ca
 far it wanders from the center of mass, beside how far the planet does.
 
 ```{code-cell} ipython3
+dist_pc = 10.0  # the distance to the system, in parsecs
 star_swing_AU = float(jnp.linalg.norm(ephemeris.position_AU[0], axis=-1).max())
 planet_swing_AU = float(jnp.linalg.norm(ephemeris.position_AU[1], axis=-1).max())
 print(f"planet: {planet_swing_AU:.3f} AU from the center of mass")
-print(f"star:   {star_swing_AU:.1e} AU, which is {star_swing_AU / 10.0 * 1e6:.2f} microarcsec at 10 pc")
+print(f"star:   {star_swing_AU:.1e} AU, which is {star_swing_AU / dist_pc * 1e6:.2f} microarcsec at 10 pc")
 ```
 
 The star's wobble is the planet's scaled by the mass ratio, a few millionths of an AU and far
@@ -163,14 +165,18 @@ measures. The wobble would matter for a heavy planet, and for astrometry of the 
 
 ## The orbit in space
 
-Here is the orbit in three dimensions. The solid half is the half nearer to the observer,
-and the triangles mark the nodes.
+Here is the orbit in three dimensions. The solid half is the half nearer to the camera of
+this picture and the dashed half is behind it. The camera is a choice made for the picture, and
+the telescope's observer sits on the negative-away side, as the {doc}`../explanation/conventions`
+page draws it. The triangles mark the nodes.
 
 ```{code-cell} ipython3
 fig = plt.figure(figsize=(5.2, 4.8), layout="constrained")
 ax_3d = fig.add_subplot(projection="3d")
 ax_3d.view_init(elev=15.0, azim=-60.0)
-viz.plot_orbit(system, time_d=time_d, ax=ax_3d, marks={"nodes"});
+viz.plot_orbit(system, time_d=time_d, ax=ax_3d, marks={"nodes"})
+for axis in (ax_3d.xaxis, ax_3d.yaxis, ax_3d.zaxis):
+    axis.set_major_locator(MaxNLocator(3))
 ```
 
 The orbit is a circle, tilted 60 degrees to the plane of the sky, which is the plane
@@ -250,7 +256,7 @@ observer, taken at the planet. That triangle lies in the plane that holds the li
 the star-planet line, so let's draw each point of the orbit in its own such plane: the
 horizontal axis is the planet's separation from the star on the sky, in AU, and the vertical axis
 is the away coordinate. The observer is far below the figure. Seen this way the whole orbit is a
-half circle, and we draw the triangle at three points of it.
+half circle, to the accuracy of the small eccentricity, and we draw the triangle at three points of it.
 
 ```{code-cell} ipython3
 quarter = period_d * jnp.array([0.0, 0.25, 0.75])
@@ -258,11 +264,10 @@ quarter_eph = system.solve(quarter)
 relative = np.asarray(quarter_eph.position_AU[1] - quarter_eph.position_AU[0])
 beta_deg = np.rad2deg(np.asarray(quarter_eph.phase_angle_rad(1)))
 sky_AU = np.hypot(relative[:, 0], relative[:, 1])
-track = np.asarray(ephemeris.position_AU[1] - ephemeris.position_AU[0])
-track_AU = np.hypot(track[:, 0], track[:, 1])
+half_circle = np.linspace(-np.pi / 2, np.pi / 2, 100)
 
 fig, ax = plt.subplots(figsize=(6.2, 5.0), layout="constrained")
-ax.plot(track_AU, track[:, 2], color=hwostyle.palette.cyan)
+ax.plot(np.cos(half_circle), np.sin(half_circle), color=hwostyle.palette.cyan)
 ax.plot(0, 0, "*", color=hwostyle.palette.yellow, ms=14, mec="black", mew=0.5)
 for x, z, beta in zip(sky_AU, relative[:, 2], beta_deg):
     ax.plot([x, 0.0], [z, 0.0], color="black", lw=0.9)
