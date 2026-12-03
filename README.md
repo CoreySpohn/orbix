@@ -85,8 +85,6 @@ ecliptic latitude and helioecliptic longitude that the local zodiacal light mode
 
 The [documentation](https://orbix.readthedocs.io) starts with a tutorial from an orbit to a sky figure and carries how-to guides and explanations of the conventions, charts and solvers.
 
-Upgrading from orbix 6.x: see the [migration guide](docs/migration.md).
-
 ## Scope
 
 orbix provides Keplerian orbit geometry, Kepler-equation solvers, and the charts, laws

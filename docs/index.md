@@ -107,5 +107,4 @@ explanation/with_skyscapes
 :caption: Reference
 
 reference/viz_gallery
-migration
 ```
