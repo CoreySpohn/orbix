@@ -57,12 +57,9 @@ so the subtraction keeps sub-day offsets before the device cast.
 The package root exports only `__version__`; import engine names from
 `orbix.system` and solver names from `orbix.kepler`.
 
-Raw orbit rows are (east, north, away) in AU, a right-handed frame, and velocities share the
-order in AU/day. `offset_arcsec` returns the east and north offsets on the sky in arcsec.
-The angles, the sign of the radial velocity and the phase angle are defined on the
-documentation's
+Raw orbit rows and `offset_arcsec` follow the frame defined on the documentation's
 [frames and angle conventions](https://orbix.readthedocs.io/en/latest/explanation/conventions.html)
-page.
+page, which also fixes the sign of the radial velocity and the phase angle.
 
 The default solver is the table-free `Markley()` strategy. Pass `solver=Halley()` or
 `solver=Grid()` to `at`, `solve`, or the non-singular `kepler` function from

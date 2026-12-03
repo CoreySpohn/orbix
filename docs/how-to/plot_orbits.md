@@ -129,8 +129,8 @@ result = viz.plot_sky_track(
     profile=replace(ep.style.snapshot_profile(), colors=(styles["planet b"]["color"],)),
     iwa_arcsec=0.06,
 )
-result.ax.set_xlabel("east offset [arcsec]")
-result.ax.set_ylabel("north offset [arcsec]");
+result.ax.set_xlabel("East offset [arcsec]")
+result.ax.set_ylabel("North offset [arcsec]");
 ```
 
 The shaded disk is an inner working angle: the region a coronagraph
@@ -184,8 +184,8 @@ result = viz.plot_sky_track(
     iwa_arcsec=0.06,
     observations=epochs,
 )
-result.ax.set_xlabel("east offset [arcsec]")
-result.ax.set_ylabel("north offset [arcsec]");
+result.ax.set_xlabel("East offset [arcsec]")
+result.ax.set_ylabel("North offset [arcsec]");
 ```
 
 Every function that accepts an orbit also accepts bare arrays, so tracks loaded from a file
@@ -255,8 +255,8 @@ viz.plot_sky_track(
     iwa_arcsec=0.06,
 )
 axsky.set_title("plot_sky_track: as seen from Earth")
-axsky.set_xlabel("east offset [arcsec]")
-axsky.set_ylabel("north offset [arcsec]")
+axsky.set_xlabel("East offset [arcsec]")
+axsky.set_ylabel("North offset [arcsec]")
 axsky.legend(
     handles=[
         Line2D([], [], color=styles[n]["color"], lw=2.5, label=n) for n in PLANETS

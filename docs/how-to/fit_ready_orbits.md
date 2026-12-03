@@ -18,7 +18,8 @@ builds all three for one planet, from the chart that maps an orbit to coordinate
 block that a fitting code frees. The page stops at a differentiable log density: the
 samplers and optimizers that consume it are in
 [photomancy](https://photomancy.readthedocs.io). The {doc}`../explanation/charts` page explains why the
-library offers several charts.
+library offers several charts. This page reads coordinates with `ClassicalChart` and frees the
+orbit through `EccentricityVectorChart`, the default chart for sampling.
 
 ```{code-cell} ipython3
 import jax
@@ -72,7 +73,7 @@ $-0$. The semi-major axis is stored as its logarithm, the eccentricity through a
 the inclination as $\mathrm{atanh}(\cos i)$. The inverse needs a gravitational parameter,
 because an orbit also carries its rate. `mu` in the setup cell is that of one solar mass,
 which differs from the mass the system's own orbit was rated with by the planet's
-3e-6 solar masses, a difference far below what matters here.
+$3 \times 10^{-6}$ solar masses, a difference far below what matters here.
 
 ```{code-cell} ipython3
 orbit = chart.to_orbit(x, mu_AU3_per_d2=mu)

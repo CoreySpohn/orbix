@@ -98,8 +98,8 @@ for name, (ra_deg, dec_deg) in targets.items():
     )(time_d)
     ax.plot(time_d, elongation, label=name)
 ax.axhspan(0.0, float(spacecraft.sun_keepout_min_deg), color="gray", alpha=0.35, label="keepout")
-ax.set_xlabel("time from epoch [d]")
-ax.set_ylabel("solar elongation [deg]")
+ax.set_xlabel("Time [d]")
+ax.set_ylabel("Solar elongation [deg]")
 ax.legend(frameon=False, loc="lower right");
 ```
 

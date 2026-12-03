@@ -12,12 +12,18 @@ kernelspec:
 
 # Why there are several orbit charts
 
-A fitting code wants to move freely over a vector of real numbers. An orbit is not that: its
-eccentricity lives in $[0, 1)$, its angles repeat every turn, and some combinations of
-elements describe the same ellipse. A chart is a map between the two. orbix has several
-because each is regular where another breaks. This page shows where the familiar
-elements break, then what each chart is for. The mechanics of using a chart are in
-{doc}`../how-to/fit_ready_orbits`.
+The frame is fixed. The {doc}`conventions` page defined it, and {doc}`orbit_representation`
+showed how a `FrameOrbit` stores an orbit in it without the singular places of the classical
+elements. A fitting code needs one more thing: a vector of real numbers it can move freely,
+with no wall at $e = 1$ and no angle that repeats. A **chart** is a map between such a vector
+and an orbit in the fixed frame, and every chart below produces the same kind of orbit, in
+the same frame. Only the coordinates differ.
+
+orbix has several charts because each is regular where another breaks. When in doubt, use
+`EccentricityVectorChart`: it is regular at $e = 0$, which is the place a sampler
+most often reaches, and it is the chart the fitting guide {doc}`../how-to/fit_ready_orbits`
+builds on. This page shows where the familiar elements break, what each chart does about it,
+and how to choose. The mechanics of using a chart are in that guide.
 
 ```{code-cell} ipython3
 import hwostyle
@@ -27,6 +33,7 @@ import matplotlib
 import matplotlib.pyplot as plt
 import numpy as np
 from hwoutils.constants import G, Msun2kg
+from priorities import LogUniform, Uniform
 
 from orbix.system import (
     CartesianChart,
@@ -34,6 +41,7 @@ from orbix.system import (
     EccentricityVectorChart,
     FrameChart,
     FrameOrbit,
+    OrbitLaw,
     ThieleInnesChart,
     sky_design,
 )
@@ -80,8 +88,8 @@ ax_sky.plot(east_a, north_a, label=r"$\omega=0.5,\ M_0=1.0$")
 ax_sky.plot(east_b, north_b, "--", label=r"$\omega=1.0,\ M_0=0.5$")
 ax_sky.set_xlim(*ax_sky.get_xlim()[::-1])
 ax_sky.set_aspect("equal")
-ax_sky.set_xlabel("east offset [arcsec]")
-ax_sky.set_ylabel("north offset [arcsec]")
+ax_sky.set_xlabel("East offset [arcsec]")
+ax_sky.set_ylabel("North offset [arcsec]")
 ax_sky.legend(frameon=False, loc="upper center", bbox_to_anchor=(0.5, -0.18), ncol=1, fontsize=8)
 
 w_line = np.linspace(0.0, 1.5, 2)
@@ -95,10 +103,65 @@ ax_coord.set_aspect("equal");
 On the sky the two orbits are one curve. In the plane of $(\omega, M_0)$ they are two
 distant points on the line $\omega + M_0 = 1.5$, and every point of that line is nearly
 the same orbit. A posterior over classical elements therefore has a long thin ridge along
-that line. Samplers crawl along ridges. The eccentricity-vector chart uses the sum as a
-coordinate, and the eccentricity as a vector $(e\cos\omega, e\sin\omega)$, through
-coordinates $(u_x, u_y)$ with $u/\sqrt{1 + |u|^2}$ equal to that vector, so the vector has no
-preferred direction at $e = 0$.
+that line, and samplers crawl along ridges. The fix is to use the sum as a coordinate.
+
+## Why the eccentricity becomes a vector
+
+The other half of the fix is to stop describing the shape by an angle $\omega$ that is
+undefined at $e = 0$. A vector $(e\cos\omega, e\sin\omega)$ has no such problem. We draw the
+same set of orbits twice, once in polar form $(e, \omega)$ and once as that vector. The
+orbits have three eccentricities, 0, 0.02 and 0.04, and twelve values of $\omega$ each.
+
+```{code-cell} ipython3
+eccentricities = np.array([0.0, 0.02, 0.04])
+omegas = np.linspace(0.0, 2 * np.pi, 12, endpoint=False)
+e_grid, w_grid = np.meshgrid(eccentricities, omegas)
+
+fig, (ax_polar, ax_vector) = plt.subplots(1, 2, figsize=(9.0, 4.0), layout="constrained")
+ax_polar.plot(e_grid, w_grid, "o")
+ax_polar.set_xlabel("eccentricity $e$")
+ax_polar.set_ylabel(r"$\omega$ [rad]")
+ax_vector.plot(e_grid * np.cos(w_grid), e_grid * np.sin(w_grid), "o")
+ax_vector.set_aspect("equal")
+ax_vector.set_xlabel(r"$e\cos\omega$")
+ax_vector.set_ylabel(r"$e\sin\omega$");
+```
+
+In polar form the circular orbits, $e = 0$, are a whole column of distinct points that all
+describe the same orbit. As a vector they are one point, the origin, and the orbits near it
+are close to it. A sampler can cross the origin in the vector plane. In the $(e, \omega)$
+rectangle it would have to jump between $\omega$ values.
+
+The chart takes two plane coordinates $u = (u_x, u_y)$ over the whole real plane, and maps them into the disk
+of allowed vectors by $u / \sqrt{1 + |u|^2}$. Any $u$, however large, gives a vector of length
+below one.
+
+```{code-cell} ipython3
+u = np.array([3.0, 4.0])
+vector = u / np.sqrt(1 + u @ u)
+print(f"|u| = {np.linalg.norm(u):.1f}, vector length e = {np.linalg.norm(vector):.4f}")
+```
+
+The vector of the chart is measured the way the classical elements measure it: its direction is
+the argument of periapsis $\omega$, from the ascending node. The vector that `FrameOrbit`
+stores, with its angle $\varpi$ from the axis $f$ ({doc}`orbit_representation`), is the same
+vector turned by $M_0 + \omega$. The two have the same length, which is the eccentricity.
+
+```{code-cell} ipython3
+chart = EccentricityVectorChart()
+coordinates = np.asarray(chart.from_orbit(orbit_a))
+u = coordinates[1:3]
+chart_vector = u / np.sqrt(1 + u @ u)
+print("chart vector:", chart_vector.round(6), " length", np.linalg.norm(chart_vector).round(6))
+print("stored vector:", np.array([float(orbit_a.ex), float(orbit_a.ey)]).round(6),
+      " length", float(orbit_a.e))
+```
+
+We now compare the coordinates the two charts give the two orbits of the previous section.
+The classical chart lists $(\ln a, \mathrm{logit}\,e, \mathrm{atanh}\cos i, \Omega, \omega, M_0)$,
+with $\mathrm{logit}\,e = \ln[e/(1-e)]$, which maps $(0, 1)$ onto the real line, and
+$\mathrm{atanh}\cos i$, which maps the inclination the same way. The eccentricity-vector chart
+replaces the eccentricity and $\omega$ by $(u_x, u_y)$ and the last angle by $M_0 + \omega$.
 
 ```{code-cell} ipython3
 for chart in (ClassicalChart(), EccentricityVectorChart()):
@@ -124,11 +187,11 @@ for chart in (ClassicalChart(), EccentricityVectorChart(), FrameChart()):
 The classical chart cannot name a circular orbit, and the other two can. Orbits with
 $e = 0$ are not exotic: any prior with mass at small eccentricity visits them nearly.
 
-## A chart with no poles
+## Inclination has poles too
 
-Inclination has poles too. A face-on orbit has no line of nodes, so $\Omega$ and $\omega$
-mean nothing separately, and $\mathrm{atanh}(\cos i)$ is infinite. Here is a face-on
-orbit named by three charts.
+A face-on orbit has no line of nodes, so $\Omega$ and $\omega$ mean nothing separately, and
+$\mathrm{atanh}(\cos i)$ is infinite at $i = 0$. Here is a face-on orbit named by three
+charts.
 
 ```{code-cell} ipython3
 face_on = FrameOrbit.from_classical(
@@ -140,11 +203,59 @@ for chart in (ClassicalChart(), EccentricityVectorChart(), FrameChart()):
 
 The classical and eccentricity-vector charts return `inf` in the inclination coordinate.
 `FrameChart` returns finite numbers, because it stores the orientation as a quaternion
-$v = (v_w, v_x, v_y, v_z)$ and the orbit uses only the direction $v / |v|$.
+$v = (v_w, v_x, v_y, v_z)$ and the orbit uses only the direction $v / |v|$. It is the chart
+with no poles.
 
-The length of $v$ is therefore a gauge: it changes the coordinates and not the orbit. The
-chart's `gauge_sd` is the standard deviation of a normal law on that length, centered on
-one, and it keeps a sampler near unit length. We scale $v$ by two and compare.
+## What the volume of a map is
+
+A chart changes more than the names of the coordinates. It stretches some regions and
+squeezes others, and a probability density has to follow. Let's see it for one coordinate. A
+prior that is flat in the eccentricity, $e$ uniform on $[0, 1)$, says every eccentricity is
+equally likely. A sampler working in $x = \mathrm{logit}\,e$ draws $x$, and the density of $x$
+is not flat.
+
+```{code-cell} ipython3
+rng = np.random.default_rng(0)
+e_draws = rng.uniform(0.0, 1.0, 20_000)
+x_draws = np.log(e_draws / (1 - e_draws))
+x_line = np.linspace(-6.0, 6.0, 200)
+e_of_x = 1 / (1 + np.exp(-x_line))
+
+fig, (ax_e, ax_x) = plt.subplots(1, 2, figsize=(9.0, 3.6), layout="constrained")
+ax_e.hist(e_draws, bins=20, density=True)
+ax_e.set_xlabel("eccentricity $e$")
+ax_e.set_ylabel("density")
+ax_x.hist(x_draws, bins=60, range=(-6, 6), density=True)
+ax_x.plot(x_line, e_of_x * (1 - e_of_x), color=hwostyle.palette.pink, lw=1.6)
+ax_x.set_xlabel(r"$x = \mathrm{logit}\,e$")
+ax_x.set_ylabel("density");
+```
+
+The density in $x$ is not flat. It follows the curve $e(1-e)$, drawn on the right, which is
+how much of $e$ one unit of $x$ covers: $\mathrm{d}e/\mathrm{d}x = e(1-e)$. That factor is the
+Jacobian of the map. Its logarithm is what a density over coordinates picks up from the chart.
+
+```{code-cell} ipython3
+for e_value in (0.5, 0.9, 0.99):
+    print(f"e = {e_value}: de/dx = {e_value * (1 - e_value):.4f}, log = {np.log(e_value * (1 - e_value)):.2f}")
+```
+
+`chart.log_volume` is the sum of such terms for every coordinate of an orbit, computed
+exactly: no constant is left out. A density over orbits $p(\text{orbit})$ becomes a density
+over coordinates by
+
+$$
+\log p(x) = \log p\bigl(\text{chart.to\_orbit}(x)\bigr) + \text{chart.log\_volume}(x).
+$$
+
+The gauge of the frame chart below is one such coordinate, and its volume is the quantity
+that keeps a sampler near unit length.
+
+### The quaternion gauge
+
+The length of $v$ is a gauge: it changes the coordinates and not the orbit. The chart's
+`gauge_sd` is the standard deviation of a normal law on that length, centered on one, and
+it keeps a sampler near unit length. We scale $v$ by two and compare.
 
 ```{code-cell} ipython3
 chart = FrameChart()
@@ -162,6 +273,8 @@ print(f"log volume at length {length_two:.2f}: {float(chart.log_volume(doubled)[
 
 The second number is far lower, so the density pulls the length back toward one.
 
+### Isotropic orientation
+
 With `gauge_sd=None` the gauge is instead the length of a Gaussian four-vector, and a
 Gaussian draw of $v$ is then an exactly isotropic orientation. We draw two thousand
 Gaussian four-vectors, build the orbits, and look at where each orbit normal points.
@@ -174,25 +287,56 @@ position_AU, velocity_AU_per_d = iso.to_orbit(x, mu_AU3_per_d2=mu).to_cartesian(
 normal = jnp.cross(position_AU, velocity_AU_per_d)
 normal = np.asarray(normal / jnp.linalg.norm(normal, axis=-1, keepdims=True))
 
-fig = plt.figure(figsize=(9.0, 4.0), layout="constrained")
-ax_sphere = fig.add_subplot(1, 2, 1, projection="3d")
+fig = plt.figure(figsize=(4.8, 4.4), layout="constrained")
+ax_sphere = fig.add_subplot(1, 1, 1, projection="3d")
 ax_sphere.scatter(*normal.T, s=3, alpha=0.6)
 ax_sphere.set_box_aspect((1, 1, 1))
-ax_sphere.set_xlabel("east")
-ax_sphere.set_ylabel("north")
-ax_sphere.set_zlabel("away")
-ax_hist = fig.add_subplot(1, 2, 2)
+ax_sphere.set_xlabel("East")
+ax_sphere.set_ylabel("North")
+ax_sphere.set_zlabel("Away");
+```
+
+The draws cover the sphere evenly. Equal area on a sphere projects to a flat
+distribution in the height along one axis, so the away component of the normal should be flat
+between $-1$ and $1$, with a density of one half.
+
+```{code-cell} ipython3
+fig, ax_hist = plt.subplots(figsize=(5.0, 3.4), layout="constrained")
 ax_hist.hist(normal[:, 2], bins=20, range=(-1, 1), density=True)
 ax_hist.axhline(0.5, color=hwostyle.palette.pink)
 ax_hist.set_xlabel("away component of the orbit normal")
 ax_hist.set_ylabel("density");
 ```
 
-The draws cover the sphere evenly, and the away component is flat between $-1$ and $1$,
-the density of one half drawn as a line. Equal area on the sphere projects to a flat
-distribution in the away component, so an isotropic orientation has $\cos i$ uniform, and
-a prior on orientation needs no extra weight. That is why the same chart serves as a
-sampler's coordinates and as a way to draw a population.
+An isotropic orientation therefore has $\cos i$ uniform, and a prior on orientation needs
+no extra weight. That is why the same chart serves as a sampler's coordinates and as a way to
+draw a population.
+
+## A chart that makes the sky linear
+
+One more chart is worth seeing before the list of choices, because it does something none of the
+others can. At a fixed eccentricity vector and rate, the east and north offsets are a fixed
+matrix times the four Thiele-Innes constants $(A, B, F, G)$. These are the classical
+constants, with $A$ and $F$ the north components and $B$ and $G$ the east components, here
+on the axes of the epoch mean longitude and not on periapsis axes. Their notation follows
+Green (1985), *Spherical Astronomy*, ch. 17. `ThieleInnesChart` carries them as
+coordinates, and `sky_design` gives the matrix.
+
+```{code-cell} ipython3
+chart = ThieleInnesChart()
+coordinates = chart.from_orbit(orbit_a)
+print({k: round(float(v), 3) for k, v in zip(chart.coordinate_names, coordinates)})
+
+times = time_d[::40]
+design = sky_design(orbit_a, times)  # (T, 2, 4), depends on the shape only
+linear = jnp.einsum("tkp,p->tk", design, coordinates[3:])
+direct = orbit_a.at(times)[0][:, :2]
+print("largest difference [AU]:", float(jnp.abs(linear - direct).max()))
+```
+
+The sky position computed as a matrix times the constants is the sky position of the orbit,
+to rounding. A fit can therefore treat those four coordinates exactly, as a linear
+problem, and keep the nonlinear solver for the rest.
 
 ## Which chart for which job
 
@@ -203,29 +347,57 @@ sampler's coordinates and as a way to draw a population.
   still undefined at the inclination poles, which finite coordinates do not reach.
 - `FrameChart`: carries the orientation as a quaternion, with a gauge that keeps its
   length near one. It has no poles at all, and isotropic orientation is a Gaussian draw.
-- `CartesianChart`: the coordinates are the position and velocity at the epoch. Use it
-  when the data constrain a state, such as a single astrometric epoch with a velocity.
-- `ThieleInnesChart`: the coordinates include the four Thiele-Innes constants, on the
-  epoch mean-longitude axes, in which the sky position is linear. A fit can then treat those four exactly.
+- `CartesianChart`: the coordinates are a position and a velocity-like triple at the epoch.
+  Use it when the data constrain a state, such as a single astrometric epoch with a velocity.
+- `ThieleInnesChart`: the four Thiele-Innes constants among the coordinates, as above.
 
-The last point is worth seeing. At a fixed eccentricity vector and rate, the east and
-north offsets are a fixed matrix times the constants $(A, B, F, G)$.
+`CartesianChart` is the one we have not yet used, so we print the coordinates of the same orbit.
 
 ```{code-cell} ipython3
-chart = ThieleInnesChart()
-coordinates = chart.from_orbit(orbit_a)
-print("coordinates:", dict(zip(chart.coordinate_names, np.asarray(coordinates).round(3))))
-
-times = time_d[::40]
-design = sky_design(orbit_a, times)  # (T, 2, 4), depends on the shape only
-linear = jnp.einsum("tkp,p->tk", design, coordinates[3:])
-direct = orbit_a.at(times)[0][:, :2]
-print("largest difference [AU]:", float(jnp.abs(linear - direct).max()))
+cartesian = CartesianChart()
+print({k: round(float(v), 3) for k, v in zip(cartesian.coordinate_names, cartesian.from_orbit(orbit_a))})
 ```
+
+The first three are the position of the planet in AU, in the (east, north, away) frame of
+{doc}`conventions`, and the last three describe its velocity.
 
 ## One prior, any chart
 
 A chart is a choice of coordinates, not of prior. An `orbix.system.OrbitLaw` is a density
-over orbits, and `chart.log_volume` is the exact log of the volume that the chart adds,
-so the density over coordinates is the law plus the volume. Changing the chart changes how
-a sampler moves and what it can reach, and leaves the prior alone.
+over orbits. Take a law with a log-uniform period and a uniform eccentricity, and evaluate
+it on `orbit_a`.
+
+```{code-cell} ipython3
+law = OrbitLaw(period_d=LogUniform(100.0, 10_000.0), eccentricity=Uniform(0.0, 0.9))
+print(f"log density of the orbit: {float(law.log_prob(orbit_a)):.3f}")
+```
+
+That number belongs to the orbit and does not depend on any chart. The density over
+coordinates is the law plus the volume the chart adds, so it differs from chart to chart,
+and every chart gives the orbit back.
+
+```{code-cell} ipython3
+for chart in (ClassicalChart(), EccentricityVectorChart(), FrameChart()):
+    x = chart.from_orbit(orbit_a)
+    back = chart.to_orbit(x, mu_AU3_per_d2=mu)
+    density = float(law.log_prob(orbit_a) + chart.log_volume(x))
+    print(
+        f"{type(chart).__name__:24s} coordinate log density {density:8.3f}, "
+        f"orbit log density after the round trip {float(law.log_prob(back)):.3f}"
+    )
+```
+
+The first number changes with the chart and the second does not. A sampler's coordinates
+change how it moves and what it can reach, and the prior over orbits is the same for every
+choice.
+
+## What to pick
+
+- Reading or reporting an orbit: `ClassicalChart`, away from circular and face-on orbits.
+- Sampling a fit: `EccentricityVectorChart`, the default.
+- A fit that must reach face-on orbits, or a population drawn isotropically: `FrameChart`.
+- A fit to one epoch of position and velocity: `CartesianChart`. A fit that can use the
+  linear structure of the sky: `ThieleInnesChart`.
+
+The fitting guide {doc}`../how-to/fit_ready_orbits` takes `EccentricityVectorChart` and builds
+a differentiable log density from it.

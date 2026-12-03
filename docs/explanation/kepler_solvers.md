@@ -68,17 +68,59 @@ $M = 0$: a small step in time moves the planet through a large angle near periap
 That steep stretch is why a root finder that is accurate for a gentle orbit can fail for
 an eccentric one.
 
-## The non-singular form
+## A circle has no periapsis
 
-On a circular orbit the equation is trivial, $E = M$, but $M$ is measured from periapsis,
-and a circle has no periapsis. orbix therefore does not take $M$ and $e$ directly.
-`orbix.kepler.kepler` takes the mean longitude $\lambda$, an angle from a fixed direction
-instead of from periapsis, and the eccentricity vector
-$(e_x, e_y) = e(\cos\varpi, \sin\varpi)$, with $\varpi$ the longitude of periapsis. It
-returns $\sin F$ and $\cos F$ of the eccentric longitude $F$, which solves
-$\lambda = F - e_x \sin F + e_y \cos F$. At $e = 0$ the vector is $(0, 0)$ and $F = \lambda$,
-so the solver and its derivatives stay regular on circular orbits. The solvers themselves
-work on $M$ and $e$ and return $(\sin E, \cos E)$, and `kepler` converts at the boundary.
+The mean anomaly $M$ is measured from periapsis. On a circular orbit there is no periapsis,
+and the zero of $M$ is whatever we choose. Here is one planet on a circle, at a fixed angle
+of 2 radians from a reference axis. Two people who place periapsis at different points on
+the circle write down different mean anomalies for it.
+
+```{code-cell} ipython3
+planet_angle = 2.0
+for periapsis_angle in (0.0, 1.0):
+    print(f"periapsis placed at {periapsis_angle} rad: M = {planet_angle - periapsis_angle} rad")
+```
+
+The planet has not moved and $M$ has changed by a radian, so a solver that takes $M$ and $e$ is
+fed a number that depends on a choice that does not matter. It also needs the direction of
+periapsis separately, which is undefined at $e = 0$.
+
+## Mean and eccentric longitude
+
+orbix therefore measures angles from a fixed axis. The **mean longitude** $\lambda = M + \varpi$
+is the mean anomaly shifted by the longitude of periapsis $\varpi$, and the **eccentric
+longitude** $F = E + \varpi$ is the eccentric anomaly shifted the same way. In terms of the
+eccentricity vector $(e_x, e_y) = e(\cos\varpi, \sin\varpi)$, Kepler's equation becomes
+
+$$
+\lambda = F - e_x \sin F + e_y \cos F .
+$$
+
+At $e = 0$ the vector is $(0, 0)$ and the equation reads $F = \lambda$, so the solver and its
+derivatives stay regular on circular orbits.
+
+```{admonition} The substitution
+:class: dropdown
+
+Write $M = \lambda - \varpi$ and $E = F - \varpi$ in $M = E - e\sin E$. Then
+$\lambda - \varpi = F - \varpi - e\sin(F - \varpi)$. The $\varpi$ cancels on both sides, and
+$\sin(F - \varpi) = \sin F\cos\varpi - \cos F\sin\varpi$ gives
+$\lambda = F - e\cos\varpi\,\sin F + e\sin\varpi\,\cos F$, which is the equation above.
+```
+
+`orbix.kepler.kepler` takes $\lambda$, $e_x$ and $e_y$ and returns $\sin F$ and $\cos F$.
+The solvers themselves work on $M$ and $e$ and return $(\sin E, \cos E)$, and `kepler`
+converts at the boundary. We check that its answer satisfies the new form of the equation, for
+an eccentric orbit whose periapsis is at 0.8 rad.
+
+```{code-cell} ipython3
+e_demo, varpi = 0.3, 0.8
+ex_demo, ey_demo = e_demo * np.cos(varpi), e_demo * np.sin(varpi)
+sin_f, cos_f = kepler(2.0, ex_demo, ey_demo)
+F_demo = jnp.arctan2(sin_f, cos_f)
+residual_demo = 2.0 - (F_demo - ex_demo * sin_f + ey_demo * cos_f)
+print(f"F = {float(F_demo):.6f} rad, residual of the equation = {float(residual_demo):.1e}")
+```
 
 ## How closely each solver solves it
 
@@ -126,6 +168,7 @@ ax.legend(frameon=False, fontsize=8);
 their curves overlap, on the plotted grid of eccentricities. A three-step `Halley` is as good
 until the orbit gets eccentric and then degrades, which is what a fixed iteration count
 means: it is exact for the orbits it was sized for and silently worse past them.
+
 `Grid` is a lookup, so its error is set by the table spacing and does not reach rounding
 error at any eccentricity. It is not monotonic in $e$, because how the table nodes line up
 with the sampled $e$ changes the interpolation error. `Halley`'s docstring gives the limit of its default step
@@ -144,8 +187,18 @@ $$
 $$
 
 evaluated at the solver's own value of $F$. The solver is closed over and never
-differentiated. The rule holds at circular orbits and to higher orders. We check it
-against a finite difference of the exact solution.
+differentiated. The rule holds at circular orbits and to higher orders.
+
+```{admonition} Where the rule comes from
+:class: dropdown
+
+Differentiate $\lambda = F - e_x\sin F + e_y\cos F$ with every symbol free. The terms in
+$F$ give $\mathrm{d}F\,(1 - e_x\cos F - e_y\sin F)$, and the others give
+$-\sin F\,\mathrm{d}e_x + \cos F\,\mathrm{d}e_y$. Setting the total equal to
+$\mathrm{d}\lambda$ and solving for $\mathrm{d}F$ gives the rule above.
+```
+
+We check it against a finite difference of the exact solution.
 
 ```{code-cell} ipython3
 def sin_f(e, solver):
@@ -165,7 +218,7 @@ with the exact root. A solver whose value is accurate has an accurate gradient, 
 coarse `Grid` has a gradient with the error of its value and no extra noise from
 differentiating the table.
 
-## Precision
+## Precision in single precision
 
 Under JAX's default single precision the residual is limited by the rounding of the
 inputs and outputs, whichever solver runs. The cell below solves the same equation at
@@ -181,13 +234,29 @@ for name, solver in solvers.items():
     print(f"{name:18s} largest float32 residual [rad]: {float(jnp.abs(r).max()):.1e}")
 ```
 
-For a phase far from the epoch, supply a reduced longitude. A float32 holds a mean
-longitude of a few thousand radians only to a rounding step of the size printed below,
-which is an error of that many radians in the planet's angle.
+## Phases far from the epoch
+
+A planet observed years after the epoch has a mean longitude of thousands of radians.
+A `float32` holds a number of that size only to a rounding step, and the rounding is an
+error in the planet's angle. We store one such longitude in `float32` as it is, and again
+after reducing it to a signed angle first.
 
 ```{code-cell} ipython3
-print("float32 step at 4000 rad:", float(np.spacing(np.float32(4000.0))))
+longitude = 4000.123456789
+as_given = float(np.float32(longitude)) - longitude
+reduced = float(np.float32(np.arctan2(np.sin(longitude), np.cos(longitude)))) - float(
+    np.arctan2(np.sin(longitude), np.cos(longitude))
+)
+print(f"float32 step at 4000 rad: {float(np.spacing(np.float32(4000.0))):.1e} rad")
+print(f"error storing the longitude directly: {abs(as_given):.1e} rad")
+print(f"error storing the reduced angle:      {abs(reduced):.1e} rad")
 ```
 
-Host arrays that are wider than the working dtype are reduced to a signed angle before
-they are narrowed.
+The reduced angle is stored far more accurately, so for a phase far from the epoch, supply a
+reduced longitude. Host arrays that are wider than the working dtype are reduced to a signed
+angle before they are narrowed.
+
+## Where this leads
+
+Every position in the library is one of these solves. Which solver to choose for a given job is
+the question of {doc}`../how-to/choose_kepler_solver`.

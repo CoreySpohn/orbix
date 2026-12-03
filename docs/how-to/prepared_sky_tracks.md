@@ -150,8 +150,8 @@ view = prepare_sky_view(
 )
 fig, ax = plt.subplots(figsize=(4.2, 4.0), layout="constrained")
 fan_still = mpl.render(view, ax=ax, cast=CAST, profile=PROFILE)
-ax.set_xlabel("east offset [arcsec]")
-ax.set_ylabel("north offset [arcsec]")
+ax.set_xlabel("East offset [arcsec]")
+ax.set_ylabel("North offset [arcsec]")
 print(len(fan_still.parts), "parts, including", sorted(fan_still.parts)[:4])
 ```
 
@@ -215,8 +215,8 @@ picks = [0, 60, 120]
 fig, axes = plt.subplots(1, 3, figsize=(10.0, 3.6), layout="constrained")
 strip = mpl.render(sequence.strip(picks), axes=axes, cast=CAST, profile=PROFILE)
 for ax in axes:
-    ax.set_xlabel("east offset [arcsec]")
-axes[0].set_ylabel("north offset [arcsec]");
+    ax.set_xlabel("East offset [arcsec]")
+axes[0].set_ylabel("North offset [arcsec]");
 ```
 
 ## A movie

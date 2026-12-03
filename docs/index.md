@@ -39,11 +39,13 @@ ephemeris = system.solve(jnp.linspace(0.0, 365.25, 5))  # days from the epoch
 east_arcsec, north_arcsec = ephemeris.offset_arcsec(1)  # body 0 is the star
 print("east [arcsec]: ", np.asarray(east_arcsec).round(3))
 print("north [arcsec]:", np.asarray(north_arcsec).round(3))
+print("separation [arcsec]:", np.asarray(ephemeris.separation_arcsec(1)).round(3))
 ```
 
-The five times are a quarter year apart. The planet starts about 0.1 arcsec north of the star,
-swings east a quarter orbit later, is south of it at half an orbit, then west, and is back
-north after a year. The east offset is smaller than the north one because the orbit is tilted
+The five times are a quarter year apart. The planet starts north of the star, swings east a
+quarter orbit later, is south of it at half an orbit, then west, and is back north after a
+year. One AU seen from 10 pc is 0.1 arcsec, which the separation reaches where the orbit is
+not foreshortened. The east offset is smaller than the north one because the orbit is tilted
 by 60 degrees.
 
 Install it with `pip install orbix`, or `pip install 'orbix[viz]'` for the plotting
