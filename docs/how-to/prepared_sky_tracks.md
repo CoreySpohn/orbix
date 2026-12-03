@@ -52,14 +52,6 @@ from hwoutils.constants import G, Msun2kg
 from orbix.viz import prepare_sky_track, prepare_sky_view
 
 hwostyle.use("light")
-
-# One cast (a color per planet) and one profile (text and stroke sizes) for every output
-# on this page, sized from the active style.
-CAST = SourceCast(["planet b"])
-PROFILE = snapshot_profile(
-    text_size_pt=plt.rcParams["font.size"],
-    stroke_width_pt=plt.rcParams["lines.linewidth"],
-)
 ```
 
 ```{code-cell} ipython3
@@ -68,6 +60,16 @@ PROFILE = snapshot_profile(
 # Docs-builder rendering settings: a fallback font and small page images.
 matplotlib.rcParams["font.sans-serif"] += ["DejaVu Sans"]
 matplotlib.rcParams["savefig.dpi"] = 120
+```
+
+```{code-cell} ipython3
+# One cast (a color per planet) and one profile (text and stroke sizes) for every output
+# on this page, sized from the active style.
+CAST = SourceCast(["planet b"])
+PROFILE = snapshot_profile(
+    text_size_pt=plt.rcParams["font.size"],
+    stroke_width_pt=plt.rcParams["lines.linewidth"],
+)
 ```
 
 ## A posterior and its data
