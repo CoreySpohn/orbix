@@ -9,7 +9,7 @@ kernelspec:
   name: python3
 ---
 
-# Plotting orbits
+# Plot orbits, fans and movies
 
 `orbix.viz` turns an orbit into a figure in one call. It is installed with
 the `viz` extra (`pip install 'orbix[viz]'`) and is built on eyepiece, so
@@ -54,10 +54,9 @@ styles = ep.style.SourceStyles(["planet b", "planet c", "planet d"])
 arcseconds: RA offset on the x axis (increasing to the left, per the
 astronomical convention), Dec offset on the y axis, the star at the
 origin, and an equal aspect so the ellipse is not distorted. These are
-raoff = Delta alpha cos delta (east) and decoff = Delta delta (north),
-in that order. The sky-plane
+the east and north offsets of the {doc}`../explanation/conventions`. The sky-plane
 functions share one preparation step that propagates the orbit once; the
-{doc}`prepared` page uses it directly for a still, a strip, and a movie from
+{doc}`prepared_sky_tracks` page uses it directly for a still, a strip, and a movie from
 one set of tracks.
 
 ```{code-cell} ipython3
@@ -146,43 +145,6 @@ result = viz.plot_sky_track(
 The shaded disk is an inner working angle: the region a coronagraph
 cannot see into, in the same arcsecond units as the track.
 
-## Building a system from Cartesian states
-
-A Jacobi orbit is relative to the barycenter of the star and every interior
-planet. Installing a star-relative orbit as an outer Jacobi orbit shifts its
-position and velocity by the interior planets' contribution to that barycenter.
-`System.from_cartesian` performs this conversion for the bodies supplied; an
-omitted body is absent from the dynamics. Solved at the snapshot epoch, the
-system returns the input star-relative positions; this page runs in single
-precision, so they agree to float32 rounding.
-
-```{code-cell} ipython3
-from hwoutils.constants import GM_SUN_AU3_PER_D2, Mjup2kg, Msun2kg
-
-jupiter_mass = Mjup2kg / Msun2kg
-origin_AU = jnp.array([2.0, -3.0, 0.7])
-origin_velocity = jnp.array([0.01, -0.02, 0.03])
-input_position = origin_AU + jnp.array(
-    [[0.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 5.2, 0.0]]
-)
-speeds = jnp.sqrt(GM_SUN_AU3_PER_D2 * (1.0 + jupiter_mass) / jnp.array([1.0, 5.2]))
-input_velocity = jnp.zeros((3, 3)).at[1:, 0].set(speeds) + origin_velocity
-snapshot_epoch_d = 23.0
-cartesian_system = System.from_cartesian(
-    Body(1.0),
-    Body(jnp.array([jupiter_mass, jupiter_mass])),
-    SkyFrame(10.0),
-    position_AU=input_position,
-    velocity_AU_per_d=input_velocity,
-    epoch_d=snapshot_epoch_d,
-)
-snapshot = cartesian_system.solve(snapshot_epoch_d)
-input_relative = input_position[1:] - input_position[0]
-reproduced = snapshot.position_AU[1:] - snapshot.position_AU[0]
-print("Input (east, north, away) AU | Reproduced (east, north, away) AU")
-print(np.round(np.asarray(jnp.concatenate([input_relative, reproduced], axis=-1)), 5))
-```
-
 ## A posterior fan
 
 A `(K,)`-batched orbit draws as a fan of candidate tracks, faded by
@@ -242,11 +204,10 @@ loaded from a file draw through the same door:
 
 ## The orbit in three dimensions
 
-Orbit vectors use the right-handed (east, north, away) frame in AU.
-The 3D axes show these components directly. An orthographic camera set
+The 3D axes show the (east, north, away) components of the
+{doc}`../explanation/conventions` directly. An orthographic camera set
 with `ax.view_init(elev=-90, azim=90, roll=0)` looks from the observer
 at -z and shows east left and north up, matching the sky panel.
-Velocities share the frame in AU/day; positive dz/dt means receding.
 
 `plot_orbit` draws the star-centric orbit in AU through `eyepiece.plot.trail`.
 With no `style` it uses the star-chart look: markers in the mode's text
@@ -352,7 +313,7 @@ marker size is the anchor the depth cue swells around, so it is where
 physical meaning lives: `size_by_radius` maps planet radii onto marker
 diameters. The same call with `kind="sky"` animates the sky-plane track
 instead, played in physical time from the prepared sequence described in
-{doc}`prepared`.
+{doc}`prepared_sky_tracks`.
 
 ```{code-cell} ipython3
 from IPython.display import HTML

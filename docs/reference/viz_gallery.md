@@ -15,7 +15,7 @@ Every function `orbix.viz` exports, with the smallest call that produces a
 real picture. This page is a reference rather than a walkthrough: it is
 organized by function, not by task, so it answers "what does this one draw?"
 For the narrative version, which builds a figure up argument by argument,
-see {doc}`examples/orbits`.
+see {doc}`../how-to/plot_orbits`.
 
 Every figure below is executed when these docs are built, on seeded
 synthetic data and nothing else, so a function that stops rendering fails
@@ -341,7 +341,7 @@ optional trail, and a clock. `eyepiece.mpl` draws either one, and
 `eyepiece.manim` draws the same records natively for a talk. Each element has
 a stable ID (`path/<k>`, `head/<k>`, `trail/<k>`, `observations`, `iwa`,
 `star`, `clock`), which is how a caller reaches its artist afterwards.
-{doc}`examples/prepared` takes one sequence to a still, a strip, and a movie.
+{doc}`../how-to/prepared_sky_tracks` takes one sequence to a still, a strip, and a movie.
 
 ```{code-cell} ipython3
 import eyepiece.mpl as mpl

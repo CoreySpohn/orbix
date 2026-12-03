@@ -10,89 +10,139 @@ kernelspec:
   name: python3
 ---
 
-# When a target can be observed
+# Check when a target can be observed from L2
 
-A telescope at the Sun-Earth L2 point cannot point at every star on every day.
-The Sun and the Earth each exclude a cone around themselves, and the angle
-between a target and the Sun changes through the year. `orbix.observatory`
-answers two questions about one target: is it outside the keepout zones at a
-given time, and for what fraction of an interval is it. The same module also
-gives the two angles that the local zodiacal light depends on.
+A telescope at the Sun-Earth L2 point cannot point at every star on every day. It must
+keep the Sun a minimum angle away from its line of sight, and the angle between a target
+and the Sun changes through the year. `orbix.observatory` answers two questions about one
+target: is it outside the keepout zone at a given time, and for what fraction of an
+interval is it. The same module also gives the two angles that the local zodiacal light
+depends on.
 
-Times are days from a static `Epoch`, not absolute dates: a float32 number
-cannot hold a Julian date to better than about a quarter of a day (a modified
-Julian date, about 0.004 d), while a few hundred days from a fixed epoch it
-keeps a few seconds. The target is given by its right ascension and declination
-in degrees, J2000.
+Times are days from a static `hwoutils.epoch.Epoch`, not absolute dates: a float32
+number cannot hold a Julian date to better than about a quarter of a day, while a few hundred
+days from a fixed epoch it keeps a few seconds. A target is its right ascension and
+declination in degrees, J2000.
 
 ```{code-cell} ipython3
+import hwostyle
 import jax
 import jax.numpy as jnp
+import matplotlib
+import matplotlib.pyplot as plt
 from hwoutils.epoch import Epoch
 
-from orbix.observatory import Spacecraft, L2HaloObserver
+from orbix.observatory import L2HaloObserver, Spacecraft, ecliptic_pointing
 
 jax.config.update("jax_enable_x64", True)
+hwostyle.use("dark")
+
+# Docs-builder setting, not a line to copy.
+matplotlib.rcParams["font.sans-serif"] += ["DejaVu Sans"]
+matplotlib.rcParams["figure.dpi"] = 140
 
 epoch = Epoch(2462502.5)  # 2030-01-01, the day that time_d counts from
-ra_deg, dec_deg = 101.287, -16.716  # Sirius
+targets = {
+    "Sirius": (101.287, -16.716),
+    "north ecliptic pole": (270.0, 66.56),
+}
 
 spacecraft = Spacecraft(
     orbit=L2HaloObserver.from_default(),
     sun_keepout_min_deg=45.0,
     sun_keepout_max_deg=180.0,
 )
-time_d = jnp.array([0.0, 91.0, 182.0, 273.0])
-print(spacecraft.is_observable_at(ra_deg, dec_deg, epoch, time_d))
 ```
 
-The telescope position on its halo orbit takes the same two arguments, an epoch
-and days from it. `position_ecliptic_AU` returns the heliocentric ecliptic position in
-AU, the frame of the keepout geometry; `position_AU` returns the position relative to
-the solar system barycentre on the ICRS axes, the frame of parallax.
+## The spacecraft and its observer
+
+`orbix.observatory.Spacecraft` composes an observer trajectory with the keepout limits.
+`orbix.observatory.L2HaloObserver` is the halo orbit around L2. Other observers share
+the interface: `GeocentricObserver` is the Earth, and `PrecomputedObserver` is a tabulated
+mission ephemeris.
+
+The observer takes the same two arguments everywhere, an epoch and days from it.
+`position_ecliptic_AU` returns the heliocentric ecliptic position in AU, the frame of the
+keepout geometry, and `position_AU` returns the position relative to the solar system
+barycentre on the ICRS axes, the frame of parallax.
 
 ```{code-cell} ipython3
 print(spacecraft.orbit.position_ecliptic_AU(epoch, 91.0))
 print(spacecraft.orbit.position_AU(epoch, 91.0))
 ```
 
-The keepout limits are solar elongations: the target must lie at least
-`sun_keepout_min_deg` and at most `sun_keepout_max_deg` from the Sun, as seen from the
-spacecraft on its halo orbit. A single time answers "now". To ask how long the
-target stays visible, give `observability` an interval.
+## The keepout is a limit on the solar elongation
+
+The solar elongation is the angle between the Sun and the target as the spacecraft sees
+them. The keepout asks that it stay between `sun_keepout_min_deg` and `sun_keepout_max_deg`.
+Here is the elongation through the year for two targets, with the forbidden region
+shaded.
 
 ```{code-cell} ipython3
-window = spacecraft.observability(
-    ra_deg, dec_deg, epoch, 0.0, 365.25, n_samples=73
-)
-print("visible fraction:", float(window.fraction))
-print("ever visible:", bool(window.any), " always visible:", bool(window.all))
+time_d = jnp.linspace(0.0, 365.25, 200)
+
+fig, ax = plt.subplots(figsize=(6.0, 3.8), layout="constrained")
+for name, (ra_deg, dec_deg) in targets.items():
+    elongation = jax.vmap(
+        lambda t: spacecraft.orbit.solar_elongation_deg(ra_deg, dec_deg, epoch, t)
+    )(time_d)
+    ax.plot(time_d, elongation, label=name)
+ax.axhspan(0.0, float(spacecraft.sun_keepout_min_deg), color="gray", alpha=0.35)
+ax.set_xlabel("time from epoch [d]")
+ax.set_ylabel("solar elongation [deg]")
+ax.legend(frameon=False, loc="center right")
 ```
 
-`observability` samples the interval on a uniform grid and refines every change
-between visible and hidden by bisection, so the fraction is accurate to a small
-part of the grid spacing. A keepout window narrower than the grid spacing can
-fall between two samples, so choose `n_samples` so that the spacing is smaller
-than the shortest window you care about. Both functions are pure, so `vmap` over
-targets to score a whole list.
+A target at moderate ecliptic latitude sweeps through a large range of elongations in a
+year, and spends part of it inside the shaded keepout. A target at the ecliptic pole is always
+the same angle from the Sun, so it is never excluded.
+
+## Ask whether a target is visible
+
+A single time answers "now". Give `is_observable_at` an array of times for a list of
+yes-or-no answers.
+
+```{code-cell} ipython3
+ra_deg, dec_deg = targets["Sirius"]
+quarter_years_d = jnp.array([0.0, 91.0, 182.0, 273.0])
+print(spacecraft.is_observable_at(ra_deg, dec_deg, epoch, quarter_years_d))
+```
+
+To ask how long the target stays visible, give `observability` an interval. It returns an
+`orbix.observatory.Observability` with the sampled decisions and the visible fraction.
+
+```{code-cell} ipython3
+for name, (ra_deg, dec_deg) in targets.items():
+    window = spacecraft.observability(ra_deg, dec_deg, epoch, 0.0, 365.25, n_samples=73)
+    print(f"{name:20s} visible fraction {float(window.fraction):.3f}, "
+          f"ever visible {bool(window.any)}, always visible {bool(window.all)}")
+```
+
+`observability` samples the interval on a uniform grid and refines every change between
+visible and hidden by bisection, so the fraction is accurate to a small part of the grid
+spacing. A keepout window narrower than the grid spacing can fall between two samples, so
+choose `n_samples` so that the spacing is smaller than the shortest window you care
+about. Both functions are pure, so `jax.vmap` over targets to score a whole list.
+
+`orbix.observatory.is_observable` is the lower-level check at one position. It also takes
+Earth keepout limits, which `Spacecraft` leaves open.
 
 ## The zodiacal light angles
 
 The local zodiacal light depends on where the target sits relative to the Sun.
-`ecliptic_pointing` returns the ecliptic latitude and the helioecliptic
-longitude, the target longitude minus the Sun longitude, which are the two angles
-the skyscapes zodi models take.
+`ecliptic_pointing` returns the ecliptic latitude and the helioecliptic longitude, the
+target longitude minus the Sun longitude. They are the two angles the skyscapes zodi
+models take.
 
 ```{code-cell} ipython3
-from orbix.observatory import ecliptic_pointing
-
+ra_deg, dec_deg = targets["Sirius"]
 latitude_deg, helioecliptic_longitude_deg = ecliptic_pointing(
-    ra_deg, dec_deg, epoch, time_d
+    ra_deg, dec_deg, epoch, quarter_years_d
 )
 print("ecliptic latitude [deg]:", latitude_deg)
 print("helioecliptic longitude [deg]:", helioecliptic_longitude_deg)
 ```
 
-The latitude of a star does not change, while the longitude follows the Sun
-around the year. Where the longitude is near plus or minus 180 degrees the
-target is opposite the Sun.
+The latitude of a star does not change, while the longitude follows the Sun around the
+year. Where the longitude is near plus or minus 180 degrees the target is opposite the
+Sun. The elongation of the keepout is a different angle from this longitude.
