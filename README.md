@@ -64,90 +64,23 @@ decoff)` = (Delta alpha cos delta, Delta delta), east and north offsets in
 arcsec. Omega is the ascending (receding) node's PA measured north through
 east; i < 90 deg gives increasing PA, and omega is measured from that node
 in the direction of motion. Phase angle is beta, with cos(beta) = z/r;
-alpha denotes angular separation. See the documentation's sky-coordinate
-convention for details.
+alpha denotes angular separation. See the documentation's
+[frames and angle conventions](https://orbix.readthedocs.io/en/latest/explanation/conventions.html).
 
-The default solver is the table-free `Markley()` strategy. Pass
-`solver=Halley()` or `solver=Grid()` to `at`, `solve`, or the non-singular
-`kepler(mean_longitude, ex, ey, solver=...)` function from `orbix.kepler`.
-It returns `(sin(F), cos(F))` for `lambda = F - ex*sin(F) + ey*cos(F)`,
-where `(ex, ey) = e*(cos(p), sin(p))` and `p` is longitude of periapsis.
-All strategies support broadcasting and implicit forward/reverse derivatives,
-including circular orbits and higher orders. Enable
-`jax.config.update("jax_enable_x64", True)` for double-precision accuracy.
+The default solver is the table-free `Markley()` strategy. Pass `solver=Halley()` or
+`solver=Grid()` to `at`, `solve`, or the non-singular `kepler` function from
+`orbix.kepler`. Derivatives come from the implicit Kepler equation for every strategy,
+including circular orbits. Enable `jax.config.update("jax_enable_x64", True)` for
+double-precision accuracy.
 
 ## Orbits as fit parameters
 
-`orbix.system` also describes an orbit as the free parameter of a fit. Three pieces work
-together:
-
-- A chart maps an orbit to a vector of real coordinates and back, with the exact volume of
-  the map: `ClassicalChart`, `EccentricityVectorChart`, `FrameChart`, `CartesianChart` and
-  `ThieleInnesChart`.
-- An orbit law is the prior density of an orbit, independent of the chart. `OrbitLaw`
-  takes a law on the semi-major axis or the period and one on the eccentricity, with
-  isotropic orientation and uniform phase.
-- A block combines a chart, a law and the rows of a `System` it frees. `OrbitBlock` works
-  with every chart except the Thiele-Innes one, and `ThieleInnesBlock` frees one row
-  through the Thiele-Innes chart and writes the star mass its coordinates imply.
-  `SkyPositionBlock` frees instead the star-relative sky offsets of some planets at one
-  time and holds the shape of each orbit, for a fit of a single image. All three follow
-  the `hwoutils.blocks.AbstractBlock` contract, which is how photomancy fits use them.
-
-```python
-import jax
-from hwoutils.constants import G, Msun2kg
-from orbix.system import (
-    Body,
-    EccentricityVectorChart,
-    FrameOrbit,
-    OrbitBlock,
-    OrbitLaw,
-    SkyFrame,
-    System,
-)
-from priorities import LogUniform, Uniform
-
-jax.config.update("jax_enable_x64", True)
-
-orbit = FrameOrbit.from_classical(
-    a_AU=[1.0],
-    e=0.2,
-    W_rad=0.5,
-    i_rad=1.0,
-    w_rad=0.3,
-    M0_rad=0.0,
-    mu_AU3_per_d2=G * Msun2kg,
-)
-system = System(Body(1.0), Body([0.0]), orbit, SkyFrame(10.0))
-
-law = OrbitLaw(period_d=LogUniform(100.0, 10_000.0), eccentricity=Uniform(0.0, 0.9))
-block = OrbitBlock(EccentricityVectorChart(), law, rows=(0,), system="")
-
-x = block.sample(jax.random.key(0), system)  # {name: (1,)} per coordinate
-orbits = block.forward(x, system)["orbits"]  # the freed row written into the orbits
-log_p = block.log_prob(x, system)  # normalized density of the coordinates
-print(block.coordinate_names)
-```
-
-Every coordinate takes any real value. A size coordinate that the law bounds is mapped onto
-the real line, by a logit on a finite interval or a softplus when one end is open, and named
-with the prefix `mapped_` (`mapped_ln_a_AU` above), and the density includes the log
-derivative of that map. In the Thiele-Innes chart the sky
-position of a planet is linear in the four constants `(A, B, F, G)`: `sky_design` gives the
-design matrix at a fixed orbit shape and `linear_gaussian_conditional` the exact Gaussian
-conditional of the constants under Gaussian astrometric errors.
-
-Block coordinates and log densities require float64. A float64 block can fit a
-float32 `System`. It widens the model values for inference and returns each model
-update in the destination leaf's dtype. The linear astrometric fit requires a
-float64 orbit, and the Gaussian conditional requires a float64 design matrix.
-
-A radial-velocity or phase-dependent likelihood can tell apart two orbits that share one
-sky track and differ only in the sign of the line-of-sight coordinate. `line_of_sight_sheet`
-reads that sign (+1 or -1) of an orbit, and `reflect_line_of_sight(orbits, planet)` returns
-the orbits with one planet mirrored through the sky plane, which has the same east and
-north positions at every time and the opposite away coordinate.
+`orbix.system` also describes an orbit as the free parameter of a fit: charts map an
+orbit to real coordinates with the exact volume of the map, an `OrbitLaw` is the prior on
+an orbit independent of the chart, and blocks (`OrbitBlock`, `ThieleInnesBlock`,
+`SkyPositionBlock`) combine a chart, a law and the rows of a `System` that a fit frees, as
+`hwoutils.blocks.AbstractBlock`. The [fitting how-to](https://orbix.readthedocs.io/en/latest/how-to/fit_ready_orbits.html)
+builds them step by step.
 
 ## Observatory geometry
 
@@ -155,6 +88,8 @@ north positions at every time and the opposite away coordinate.
 is outside the keepout zones at a given time (`Spacecraft.is_observable_at`) or for what
 fraction of an interval (`Spacecraft.observability`). `ecliptic_pointing` returns the
 ecliptic latitude and helioecliptic longitude that the local zodiacal light models need.
+
+The [documentation](https://orbix.readthedocs.io) starts with a tutorial from an orbit to a sky figure and carries how-to guides and explanations of the conventions, charts and solvers.
 
 Upgrading from orbix 6.x: see the [migration guide](docs/migration.md).
 
