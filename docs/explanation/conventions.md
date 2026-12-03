@@ -151,7 +151,7 @@ ax.text(0.04, 0.006, "east", ha="center", va="bottom")
 ax.text(-0.004, 0.04, "north", ha="left", va="center");
 ```
 
-The same orientation is the one on a sky chart. A road map is the odd one out: it is
+The same orientation is the one on a printed star map. A road map is the odd one out: it is
 drawn looking down at the ground, and the sky is seen looking up from inside, so the same
 compass is mirrored.
 

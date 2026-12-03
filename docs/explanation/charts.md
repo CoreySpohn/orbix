@@ -18,6 +18,8 @@ elements. A fitting code needs one more thing: a vector of real numbers it can m
 with no wall at $e = 1$ and no angle that repeats. A **chart** is a map between such a vector
 and an orbit in the fixed frame, and every chart below produces the same kind of orbit, in
 the same frame. Only the coordinates differ.
+The name is borrowed from map making, for a reason the section {ref}`why-charts` shows once
+the places where coordinates break are on the page.
 
 orbix has several charts because each is regular where another breaks. When in doubt, use
 `EccentricityVectorChart` unless the orbit can be face-on: it is regular at $e = 0$, which is the place a sampler
@@ -210,6 +212,68 @@ The classical and eccentricity-vector charts return `inf` in the inclination coo
 `FrameChart` returns finite numbers, because it stores the orientation as a quaternion
 $v = (v_w, v_x, v_y, v_z)$ and the orbit uses only the direction $v / |v|$. It is the chart
 with no poles.
+
+(why-charts)=
+## Why these are called charts
+
+The word comes from map making, by way of geometry. A flat map of the Earth gives every place
+two numbers, longitude and latitude. It works almost everywhere, but not at the poles. The
+North Pole is one place, and the map stretches it along the whole top edge, where longitude
+has no meaning. The two sections above found the same thing in the classical elements: a
+circular orbit is one orbit, and the $(e, \omega)$ rectangle stretches it along the whole
+edge $e = 0$, where $\omega$ has no meaning.
+
+```{code-cell} ipython3
+fig, (ax_map, ax_orb) = plt.subplots(1, 2, figsize=(9.0, 3.6), layout="constrained")
+
+for lon in np.arange(-180, 181, 30):
+    ax_map.plot([lon, lon], [-90, 90], color="0.8", lw=0.6)
+for lat in np.arange(-90, 91, 30):
+    ax_map.plot([-180, 180], [lat, lat], color="0.8", lw=0.6)
+ax_map.plot([-180, 180], [90, 90], color=hwostyle.palette.yellow, lw=4)
+ax_map.text(0, 80, "this whole edge is one place:\nthe North Pole", ha="center", va="top")
+ax_map.set_xlim(-180, 180)
+ax_map.set_ylim(-90, 92)
+ax_map.set_xlabel("longitude [deg]")
+ax_map.set_ylabel("latitude [deg]")
+
+for w_value in np.linspace(0.0, 2 * np.pi, 13):
+    ax_orb.plot([w_value, w_value], [0.0, 0.6], color="0.8", lw=0.6)
+for e_value in np.arange(0.0, 0.61, 0.1):
+    ax_orb.plot([0.0, 2 * np.pi], [e_value, e_value], color="0.8", lw=0.6)
+ax_orb.plot([0.0, 2 * np.pi], [0.0, 0.0], color=hwostyle.palette.yellow, lw=4)
+ax_orb.text(np.pi, 0.04, "this whole edge is one orbit:\na circle",
+            ha="center", va="bottom")
+ax_orb.set_xlim(0.0, 2 * np.pi)
+ax_orb.set_ylim(-0.02, 0.6)
+ax_orb.set_xlabel(r"argument of periapsis $\omega$ [rad]")
+ax_orb.set_ylabel("eccentricity $e$");
+```
+
+This is not a fault of one map projection. No single flat map covers a whole sphere without
+such a place, so an atlas uses several maps, each good where another is poor, and a city near
+the edge of one page appears again on the next. Geometers took both words over: a **chart** is
+one set of coordinates valid on a region of a curved space, and an **atlas** is a collection of
+charts that together cover all of it.
+
+The bound orbits around a star form such a space. Six numbers fix an orbit, but no single set
+of six covers every orbit without a place where one of them loses its meaning: the classical
+elements break at $e = 0$ and at $i = 0$. Orientation alone has the same property, which is
+why the pole-free `FrameChart` spends four numbers on three rotations (the quaternion gauge
+below).
+
+So the orbit is not any of these coordinate lists. The orbit is the `FrameOrbit` in the fixed
+frame; a chart is one page of the atlas, a way of writing that orbit down as numbers. Every
+chart reads and writes the same `FrameOrbit`, the way two pages agree on a city both show. Here
+one orbit goes through two charts and back, and the sky positions agree.
+
+```{code-cell} ipython3
+for chart in (ClassicalChart(), EccentricityVectorChart()):
+    back = chart.to_orbit(chart.from_orbit(orbit_a), mu_AU3_per_d2=mu)
+    east_back, north_back = back.offsets_arcsec(time_d, 10.0)
+    gap = float(jnp.max(jnp.hypot(east_back - east_a, north_back - north_a)))
+    print(f"{type(chart).__name__:24s} largest sky difference: {gap:.1e} arcsec")
+```
 
 ## What the volume of a map is
 
