@@ -17,12 +17,26 @@ one orbit per planet, and the sky frame. This page builds one from orbital eleme
 a Cartesian snapshot, and with a calendar of observation dates.
 
 ```{code-cell} ipython3
+import hwostyle
 import jax.numpy as jnp
+import matplotlib
+import matplotlib.pyplot as plt
 import numpy as np
 from hwoutils.constants import Mjup2kg, Msun2kg
 from hwoutils.epoch import Epoch
 
+from orbix import viz
 from orbix.system import Body, SkyFrame, System, enclosed_mu
+
+hwostyle.use("light")
+```
+
+```{code-cell} ipython3
+:tags: [remove-cell]
+
+# Docs-builder rendering settings: a fallback font and a sharper figure.
+matplotlib.rcParams["font.sans-serif"] += ["DejaVu Sans"]
+matplotlib.rcParams["figure.dpi"] = 140
 ```
 
 ## From orbital elements
@@ -47,6 +61,20 @@ system = System.from_classical(
 )
 ephemeris = system.solve(jnp.linspace(0.0, 4000.0, 5))
 print(ephemeris)
+```
+
+Here are the two planets on the sky over one orbit of Jupiter, about 4330 days.
+
+```{code-cell} ipython3
+fig, ax = plt.subplots(figsize=(4.6, 5.2), layout="constrained")
+tracks = viz.plot_sky_track(
+    system, time_d=jnp.linspace(0.0, 4330.0, 1500), ax=ax,
+    source_ids=["Earth analog", "Jupiter analog"],
+)
+fig.legend([tracks.parts["path/0"], tracks.parts["path/1"]], ["Earth analog", "Jupiter analog"],
+           frameon=False, loc="outside upper center", ncol=2)
+ax.set_xlabel("East offset [arcsec]")
+ax.set_ylabel("North offset [arcsec]");
 ```
 
 The ephemeris has the star as body 0 and then the planets in the order given, so Jupiter
@@ -98,6 +126,25 @@ print("Input (east, north, away) AU | Reproduced (east, north, away) AU, one row
 print(np.round(np.asarray(jnp.concatenate([input_relative, reproduced], axis=-1)), 5))
 ```
 
+Here are the two circular orbits the snapshot starts, drawn in the sky plane in AU, with the
+input positions as circles and the reproduced ones as crosses.
+
+```{code-cell} ipython3
+orbit_t = snapshot_epoch_d + jnp.linspace(0.0, 4400.0, 1500)
+relative_path = cartesian_system.solve(orbit_t).position_AU
+fig, ax = plt.subplots(figsize=(4.6, 4.6), layout="constrained")
+for body, color in ((1, hwostyle.palette.cyan), (2, hwostyle.palette.pink)):
+    path = relative_path[body] - relative_path[0]
+    ax.plot(path[:, 0], path[:, 1], color=color, lw=1.2)
+    ax.plot(input_relative[body - 1, 0], input_relative[body - 1, 1], "o", mfc="none",
+            mec="black", ms=10)
+    ax.plot(reproduced[body - 1, 0], reproduced[body - 1, 1], "+", color="black", ms=10)
+ax.plot(0, 0, "*", color=hwostyle.palette.yellow, ms=14, mec="black", mew=0.5)
+ax.set_xlim(*ax.get_xlim()[::-1])
+ax.set_aspect("equal")
+ax.set_xlabel("East offset [AU]")
+ax.set_ylabel("North offset [AU]");
+```
 
 ## From calendar dates
 
@@ -119,4 +166,18 @@ print("days from the epoch:", days)
 east, north = dated.solve(days).offset_arcsec(1)
 print("east [arcsec]:", np.asarray(east).round(4))
 print("north [arcsec]:", np.asarray(north).round(4))
+```
+
+Here are the three dates on the planet's track, labeled by their days from the epoch.
+
+```{code-cell} ipython3
+fig, ax = plt.subplots(figsize=(4.6, 4.6), layout="constrained")
+viz.plot_sky_track(
+    dated, time_d=jnp.linspace(0.0, 365.25, 200), ax=ax, source_ids=["Earth analog"]
+)
+ax.plot(east, north, "o", color=hwostyle.palette.pink, mec="black", ms=7)
+for x, y, day in zip(np.asarray(east), np.asarray(north), days):
+    ax.annotate(f"day {day:.0f}", (x, y), textcoords="offset points", xytext=(8, 6))
+ax.set_xlabel("East offset [arcsec]")
+ax.set_ylabel("North offset [arcsec]");
 ```
