@@ -29,6 +29,7 @@ import jax.numpy as jnp
 import matplotlib
 import matplotlib.pyplot as plt
 import numpy as np
+from matplotlib.lines import Line2D
 from hwoutils.constants import G, Msun2kg
 from priorities import LogUniform, Uniform
 
@@ -182,7 +183,7 @@ coordinates of a draw.
 SIGMA_ARCSEC = 0.005
 t_obs = jnp.array([40.0, 140.0, 260.0])
 truth_east, truth_north = system.orbits.offsets_arcsec(t_obs, 10.0)
-rng = np.random.default_rng(3)
+rng = np.random.default_rng(9)
 east_obs = truth_east[0] + SIGMA_ARCSEC * rng.standard_normal(3)
 north_obs = truth_north[0] + SIGMA_ARCSEC * rng.standard_normal(3)
 
@@ -200,13 +201,16 @@ print({name: float(value[0]) for name, value in gradient.items()})
 ```
 
 Here are the data and the orbit of this draw on the sky. The gray track is the orbit that made
-the data, and the bars are the 5 mas errors.
+the data, the open circles are where that planet was at the three epochs, and the bars are the
+5 mas errors. The cyan orbit is the random draw whose gradient was just computed, so it need not
+pass through the data; the gradient says which way to move it.
 
 ```{code-cell} ipython3
-fig, ax = plt.subplots(figsize=(4.6, 4.6), layout="constrained")
+fig, ax = plt.subplots(figsize=(6.4, 4.6), layout="constrained")
 true_t = jnp.linspace(0.0, 365.25, 200)
 true_east, true_north = system.orbits.offsets_arcsec(true_t, 10.0)
 ax.plot(true_east[0], true_north[0], color="0.6", lw=1.2)
+ax.plot(truth_east[0], truth_north[0], "o", mfc="none", mec="0.4", ms=7)
 drawn = block.forward(coordinates, system)["orbits"]
 viz.plot_sky_track(
     drawn, time_d=jnp.linspace(0.0, 1.02 * float(drawn.period_d[0]), 600), dist_pc=10.0, ax=ax, source_ids=["drawn orbit"],
@@ -215,6 +219,18 @@ viz.plot_sky_track(
         np.full(3, SIGMA_ARCSEC),
         np.full(3, SIGMA_ARCSEC),
     ),
+)
+drawn_color = ax.get_lines()[2].get_color()  # the first line plot_sky_track adds
+ax.plot(0.0, 0.0, "*", color=hwostyle.palette.pink, mec="black", ms=13, zorder=5)  # over the star dot
+ax.legend(
+    handles=[
+        Line2D([], [], color="0.6", lw=1.2, label="orbit that made the data"),
+        Line2D([], [], ls="none", marker="o", mfc="none", mec="0.4", ms=7, label="true positions"),
+        Line2D([], [], ls="none", marker="o", color="0.15", label="observations (5 mas bars)"),
+        Line2D([], [], ls="none", marker="*", color=hwostyle.palette.pink, mec="black", ms=11, label="star"),
+        Line2D([], [], color=drawn_color, lw=1.4, label="drawn orbit (gradient taken here)"),
+    ],
+    loc="upper left", bbox_to_anchor=(1.02, 1.0), fontsize="small", frameon=False,
 )
 ax.set_xlabel("East offset [arcsec]")
 ax.set_ylabel("North offset [arcsec]");
