@@ -33,6 +33,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 from hwoutils.epoch import Epoch
 
+import eyepiece as ep
 from orbix.observatory import L2HaloObserver, Spacecraft, ecliptic_pointing
 
 jax.config.update("jax_enable_x64", True)
@@ -128,6 +129,23 @@ for name, (ra_deg, dec_deg) in targets.items():
           f"ever visible {bool(window.any)}, always visible {bool(window.all)}")
 ```
 
+Here are the stretches of the year for both targets, in color where the target can be observed
+and in gray where it is inside the keepout, with the four times above marked by dotted lines.
+
+```{code-cell} ipython3
+fig, axes = plt.subplots(2, 1, figsize=(6.0, 2.8), layout="constrained", sharex=True)
+for ax, (name, (ra_deg, dec_deg)) in zip(axes, targets.items()):
+    visible = spacecraft.is_observable_at(ra_deg, dec_deg, epoch, time_d)
+    ax.set_xlim(0.0, 365.25)
+    ep.plot.shade_intervals(np.asarray(time_d), np.asarray(visible), ax=ax, color=hwostyle.palette.cyan)
+    ep.plot.shade_intervals(np.asarray(time_d), ~np.asarray(visible), ax=ax, color="gray")
+    ax.set_yticks([])
+    ax.set_ylabel(name, rotation=0, ha="right", va="center")
+    for quarter in np.asarray(quarter_years_d):
+        ax.axvline(quarter, color="black", lw=0.8, ls=":")
+axes[-1].set_xlabel("Time [d]");
+```
+
 `observability` samples the interval on a uniform grid and refines every change between
 visible and hidden by bisection, so the fraction is accurate to a small part of the grid
 spacing. A keepout window narrower than the grid spacing can fall between two samples, so
@@ -152,6 +170,24 @@ latitude_deg, helioecliptic_longitude_deg = ecliptic_pointing(
 )
 print("ecliptic latitude [deg]:", latitude_deg)
 print("helioecliptic longitude [deg]:", helioecliptic_longitude_deg)
+```
+
+Here are both angles through the year, with the four times above as dots.
+
+```{code-cell} ipython3
+lat_year, lon_year = ecliptic_pointing(ra_deg, dec_deg, epoch, time_d)
+lon_line = np.asarray(lon_year).copy()
+lon_line[1:][np.abs(np.diff(lon_line)) > 180.0] = np.nan  # break the line where it wraps
+fig, (ax_lat, ax_lon) = plt.subplots(2, 1, figsize=(6.0, 4.0), layout="constrained", sharex=True)
+ax_lat.plot(time_d, np.broadcast_to(lat_year, time_d.shape), color=hwostyle.palette.cyan)
+ax_lat.plot(quarter_years_d, np.broadcast_to(latitude_deg, quarter_years_d.shape), "o", color=hwostyle.palette.cyan, mec="black", ms=6)
+ax_lon.plot(time_d, lon_line, color=hwostyle.palette.pink)
+ax_lon.plot(quarter_years_d, helioecliptic_longitude_deg, "o", color=hwostyle.palette.pink,
+            mec="black", ms=6)
+ax_lat.set_ylim(float(lat_year.mean()) - 10.0, float(lat_year.mean()) + 10.0)
+ax_lat.set_ylabel("Ecliptic latitude [deg]")
+ax_lon.set_ylabel("Helioecliptic\nlongitude [deg]")
+ax_lon.set_xlabel("Time [d]");
 ```
 
 The latitude of a star does not change, while the longitude follows the Sun around the
