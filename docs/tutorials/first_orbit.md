@@ -125,6 +125,61 @@ property of this picture.
 - $\omega$ (`w_rad`) is the angle from the ascending node to periapsis, along the orbit.
 - $M_0$ (`M0_rad`) says where the planet is on the ellipse at `epoch_d`.
 
+Here is each element changed alone. Every panel draws the orbit above in gray and the same
+orbit with one element changed in color, and the dots mark where the planet is at `epoch_d`.
+
+```{code-cell} ipython3
+base = dict(a_AU=1.0, e=0.5, i_deg=60.0, W_deg=40.0, w_deg=70.0, M0_rad=0.0)
+variants = [
+    ("a_AU", 1.5, r"$a$ from 1 to 1.5 AU"),
+    ("e", 0.15, r"$e$ from 0.5 to 0.15"),
+    ("i_deg", 25.0, r"$i$ from $60^\circ$ to $25^\circ$"),
+    ("W_deg", 110.0, r"$\Omega$ from $40^\circ$ to $110^\circ$"),
+    ("w_deg", 160.0, r"$\omega$ from $70^\circ$ to $160^\circ$"),
+    ("M0_rad", 2.0, r"$M_0$ from 0 to 2 rad"),
+]
+
+
+def orbit_with(**changes):
+    p = {**base, **changes}
+    return System.from_classical(
+        Body(1.0), Body([3.0e-6]), SkyFrame(10.0),
+        a_AU=[p["a_AU"]], e=[p["e"]], i_rad=[np.deg2rad(p["i_deg"])],
+        W_rad=[np.deg2rad(p["W_deg"])], w_rad=[np.deg2rad(p["w_deg"])], M0_rad=[p["M0_rad"]],
+    )
+
+
+def epoch_position(orbit):
+    east, north = orbit.solve(jnp.array([0.0])).offset_arcsec(1)
+    return float(east[0]), float(north[0])
+
+
+def gray_track(ax, orbit):
+    t = jnp.linspace(0.0, float(orbit.orbits.period_d[0]), 200)
+    east, north = orbit.solve(t).offset_arcsec(1)
+    ax.plot(east, north, color="0.6", lw=1.2)
+    ax.plot(*epoch_position(orbit), "o", color="0.45", ms=5)
+
+
+fig, axes = plt.subplots(2, 3, figsize=(8.4, 5.8), layout="constrained", sharex=True, sharey=True)
+reference = orbit_with()
+for ax, (name, value, title) in zip(axes.ravel(), variants):
+    changed = orbit_with(**{name: value})
+    gray_track(ax, reference)
+    t = jnp.linspace(0.0, float(changed.orbits.period_d[0]), 200)
+    result = viz.plot_sky_track(changed, time_d=t, dist_pc=10.0, ax=ax, source_ids=["Earth analog"])
+    ax.plot(*epoch_position(changed), "o", color=result.parts["path/0"].get_color(), ms=6, mec="black")
+    ax.set_xlim(0.2, -0.2)
+    ax.set_ylim(-0.2, 0.2)
+    ax.set_title(title)
+    ax.set_xlabel("")
+    ax.set_ylabel("")
+for ax in axes[-1]:
+    ax.set_xlabel("East offset [arcsec]")
+for ax in axes[:, 0]:
+    ax.set_ylabel("North offset [arcsec]")
+```
+
 The {doc}`../explanation/conventions` page draws each angle and defines the sign of each. In
 this tutorial we use the first three, $a$, $e$ and $i$. We set $\Omega$ and $\omega$ to
 zero, which only turns the ellipse on the sky, and $M_0$ to zero, which starts the planet at
@@ -157,6 +212,17 @@ star_swing_AU = float(jnp.linalg.norm(ephemeris.position_AU[0], axis=-1).max())
 planet_swing_AU = float(jnp.linalg.norm(ephemeris.position_AU[1], axis=-1).max())
 print(f"planet: {planet_swing_AU:.3f} AU from the center of mass")
 print(f"star:   {star_swing_AU:.1e} AU, which is {star_swing_AU / dist_pc * 1e6:.2f} microarcsec at 10 pc")
+```
+
+```{code-cell} ipython3
+fig, ax = plt.subplots(figsize=(6.0, 2.8), layout="constrained")
+for body, color in ((1, hwostyle.palette.cyan), (0, hwostyle.palette.yellow)):
+    ax.semilogy(time_d, jnp.linalg.norm(ephemeris.position_AU[body], axis=-1), color=color)
+ax.text(period_d * 0.5, 1.6, "planet", color=hwostyle.palette.cyan, ha="center")
+ax.text(period_d * 0.5, 6e-6, "star", color=hwostyle.palette.yellow, ha="center")
+ax.set_ylim(5e-7, 20.0)
+ax.set_xlabel("Time [d]")
+ax.set_ylabel("Distance from the\ncenter of mass [AU]");
 ```
 
 The star's wobble is the planet's scaled by the mass ratio, a few millionths of an AU and far
@@ -225,6 +291,21 @@ The `Ephemeris` turns those positions into the observables, each for one target 
 - `phase_angle_rad(1)` is the angle at the planet between the star and the observer, the
   phase angle $\beta$ defined in {doc}`../explanation/conventions`.
 
+Here are the two offsets through the year. Together they are the sky track, with time
+running along the horizontal axis and no longer along the curve.
+
+```{code-cell} ipython3
+east_arcsec, north_arcsec = ephemeris.offset_arcsec(1)
+fig, ax_off = plt.subplots(figsize=(6.0, 2.8), layout="constrained")
+ax_off.plot(time_d, east_arcsec, color=hwostyle.palette.purple)
+ax_off.plot(time_d, north_arcsec, color=hwostyle.palette.green)
+ax_off.text(period_d * 0.5, -0.12, "north", color=hwostyle.palette.green, ha="center")
+ax_off.text(period_d * 0.25, 0.058, "east", color=hwostyle.palette.purple, ha="center")
+ax_off.set_ylim(-0.14, 0.12)
+ax_off.set_xlabel("Time [d]")
+ax_off.set_ylabel("Offset from the star [arcsec]");
+```
+
 ### Separation
 
 Before computing the separation, let's estimate it. One AU seen from 10 parsecs is one
@@ -238,11 +319,13 @@ print(f"simulated range: {float(separation_arcsec.min()):.3f} to {float(separati
 ```
 
 The simulated range matches the estimate, to the small eccentricity. Here is the separation
-through the year.
+through the year, with the two estimates as dashed lines.
 
 ```{code-cell} ipython3
 fig, ax_sep = plt.subplots(figsize=(6.0, 2.8), layout="constrained")
 ax_sep.plot(time_d, separation_arcsec, color=hwostyle.palette.cyan)
+for estimate in (1.0 / 10.0, 1.0 / 10.0 * np.cos(np.deg2rad(60.0))):
+    ax_sep.axhline(estimate, color="gray", lw=0.8, ls="--")
 ax_sep.set_ylabel("Separation [arcsec]")
 ax_sep.set_xlabel("Time [d]");
 ```
@@ -357,6 +440,21 @@ for i_deg in (0.0, 60.0, 90.0):
     beta = jnp.rad2deg(at_inclination(i_deg).solve(time_d).phase_angle_rad(1))
     print(f"i = {i_deg:4.0f} deg: phase angle from {float(beta.min()):5.1f} to {float(beta.max()):5.1f} deg, "
           f"bound {90 - i_deg:.0f} to {90 + i_deg:.0f} deg")
+```
+
+Here is the phase angle through the year at each tilt, the numbers just printed.
+
+```{code-cell} ipython3
+fig, ax = plt.subplots(figsize=(6.0, 2.8), layout="constrained")
+for i_deg, style in ((0.0, ":"), (60.0, "-"), (90.0, "--")):
+    beta = jnp.rad2deg(at_inclination(i_deg).solve(time_d).phase_angle_rad(1))
+    ax.plot(time_d, beta, style, color=hwostyle.palette.pink)
+label_at = {0.0: (period_d * 0.12, 94.0), 60.0: (period_d * 0.75, 126.0), 90.0: (period_d * 0.31, 4.0)}
+for i_deg, (x_label, y_label) in label_at.items():
+    ax.text(x_label, y_label, rf"$i = {i_deg:.0f}^\circ$", ha="left" if i_deg == 90.0 else "center")
+ax.set_ylim(-10.0, 200.0)
+ax.set_xlabel("Time [d]")
+ax.set_ylabel("Phase angle [deg]");
 ```
 
 At 0 degrees the orbit is seen face-on, a circle, and the phase angle stays at 90 degrees
