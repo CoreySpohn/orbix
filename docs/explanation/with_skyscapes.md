@@ -73,6 +73,43 @@ print("star-planet distance [AU]:", np.asarray(ephemeris.distance_AU(1)).round(4
 print("separation [arcsec]:    ", np.asarray(ephemeris.separation_arcsec(1)).round(4))
 ```
 
+```{code-cell} ipython3
+import hwostyle
+import matplotlib
+import matplotlib.pyplot as plt
+
+hwostyle.use("light")
+```
+
+```{code-cell} ipython3
+:tags: [remove-cell]
+
+# Docs-builder rendering settings: a fallback font and a sharper figure.
+matplotlib.rcParams["font.sans-serif"] += ["DejaVu Sans"]
+matplotlib.rcParams["figure.dpi"] = 140
+```
+
+Here are the same three quantities through the year, with the five times above as dots.
+
+```{code-cell} ipython3
+t_dense = jnp.linspace(0.0, 365.25, 200)
+dense = system.solve(t_dense)
+curves = (
+    ("Phase angle\n[deg]", jnp.rad2deg(dense.phase_angle_rad(1)),
+     np.rad2deg(np.asarray(ephemeris.phase_angle_rad(1))), hwostyle.palette.pink),
+    ("Star-planet\ndistance [AU]", dense.distance_AU(1),
+     np.asarray(ephemeris.distance_AU(1)), hwostyle.palette.purple),
+    ("Separation\n[arcsec]", dense.separation_arcsec(1),
+     np.asarray(ephemeris.separation_arcsec(1)), hwostyle.palette.cyan),
+)
+fig, axes = plt.subplots(3, 1, figsize=(6.0, 5.4), layout="constrained", sharex=True)
+for ax, (label, values, samples, color) in zip(axes, curves):
+    ax.plot(t_dense, values, color=color)
+    ax.plot(time_d, samples, "o", color=color, mec="black", ms=6)
+    ax.set_ylabel(label)
+axes[-1].set_xlabel("Time [d]");
+```
+
 A reflecting planet's brightness, relative to its star, depends on two of these numbers: the
 phase angle, which sets how much of the lit face we see, and the distance from the star, which
 sets how much light falls on it. The separation says where on the image the planet lands,
@@ -137,6 +174,24 @@ ecliptic_latitude, helioecliptic_longitude = ecliptic_pointing(
 print("day:                       ", np.asarray(days))
 print("ecliptic latitude [deg]:   ", np.asarray(ecliptic_latitude).round(1))
 print("helioecliptic longitude [deg]:", np.asarray(helioecliptic_longitude).round(1))
+```
+
+Here are both angles through a full year, with the three days above as dots.
+
+```{code-cell} ipython3
+year_d = jnp.linspace(0.0, 365.0, 400)
+lat_year, lon_year = ecliptic_pointing(frame.ra_deg, frame.dec_deg, frame.epoch, year_d)
+lon_line = np.asarray(lon_year).copy()
+lon_line[1:][np.abs(np.diff(lon_line)) > 180.0] = np.nan  # break the line where it wraps
+fig, (ax_lat, ax_lon) = plt.subplots(2, 1, figsize=(6.0, 4.2), layout="constrained", sharex=True)
+ax_lat.plot(year_d, np.broadcast_to(lat_year, year_d.shape), color=hwostyle.palette.cyan)
+ax_lat.plot(days, np.broadcast_to(ecliptic_latitude, days.shape), "o", color=hwostyle.palette.cyan, mec="black", ms=6)
+ax_lon.plot(year_d, lon_line, color=hwostyle.palette.pink)
+ax_lon.plot(days, helioecliptic_longitude, "o", color=hwostyle.palette.pink, mec="black", ms=6)
+ax_lat.set_ylabel("Ecliptic latitude [deg]")
+ax_lat.set_ylim(float(lat_year.mean()) - 10.0, float(lat_year.mean()) + 10.0)
+ax_lon.set_ylabel("Helioecliptic\nlongitude [deg]")
+ax_lon.set_xlabel("Time [d]");
 ```
 
 The latitude is a single number, because the target does not move on the sky. The
