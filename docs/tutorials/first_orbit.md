@@ -126,7 +126,9 @@ property of this picture.
 - $M_0$ (`M0_rad`) says where the planet is on the ellipse at `epoch_d`.
 
 Here is each element changed alone. Every panel draws the orbit above in gray and the same
-orbit with one element changed in color, and the dots mark where the planet is at `epoch_d`.
+orbit with one element changed in color. The gray dot is where the planet is at `epoch_d` on
+the gray orbit, the colored dot is where it is on the changed orbit, and the black dot at the
+center is the star.
 
 ```{code-cell} ipython3
 base = dict(a_AU=1.0, e=0.5, i_deg=60.0, W_deg=40.0, w_deg=70.0, M0_rad=0.0)
@@ -201,6 +203,26 @@ The arrays read `(bodies, times, 3)`. Body 0 is the star and body 1 the planet, 
 last axis is the (east, north, away) triple in AU, where away is the direction away from the observer, that {doc}`../explanation/conventions`
 defines. These are barycentric positions, measured from the center of mass of the system.
 
+The track on the sky is one thing and the pace along it is another. Here is the eccentric orbit
+from the figure above, with a dot at each of twelve equal steps in time.
+
+```{code-cell} ipython3
+steps_d = jnp.linspace(0.0, showcase_period, 13)[:-1]
+track = showcase.solve(jnp.linspace(0.0, showcase_period, 400)).offset_arcsec(1)
+marks = showcase.solve(steps_d).offset_arcsec(1)
+fig, ax = plt.subplots(figsize=(4.6, 3.6), layout="constrained")
+ax.plot(*track, color=hwostyle.palette.cyan, lw=1.4)
+ax.plot(*marks, "o", color=hwostyle.palette.cyan, mec="black", ms=6)
+ax.plot(0.0, 0.0, "*", color="goldenrod", ms=12, mec="black", mew=0.5)
+ax.set_xlim(*ax.get_xlim()[::-1])
+ax.set_aspect("equal")
+ax.set_xlabel("East offset [arcsec]")
+ax.set_ylabel("North offset [arcsec]");
+```
+
+The dots are crowded where the planet is far from the star and spread out near periapsis, where it
+moves fastest. On the Earth's nearly round orbit the same dots would be almost evenly spaced.
+
 ### The star moves too
 
 Both bodies orbit their common center of mass, so the star is not at rest. We can measure how
@@ -212,17 +234,6 @@ star_swing_AU = float(jnp.linalg.norm(ephemeris.position_AU[0], axis=-1).max())
 planet_swing_AU = float(jnp.linalg.norm(ephemeris.position_AU[1], axis=-1).max())
 print(f"planet: {planet_swing_AU:.3f} AU from the center of mass")
 print(f"star:   {star_swing_AU:.1e} AU, which is {star_swing_AU / dist_pc * 1e6:.2f} microarcsec at 10 pc")
-```
-
-```{code-cell} ipython3
-fig, ax = plt.subplots(figsize=(6.0, 2.8), layout="constrained")
-for body, color in ((1, hwostyle.palette.cyan), (0, hwostyle.palette.yellow)):
-    ax.semilogy(time_d, jnp.linalg.norm(ephemeris.position_AU[body], axis=-1), color=color)
-ax.text(period_d * 0.5, 1.6, "planet", color=hwostyle.palette.cyan, ha="center")
-ax.text(period_d * 0.5, 6e-6, "star", color=hwostyle.palette.yellow, ha="center")
-ax.set_ylim(5e-7, 20.0)
-ax.set_xlabel("Time [d]")
-ax.set_ylabel("Distance from the\ncenter of mass [AU]");
 ```
 
 The star's wobble is the planet's scaled by the mass ratio, a few millionths of an AU and far
