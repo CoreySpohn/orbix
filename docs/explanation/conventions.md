@@ -397,6 +397,23 @@ for name, other, node in (("first ", first, 40.0), ("second", second, 220.0)):
     print(f"{name}: Omega = {node:5.1f} deg; at position angle {pa:.1f} deg the radial velocity is {away_rv / 1e3:+.1f} km/s")
 ```
 
+Here are the two radial velocities through the year. The sky track does not change, and the
+velocity changes sign.
+
+```{code-cell} ipython3
+fig, ax = plt.subplots(figsize=(6.0, 2.8), layout="constrained")
+for other, style, color, label in (
+    (first, "-", hwostyle.palette.cyan, r"$\Omega = 40^\circ$"),
+    (second, "--", "black", r"$\Omega = 220^\circ$"),
+):
+    rv_km_per_s = other.radial_velocity_m_per_s(1, reference=0) / 1e3
+    ax.plot(time_d, rv_km_per_s, style, color=color, lw=1.4, label=label)
+ax.axhline(0.0, color="gray", lw=0.8)
+ax.set_xlabel("Time [d]")
+ax.set_ylabel("Radial velocity [km/s]")
+ax.legend(frameon=False, loc="upper right");
+```
+
 Both orbits trace the same ellipse on the sky and pass through the same point on it, with
 a node angle half a turn apart and radial velocities of opposite sign there. `orbix.system.reflect_line_of_sight`
 builds the mirror image directly from an orbit, and the `mirror` system defined above is
@@ -497,6 +514,25 @@ print("starts at:", np.asarray(start.offset_arcsec(1)).ravel().round(4))
 print("expected: ", np.round([epoch_east, epoch_north], 4))
 ```
 
+Here is the angle swept around the star against the mean anomaly, over one period of this
+orbit. A planet on a circle would follow the dashed line.
+
+```{code-cell} ipython3
+around = np.arctan2(track_north, track_east)
+swept_deg = np.abs(np.rad2deg(np.unwrap(around - around[0])))
+mean_deg = np.linspace(0.0, 360.0, 300)
+fig, ax = plt.subplots(figsize=(4.6, 4.0), layout="constrained")
+ax.plot(mean_deg, mean_deg, "--", color="gray", lw=1.0)
+ax.plot(mean_deg, swept_deg, color=hwostyle.palette.cyan, lw=1.6)
+ax.plot(np.rad2deg(m0), swept, "o", color=hwostyle.palette.pink, ms=7)
+ax.text(np.rad2deg(m0) + 8, swept - 12, rf"$M_0 = 1$ rad", color=hwostyle.palette.pink)
+ax.set_xlim(0.0, 360.0)
+ax.set_ylim(0.0, 360.0)
+ax.set_aspect("equal")
+ax.set_xlabel("Mean anomaly [deg]")
+ax.set_ylabel("Angle swept around the star [deg]");
+```
+
 The three angles that orient and place the orbit, $\Omega$, $\omega$ and $M_0$, together
 with $a$, $e$ and $i$, are the six classical elements.
 
@@ -530,6 +566,26 @@ def start_position(epoch_d, t):
 
 print("epoch_d = 0,  at day 0: ", start_position(0.0, 0.0).round(5))
 print("epoch_d = 50, at day 50:", start_position(50.0, 50.0).round(5))
+```
+
+Here is the east offset of the two orbits through time, with a dot at the day each one is at
+$M_0$.
+
+```{code-cell} ipython3
+t_axis = jnp.linspace(0.0, 450.0, 300)
+fig, ax = plt.subplots(figsize=(6.0, 2.8), layout="constrained")
+for epoch_d, style, color in ((0.0, "-", hwostyle.palette.cyan), (50.0, "--", hwostyle.palette.pink)):
+    moved = System.from_classical(
+        Body(1.0), Body([3.0e-6]), SkyFrame(10.0), epoch_d=epoch_d, M0_rad=[0.7], **shape
+    )
+    east_t = moved.solve(t_axis).offset_arcsec(1)[0]
+    ax.plot(t_axis, east_t, style, color=color, lw=1.4, label=f"epoch_d = {epoch_d:.0f}")
+    at_epoch = float(moved.solve(jnp.array([epoch_d])).offset_arcsec(1)[0][0])
+    ax.plot(epoch_d, at_epoch, "o", color=color, mec="black", ms=7)
+ax.set_ylim(-0.17, 0.1)
+ax.legend(frameon=False, loc="upper center", ncol=2)
+ax.set_xlabel("Time [d]")
+ax.set_ylabel("East offset [arcsec]");
 ```
 
 Both lines print one point, the same planet at the same phase. The frame epoch fixes what a
