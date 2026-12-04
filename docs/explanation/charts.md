@@ -172,7 +172,7 @@ for ax, mapped in ((ax_plane, False), (ax_disk, True)):
     ax.set_aspect("equal")
 ax_plane.set_xlim(-4.5, 4.5)
 ax_plane.set_ylim(-4.5, 4.5)
-ax_plane.legend(frameon=False, fontsize=8, loc="upper left")
+fig.legend(*ax_plane.get_legend_handles_labels(), frameon=False, fontsize=8, loc="outside right center")
 ax_plane.set_xlabel("$u_x$")
 ax_plane.set_ylabel("$u_y$")
 ax_disk.set_xlabel(r"$e\cos\omega$")
@@ -219,17 +219,17 @@ agree between the orbits to better than 0.002.
 
 ```{code-cell} ipython3
 fig, axes = plt.subplots(
-    1, 2, figsize=(6.4, 3.0), layout="constrained", sharey=True, gridspec_kw={"width_ratios": [2, 1]}
+    1, 2, figsize=(7.0, 3.0), layout="constrained", sharey=True, gridspec_kw={"width_ratios": [1.6, 1]}
 )
 for ax, chart, names in (
     (axes[0], ClassicalChart(), ("w_rad", "M0_rad")),
     (axes[1], EccentricityVectorChart(), ("M0_plus_w_rad",)),
 ):
     positions = [chart.coordinate_names.index(name) for name in names]
-    for orbit, color, label in ((orbit_a, hwostyle.palette.cyan, "orbit A"),
-                                (orbit_b, hwostyle.palette.pink, "orbit B")):
+    for orbit, color, label, size in ((orbit_a, hwostyle.palette.cyan, "orbit A", 13),
+                                      (orbit_b, hwostyle.palette.pink, "orbit B", 6)):
         values = np.asarray(chart.from_orbit(orbit))[positions]
-        ax.plot(range(len(names)), values, "o", color=color, mec="black", mew=0.5, ms=8, label=label)
+        ax.plot(range(len(names)), values, "o", color=color, mec="black", mew=0.5, ms=size, label=label)
     ax.set_xticks(range(len(names)), names)
     ax.set_xlim(-0.6, len(names) - 0.4)
     ax.set_title(type(chart).__name__)
@@ -238,7 +238,8 @@ axes[0].legend(frameon=False, loc="upper right");
 ```
 
 The last coordinate of the eccentricity-vector chart, `M0_plus_w_rad`, is the same for
-the two orbits, and the classical chart splits the same sum differently.
+the two orbits, so in the right panel the small dot for orbit B sits on the large dot for
+orbit A. The classical chart splits the same sum differently.
 
 ## A circle is not an element set
 
@@ -426,7 +427,8 @@ print(f"log volume at length {length_two:.2f}: {float(chart.log_volume(doubled)[
 ```
 
 The second number is far lower, so the density pulls the length back toward one. Here is the
-log volume as the length of $v$ changes, with the two lengths above marked.
+log volume as the length of $v$ changes, with the two lengths above marked. The peak sits just
+below one, at about 0.96, because the volume term also carries a power of the length.
 
 ```{code-cell} ipython3
 scales = np.linspace(0.3, 3.0, 100)
@@ -508,7 +510,7 @@ direct = orbit_a.at(times)[0][:, :2]
 print("largest difference [AU]:", float(jnp.abs(linear - direct).max()))
 ```
 
-Here are the two on the sky, the orbit as a line and the matrix product as dots.
+The printed difference is at rounding level. Here are the two on the sky, the orbit as a line and the matrix product as dots.
 
 ```{code-cell} ipython3
 fine = time_d
