@@ -143,6 +143,43 @@ of allowed vectors by $u / \sqrt{1 + |u|^2}$. The disk is the set of vectors wit
 are the bound orbits, and this map reaches every point of it from the whole plane, with a length that
 rises smoothly toward one as $|u|$ grows. Any $u$, however large, gives a vector of length below one.
 
+Here is the map on rings and rays. The left panel is the $u$ plane, with rings at four radii
+and rays at twelve angles, and the right panel is where the map puts them. The dot is the
+vector $u = (3, 4)$ used below.
+
+```{code-cell} ipython3
+radii = np.array([0.5, 1.0, 2.0, 4.0])
+angles = np.linspace(0.0, 2 * np.pi, 12, endpoint=False)
+ring_angle = np.linspace(0.0, 2 * np.pi, 200)
+ray_radius = np.linspace(0.0, 4.5, 100)
+u_demo = np.array([3.0, 4.0])
+
+
+def to_disk(ux, uy):
+    return ux / np.sqrt(1 + ux**2 + uy**2), uy / np.sqrt(1 + ux**2 + uy**2)
+
+
+fig, (ax_plane, ax_disk) = plt.subplots(1, 2, figsize=(8.0, 3.8), layout="constrained")
+for ax, mapped in ((ax_plane, False), (ax_disk, True)):
+    for r_ring, color in zip(radii, ("C0", "C1", "C2", "C3")):
+        x_ring, y_ring = r_ring * np.cos(ring_angle), r_ring * np.sin(ring_angle)
+        ax.plot(*(to_disk(x_ring, y_ring) if mapped else (x_ring, y_ring)), color=color, lw=1.2,
+                label=f"$|u| = {r_ring}$")
+    for angle in angles:
+        x_ray, y_ray = ray_radius * np.cos(angle), ray_radius * np.sin(angle)
+        ax.plot(*(to_disk(x_ray, y_ray) if mapped else (x_ray, y_ray)), color="0.75", lw=0.7)
+    ax.plot(*(to_disk(*u_demo) if mapped else u_demo), "o", color="black", ms=5)
+    ax.set_aspect("equal")
+ax_plane.set_xlim(-4.5, 4.5)
+ax_plane.set_ylim(-4.5, 4.5)
+ax_plane.legend(frameon=False, fontsize=8, loc="upper left")
+ax_plane.set_xlabel("$u_x$")
+ax_plane.set_ylabel("$u_y$")
+ax_disk.set_xlabel(r"$e\cos\omega$")
+ax_disk.set_ylabel(r"$e\sin\omega$")
+ax_disk.add_patch(plt.Circle((0, 0), 1.0, fill=False, color="black", lw=1.0));
+```
+
 ```{code-cell} ipython3
 u = np.array([3.0, 4.0])
 vector = u / np.sqrt(1 + u @ u)
@@ -177,6 +214,29 @@ for chart in (ClassicalChart(), EccentricityVectorChart()):
         print("  ", np.asarray(chart.from_orbit(orbit)).round(5))
 ```
 
+Here are the two angle coordinates of each chart for the two orbits. The other coordinates
+agree between the orbits to better than 0.002.
+
+```{code-cell} ipython3
+fig, axes = plt.subplots(
+    1, 2, figsize=(6.4, 3.0), layout="constrained", sharey=True, gridspec_kw={"width_ratios": [2, 1]}
+)
+for ax, chart, names in (
+    (axes[0], ClassicalChart(), ("w_rad", "M0_rad")),
+    (axes[1], EccentricityVectorChart(), ("M0_plus_w_rad",)),
+):
+    positions = [chart.coordinate_names.index(name) for name in names]
+    for orbit, color, label in ((orbit_a, hwostyle.palette.cyan, "orbit A"),
+                                (orbit_b, hwostyle.palette.pink, "orbit B")):
+        values = np.asarray(chart.from_orbit(orbit))[positions]
+        ax.plot(range(len(names)), values, "o", color=color, mec="black", mew=0.5, ms=8, label=label)
+    ax.set_xticks(range(len(names)), names)
+    ax.set_xlim(-0.6, len(names) - 0.4)
+    ax.set_title(type(chart).__name__)
+axes[0].set_ylabel("Coordinate value [rad]")
+axes[0].legend(frameon=False, loc="upper right");
+```
+
 The last coordinate of the eccentricity-vector chart, `M0_plus_w_rad`, is the same for
 the two orbits, and the classical chart splits the same sum differently.
 
@@ -184,6 +244,18 @@ the two orbits, and the classical chart splits the same sum differently.
 
 Set the eccentricity to exactly zero. The classical chart has the logit of the
 eccentricity as a coordinate, and the logit of zero is minus infinity.
+
+Here is the coordinate against the eccentricity near zero. It has no value at $e = 0$.
+
+```{code-cell} ipython3
+e_near = np.linspace(1e-4, 0.5, 400)
+fig, ax = plt.subplots(figsize=(5.0, 3.2), layout="constrained")
+ax.plot(e_near, np.log(e_near / (1 - e_near)), color=hwostyle.palette.cyan)
+ax.axvline(0.0, color=hwostyle.palette.red, lw=1.4)
+ax.text(0.02, -8.8, "no value at $e = 0$", color=hwostyle.palette.red)
+ax.set_xlabel("eccentricity $e$")
+ax.set_ylabel(r"$\mathrm{logit}\,e$");
+```
 
 ```{code-cell} ipython3
 circular = orbit_from(0.0, 0.5, 1.0)
@@ -199,6 +271,19 @@ $e = 0$ are not exotic: any prior with mass at small eccentricity visits them ne
 A face-on orbit has no line of nodes, so $\Omega$ and $\omega$ mean nothing separately, and
 $\mathrm{atanh}(\cos i)$ is infinite at $i = 0$. Here is a face-on orbit named by three
 charts.
+
+The inclination coordinate has the same wall. Here is $\mathrm{atanh}(\cos i)$ near a face-on
+orbit.
+
+```{code-cell} ipython3
+i_near = np.linspace(0.02, np.pi / 2, 400)
+fig, ax = plt.subplots(figsize=(5.0, 3.2), layout="constrained")
+ax.plot(np.rad2deg(i_near), np.arctanh(np.cos(i_near)), color=hwostyle.palette.cyan)
+ax.axvline(0.0, color=hwostyle.palette.red, lw=1.4)
+ax.text(4.0, 0.3, "infinite at $i = 0$", color=hwostyle.palette.red)
+ax.set_xlabel("inclination $i$ [deg]")
+ax.set_ylabel(r"$\mathrm{atanh}\,\cos i$");
+```
 
 ```{code-cell} ipython3
 face_on = FrameOrbit.from_classical(
@@ -340,7 +425,24 @@ print(f"log volume at length {length_one:.2f}: {float(chart.log_volume(coordinat
 print(f"log volume at length {length_two:.2f}: {float(chart.log_volume(doubled)[0]):.1f}")
 ```
 
-The second number is far lower, so the density pulls the length back toward one.
+The second number is far lower, so the density pulls the length back toward one. Here is the
+log volume as the length of $v$ changes, with the two lengths above marked.
+
+```{code-cell} ipython3
+scales = np.linspace(0.3, 3.0, 100)
+log_volumes = [
+    float(chart.log_volume(coordinates.at[:, 3:].multiply(scale))[0]) for scale in scales
+]
+fig, ax = plt.subplots(figsize=(5.0, 3.2), layout="constrained")
+ax.plot(scales * length_one, log_volumes, color=hwostyle.palette.cyan)
+for length, color in ((length_one, "black"), (length_two, hwostyle.palette.pink)):
+    at_length = float(chart.log_volume(coordinates.at[:, 3:].multiply(length / length_one))[0])
+    ax.plot(length, at_length, "o", color=color, ms=7, mec="black")
+    ax.text(length + 0.08, at_length + 8.0, f"length {length:.2f}", color=color)
+ax.set_ylim(top=25.0)
+ax.set_xlabel("length of $v$")
+ax.set_ylabel("log volume");
+```
 
 ### Isotropic orientation
 
@@ -404,6 +506,21 @@ design = sky_design(orbit_a, times)  # (T, 2, 4), depends on the shape only
 linear = jnp.einsum("tkp,p->tk", design, coordinates[3:])
 direct = orbit_a.at(times)[0][:, :2]
 print("largest difference [AU]:", float(jnp.abs(linear - direct).max()))
+```
+
+Here are the two on the sky, the orbit as a line and the matrix product as dots.
+
+```{code-cell} ipython3
+fine = time_d
+linear_fine = jnp.einsum("tkp,p->tk", sky_design(orbit_a, fine), coordinates[3:])
+direct_fine = orbit_a.at(fine)[0][:, :2]
+fig, ax = plt.subplots(figsize=(4.6, 4.6), layout="constrained")
+ax.plot(direct_fine[:, 0], direct_fine[:, 1], color=hwostyle.palette.cyan, lw=1.6)
+ax.plot(linear_fine[::8, 0], linear_fine[::8, 1], "o", color="black", ms=3.5)
+ax.set_xlim(*ax.get_xlim()[::-1])
+ax.set_aspect("equal")
+ax.set_xlabel("East offset [AU]")
+ax.set_ylabel("North offset [AU]");
 ```
 
 The sky position computed as a matrix times the constants is the sky position of the orbit,
