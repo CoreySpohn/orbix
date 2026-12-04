@@ -265,10 +265,11 @@ t_year = jnp.linspace(0.0, 365.25, 200)
 fig, (ax_sky, ax_away) = plt.subplots(
     1, 2, figsize=(8.4, 3.6), layout="constrained", gridspec_kw={"width_ratios": [1, 1.3]}
 )
-for other, style, color in ((system, "-", hwostyle.palette.cyan), (mirror_system, "--", "black")):
+for other, style, color, label in ((system, "-", hwostyle.palette.cyan, "orbit"),
+                                   (mirror_system, "--", "black", "mirror")):
     solved = other.solve(t_year)
     east_t, north_t = solved.offset_arcsec(1)
-    ax_sky.plot(east_t, north_t, style, color=color, lw=1.4)
+    ax_sky.plot(east_t, north_t, style, color=color, lw=1.4, label=label)
     ax_away.plot(t_year, solved.position_AU[1, :, 2] - solved.position_AU[0, :, 2], style,
                  color=color, lw=1.4)
 ax_sky.plot(0, 0, "*", color=hwostyle.palette.yellow, ms=14, mec="black", mew=0.5)
@@ -277,7 +278,9 @@ ax_sky.set_aspect("equal")
 ax_sky.set_xlabel("East offset [arcsec]")
 ax_sky.set_ylabel("North offset [arcsec]")
 ax_away.set_xlabel("Time [d]")
-ax_away.set_ylabel("Away coordinate [AU]");
+ax_away.set_ylabel("Away coordinate [AU]")
+fig.legend(*ax_sky.get_legend_handles_labels(), frameon=False, fontsize=8,
+           loc="outside upper center", ncol=2);
 ```
 
 A likelihood that tells the sheets apart is summed over them as

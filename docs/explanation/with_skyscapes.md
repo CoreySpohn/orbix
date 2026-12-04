@@ -176,20 +176,18 @@ print("ecliptic latitude [deg]:   ", np.asarray(ecliptic_latitude).round(1))
 print("helioecliptic longitude [deg]:", np.asarray(helioecliptic_longitude).round(1))
 ```
 
-Here are both angles through a full year, with the three days above as dots.
+Here is the longitude through a full year, with the three days above as dots. The line breaks
+where the angle wraps from 180 to minus 180 degrees.
 
 ```{code-cell} ipython3
 year_d = jnp.linspace(0.0, 365.0, 400)
-lat_year, lon_year = ecliptic_pointing(frame.ra_deg, frame.dec_deg, frame.epoch, year_d)
-lon_line = np.asarray(lon_year).copy()
-lon_line[1:][np.abs(np.diff(lon_line)) > 180.0] = np.nan  # break the line where it wraps
-fig, (ax_lat, ax_lon) = plt.subplots(2, 1, figsize=(6.0, 4.2), layout="constrained", sharex=True)
-ax_lat.plot(year_d, np.broadcast_to(lat_year, year_d.shape), color=hwostyle.palette.cyan)
-ax_lat.plot(days, np.broadcast_to(ecliptic_latitude, days.shape), "o", color=hwostyle.palette.cyan, mec="black", ms=6)
-ax_lon.plot(year_d, lon_line, color=hwostyle.palette.pink)
+_, lon_year = ecliptic_pointing(frame.ra_deg, frame.dec_deg, frame.epoch, year_d)
+wraps = np.nonzero(np.abs(np.diff(np.asarray(lon_year))) > 180.0)[0] + 1
+year_line = np.insert(np.asarray(year_d, dtype=float), wraps, np.nan)
+lon_line = np.insert(np.asarray(lon_year, dtype=float), wraps, np.nan)
+fig, ax_lon = plt.subplots(figsize=(6.0, 2.8), layout="constrained")
+ax_lon.plot(year_line, lon_line, color=hwostyle.palette.pink)
 ax_lon.plot(days, helioecliptic_longitude, "o", color=hwostyle.palette.pink, mec="black", ms=6)
-ax_lat.set_ylabel("Ecliptic latitude [deg]")
-ax_lat.set_ylim(float(lat_year.mean()) - 10.0, float(lat_year.mean()) + 10.0)
 ax_lon.set_ylabel("Helioecliptic\nlongitude [deg]")
 ax_lon.set_xlabel("Time [d]");
 ```

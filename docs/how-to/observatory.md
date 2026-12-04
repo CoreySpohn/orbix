@@ -130,19 +130,19 @@ for name, (ra_deg, dec_deg) in targets.items():
 ```
 
 Here are the stretches of the year for both targets, in color where the target can be observed
-and in gray where it is inside the keepout, with the four times above marked by dotted lines.
+and in gray where it is inside the keepout, with the four times above marked by dashed lines.
 
 ```{code-cell} ipython3
 fig, axes = plt.subplots(2, 1, figsize=(6.0, 2.8), layout="constrained", sharex=True)
 for ax, (name, (ra_deg, dec_deg)) in zip(axes, targets.items()):
     visible = spacecraft.is_observable_at(ra_deg, dec_deg, epoch, time_d)
-    ax.set_xlim(0.0, 365.25)
+    ax.set_xlim(-8.0, 373.0)
     ep.plot.shade_intervals(np.asarray(time_d), np.asarray(visible), ax=ax, color=hwostyle.palette.cyan)
     ep.plot.shade_intervals(np.asarray(time_d), ~np.asarray(visible), ax=ax, color="gray")
     ax.set_yticks([])
     ax.set_ylabel(name, rotation=0, ha="right", va="center")
     for quarter in np.asarray(quarter_years_d):
-        ax.axvline(quarter, color="black", lw=0.8, ls=":")
+        ax.axvline(quarter, color="black", lw=1.2, ls="--", zorder=5)
 axes[-1].set_xlabel("Time [d]");
 ```
 
@@ -172,24 +172,23 @@ print("ecliptic latitude [deg]:", latitude_deg)
 print("helioecliptic longitude [deg]:", helioecliptic_longitude_deg)
 ```
 
-Here are both angles through the year, with the four times above as dots.
+Here is the longitude through the year, with the four times above as dots. The line breaks where
+the angle wraps from 180 to minus 180 degrees.
 
 ```{code-cell} ipython3
-lat_year, lon_year = ecliptic_pointing(ra_deg, dec_deg, epoch, time_d)
-lon_line = np.asarray(lon_year).copy()
-lon_line[1:][np.abs(np.diff(lon_line)) > 180.0] = np.nan  # break the line where it wraps
-fig, (ax_lat, ax_lon) = plt.subplots(2, 1, figsize=(6.0, 4.0), layout="constrained", sharex=True)
-ax_lat.plot(time_d, np.broadcast_to(lat_year, time_d.shape), color=hwostyle.palette.cyan)
-ax_lat.plot(quarter_years_d, np.broadcast_to(latitude_deg, quarter_years_d.shape), "o", color=hwostyle.palette.cyan, mec="black", ms=6)
-ax_lon.plot(time_d, lon_line, color=hwostyle.palette.pink)
+dense_d = jnp.linspace(0.0, 365.25, 1000)
+_, lon_year = ecliptic_pointing(ra_deg, dec_deg, epoch, dense_d)
+wraps = np.nonzero(np.abs(np.diff(np.asarray(lon_year))) > 180.0)[0] + 1
+time_line = np.insert(np.asarray(dense_d, dtype=float), wraps, np.nan)
+lon_line = np.insert(np.asarray(lon_year, dtype=float), wraps, np.nan)
+fig, ax_lon = plt.subplots(figsize=(6.0, 2.8), layout="constrained")
+ax_lon.plot(time_line, lon_line, color=hwostyle.palette.pink)
 ax_lon.plot(quarter_years_d, helioecliptic_longitude_deg, "o", color=hwostyle.palette.pink,
             mec="black", ms=6)
-ax_lat.set_ylim(float(lat_year.mean()) - 10.0, float(lat_year.mean()) + 10.0)
-ax_lat.set_ylabel("Ecliptic latitude [deg]")
 ax_lon.set_ylabel("Helioecliptic\nlongitude [deg]")
 ax_lon.set_xlabel("Time [d]");
 ```
 
-The latitude of a star does not change, while the longitude follows the Sun around the
+The latitude of a star does not change, which is why the printout above is enough for it, while the longitude follows the Sun around the
 year. Where the longitude is near plus or minus 180 degrees the target is opposite the
 Sun. The elongation of the keepout is a different angle from this longitude.

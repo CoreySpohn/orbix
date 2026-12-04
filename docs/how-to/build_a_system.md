@@ -130,7 +130,7 @@ Here are the two circular orbits the snapshot starts, drawn in the sky plane in 
 input positions as circles and the reproduced ones as crosses.
 
 ```{code-cell} ipython3
-orbit_t = snapshot_epoch_d + jnp.linspace(0.0, 4400.0, 1500)
+orbit_t = snapshot_epoch_d + jnp.linspace(0.0, 4400.0, 12000)
 relative_path = cartesian_system.solve(orbit_t).position_AU
 fig, ax = plt.subplots(figsize=(4.6, 4.6), layout="constrained")
 for body, color in ((1, hwostyle.palette.cyan), (2, hwostyle.palette.pink)):
@@ -172,10 +172,10 @@ Here are the three dates on the planet's track, labeled by their days from the e
 
 ```{code-cell} ipython3
 fig, ax = plt.subplots(figsize=(4.6, 4.6), layout="constrained")
-viz.plot_sky_track(
+track = viz.plot_sky_track(
     dated, time_d=jnp.linspace(0.0, 365.25, 200), ax=ax, source_ids=["Earth analog"]
 )
-ax.plot(east, north, "o", color=hwostyle.palette.pink, mec="black", ms=7)
+ax.plot(east, north, "o", color=track.parts["path/0"].get_color(), mec="black", ms=7)
 for x, y, day in zip(np.asarray(east), np.asarray(north), days):
     ax.annotate(f"day {day:.0f}", (x, y), textcoords="offset points", xytext=(8, 6))
 ax.set_xlabel("East offset [arcsec]")
