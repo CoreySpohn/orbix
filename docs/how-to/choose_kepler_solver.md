@@ -20,14 +20,18 @@ accuracy of each is in {doc}`../explanation/kepler_solvers`.
 ```{code-cell} ipython3
 import time
 
+import hwostyle
 import jax
 import jax.numpy as jnp
+import matplotlib
+import matplotlib.pyplot as plt
 import numpy as np
 
 from orbix.kepler import Grid, Halley, Markley, kepler
 from orbix.system import Body, SkyFrame, System
 
 jax.config.update("jax_enable_x64", True)
+hwostyle.use("light")
 
 system = System.from_classical(
     Body(1.0),
@@ -41,6 +45,14 @@ system = System.from_classical(
     M0_rad=[0.0],
 )
 time_d = jnp.linspace(0.0, 365.25, 1000)
+```
+
+```{code-cell} ipython3
+:tags: [remove-cell]
+
+# Docs-builder rendering settings: a fallback font and a sharper figure.
+matplotlib.rcParams["font.sans-serif"] += ["DejaVu Sans"]
+matplotlib.rcParams["figure.dpi"] = 140
 ```
 
 ## Pass a solver to a propagation call
@@ -58,6 +70,22 @@ for name, other in (("Grid()", with_grid), ("Halley(steps=4)", with_halley)):
     difference = jnp.abs(other.position_AU - default.position_AU).max()
     arcsec = float(difference) / 10.0  # 1 AU at 1 pc is 1 arcsec
     print(f"{name:16s} largest position difference: {float(difference):.2e} AU, {arcsec:.2e} arcsec at 10 pc")
+```
+
+Here is the same difference at every time of the year, in arcseconds at 10 pc. Differences
+below $10^{-14}$ arcsec, which is rounding, are drawn at that level.
+
+```{code-cell} ipython3
+fig, ax = plt.subplots(figsize=(6.0, 3.2), layout="constrained")
+for (name, other), color, style in (
+    (("Grid()", with_grid), hwostyle.palette.green, "-"),
+    (("Halley(steps=4)", with_halley), hwostyle.palette.pink, "--"),
+):
+    gap_arcsec = jnp.abs(other.position_AU - default.position_AU).max(axis=(0, 2)) / 10.0
+    ax.semilogy(time_d, jnp.maximum(gap_arcsec, 1e-14), style, color=color, label=name)
+ax.set_xlabel("Time [d]")
+ax.set_ylabel("Difference from the\ndefault [arcsec]")
+ax.legend(frameon=False, fontsize=8);
 ```
 
 The difference to the default is the quantity to compare against what your job needs, for
