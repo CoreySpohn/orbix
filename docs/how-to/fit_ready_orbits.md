@@ -22,12 +22,17 @@ library offers several charts. This page reads coordinates with `ClassicalChart`
 orbit through `EccentricityVectorChart`, the default chart for sampling.
 
 ```{code-cell} ipython3
+import equinox as eqx
+import hwostyle
 import jax
 import jax.numpy as jnp
+import matplotlib
+import matplotlib.pyplot as plt
 import numpy as np
 from hwoutils.constants import G, Msun2kg
 from priorities import LogUniform, Uniform
 
+from orbix import viz
 from orbix.system import (
     Body,
     ClassicalChart,
@@ -41,6 +46,7 @@ from orbix.system import (
 )
 
 jax.config.update("jax_enable_x64", True)
+hwostyle.use("light")
 
 system = System.from_classical(
     Body(1.0),
@@ -54,6 +60,14 @@ system = System.from_classical(
     M0_rad=[0.0],
 )
 mu = G * Msun2kg  # AU^3 / d^2 for one solar mass
+```
+
+```{code-cell} ipython3
+:tags: [remove-cell]
+
+# Docs-builder rendering settings: a fallback font and a sharper figure.
+matplotlib.rcParams["font.sans-serif"] += ["DejaVu Sans"]
+matplotlib.rcParams["figure.dpi"] = 140
 ```
 
 ## Turn an orbit into coordinates and back
@@ -100,7 +114,17 @@ print("log density:", float(law.log_prob(draw)))
 ```
 
 The law is on the period, so the semi-major axis that a draw gets follows Kepler's third
-law for the mass it is drawn at.
+law for the mass it is drawn at. Here are three hundred draws, with the one above marked.
+
+```{code-cell} ipython3
+prior_keys = jax.random.split(jax.random.key(5), 300)
+prior_draws = jax.vmap(lambda key: law.sample(key, mu_AU3_per_d2=mu))(prior_keys)
+fig, ax = plt.subplots(figsize=(5.4, 3.6), layout="constrained")
+ax.semilogx(prior_draws.a_AU, prior_draws.e, ".", color=hwostyle.palette.cyan, alpha=0.7)
+ax.plot(draw.a_AU, draw.e, "o", color=hwostyle.palette.pink, mec="black", ms=8)
+ax.set_xlabel("Semi-major axis [AU]")
+ax.set_ylabel("Eccentricity");
+```
 
 ## Put chart, law and rows together in a block
 
@@ -133,6 +157,18 @@ orbits = block.forward(coordinates, system)["orbits"]
 print(orbits)
 ```
 
+Here is the orbit those coordinates describe, on the sky.
+
+```{code-cell} ipython3
+fig, ax = plt.subplots(figsize=(4.6, 4.6), layout="constrained")
+viz.plot_sky_track(
+    orbits, time_d=jnp.linspace(0.0, 1.02 * float(orbits.period_d[0]), 600), dist_pc=10.0, ax=ax,
+    source_ids=["drawn orbit"],
+)
+ax.set_xlabel("East offset [arcsec]")
+ax.set_ylabel("North offset [arcsec]");
+```
+
 ## Differentiate through the orbit
 
 Everything above is a pure function of the coordinates, so JAX differentiates through the
@@ -163,9 +199,47 @@ gradient = jax.grad(log_posterior)(coordinates)
 print({name: float(value[0]) for name, value in gradient.items()})
 ```
 
+Here are the data and the orbit of this draw on the sky. The gray track is the orbit that made
+the data, and the bars are the 5 mas errors.
+
+```{code-cell} ipython3
+fig, ax = plt.subplots(figsize=(4.6, 4.6), layout="constrained")
+true_t = jnp.linspace(0.0, 365.25, 200)
+true_east, true_north = system.orbits.offsets_arcsec(true_t, 10.0)
+ax.plot(true_east[0], true_north[0], color="0.6", lw=1.2)
+drawn = block.forward(coordinates, system)["orbits"]
+viz.plot_sky_track(
+    drawn, time_d=jnp.linspace(0.0, 1.02 * float(drawn.period_d[0]), 600), dist_pc=10.0, ax=ax, source_ids=["drawn orbit"],
+    observations=(
+        np.stack([east_obs, north_obs], axis=-1),
+        np.full(3, SIGMA_ARCSEC),
+        np.full(3, SIGMA_ARCSEC),
+    ),
+)
+ax.set_xlabel("East offset [arcsec]")
+ax.set_ylabel("North offset [arcsec]");
+```
+
 Each entry is the slope of the log posterior along one coordinate, in the order of
 `block.coordinate_names`. These are the numbers a gradient-based sampler such as HMC uses, and `jax.vmap` evaluates the same function over
-a batch of coordinate draws.
+a batch of coordinate draws. Here is the log posterior as one coordinate, `ux`, moves with the
+others held fixed. The line is the slope the gradient reports at the draw.
+
+```{code-cell} ipython3
+shifts = jnp.linspace(-0.5, 0.5, 81)
+slice_values = [
+    float(log_posterior({**coordinates, "ux": coordinates["ux"] + shift})) for shift in shifts
+]
+base_value = float(log_posterior(coordinates))
+slope = float(gradient["ux"][0])
+fig, ax = plt.subplots(figsize=(5.4, 3.4), layout="constrained")
+ax.plot(coordinates["ux"][0] + shifts, slice_values, color=hwostyle.palette.cyan)
+near = jnp.abs(shifts) <= 0.2
+ax.plot(coordinates["ux"][0] + shifts[near], base_value + slope * shifts[near], "--", color="black", lw=1.0)
+ax.plot(coordinates["ux"][0], base_value, "o", color=hwostyle.palette.pink, mec="black", ms=7)
+ax.set_xlabel("Coordinate ux")
+ax.set_ylabel("Log posterior");
+```
 
 ## Two orbits with one sky track
 
@@ -180,6 +254,30 @@ mirrored = reflect_line_of_sight(system.orbits, 0)
 print("sheet:", line_of_sight_sheet(system.orbits), "->", line_of_sight_sheet(mirrored))
 same_east, same_north = mirrored.offsets_arcsec(t_obs, 10.0)
 print("largest sky difference [arcsec]:", float(jnp.abs(same_east[0] - truth_east[0]).max()))
+```
+
+Here are the two orbits, the sky track on the left and the away coordinate through time on
+the right.
+
+```{code-cell} ipython3
+mirror_system = eqx.tree_at(lambda s: s.orbits, system, mirrored)
+t_year = jnp.linspace(0.0, 365.25, 200)
+fig, (ax_sky, ax_away) = plt.subplots(
+    1, 2, figsize=(8.4, 3.6), layout="constrained", gridspec_kw={"width_ratios": [1, 1.3]}
+)
+for other, style, color in ((system, "-", hwostyle.palette.cyan), (mirror_system, "--", "black")):
+    solved = other.solve(t_year)
+    east_t, north_t = solved.offset_arcsec(1)
+    ax_sky.plot(east_t, north_t, style, color=color, lw=1.4)
+    ax_away.plot(t_year, solved.position_AU[1, :, 2] - solved.position_AU[0, :, 2], style,
+                 color=color, lw=1.4)
+ax_sky.plot(0, 0, "*", color=hwostyle.palette.yellow, ms=14, mec="black", mew=0.5)
+ax_sky.set_xlim(*ax_sky.get_xlim()[::-1])
+ax_sky.set_aspect("equal")
+ax_sky.set_xlabel("East offset [arcsec]")
+ax_sky.set_ylabel("North offset [arcsec]")
+ax_away.set_xlabel("Time [d]")
+ax_away.set_ylabel("Away coordinate [AU]");
 ```
 
 A likelihood that tells the sheets apart is summed over them as
