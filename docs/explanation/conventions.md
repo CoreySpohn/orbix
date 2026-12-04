@@ -305,6 +305,33 @@ The longitude of the ascending node $\Omega$, the `W_rad` of every constructor, 
 position angle of the ascending node. We built the orbit with a 40 degree node and started
 the planet there, so the position angle printed above is 40 degrees to rounding.
 
+Here is the ascending node, the upward triangle, for four values of $\Omega$, with the node's
+position angle drawn as in the figure above.
+
+```{code-cell} ipython3
+fig, axes = plt.subplots(1, 4, figsize=(9.0, 2.8), layout="constrained", sharex=True, sharey=True)
+for ax, node in zip(axes, (0.0, 90.0, 180.0, 270.0)):
+    turned = System.from_classical(
+        Body(1.0), Body([3.0e-6]), SkyFrame(10.0),
+        a_AU=[1.0], e=[0.0167], i_rad=[np.deg2rad(60.0)], W_rad=[np.deg2rad(node)],
+        w_rad=[0.0], M0_rad=[0.0], epoch_d=0.0,
+    )
+    sky_track(ax, turned)
+    at_node = (float(v[0]) for v in turned.solve(jnp.array([0.0])).offset_arcsec(1))
+    node_x, node_y = at_node
+    ax.plot([0.0, node_x], [0.0, node_y], "--", lw=1.0, color="black")
+    ax.plot(node_x, node_y, "^", color="black", ms=8)
+    ax.set_title(rf"$\Omega = {node:.0f}^\circ$")
+    ax.set_xlabel("")
+    ax.set_ylabel("")
+for ax in axes:
+    ax.set_xlabel("East offset [arcsec]")
+axes[0].set_ylabel("North offset [arcsec]")
+```
+
+The node starts at north for $\Omega = 0^\circ$ and turns through east, then south and west, as
+$\Omega$ grows.
+
 The east and north offsets are the two sky axes at the system's distance. The east offset
 is $\Delta\alpha\cos\delta$ and the north offset is $\Delta\delta$, both in arcseconds, and
 the first already includes $\cos\delta$, so it is a distance on the sky and not a
