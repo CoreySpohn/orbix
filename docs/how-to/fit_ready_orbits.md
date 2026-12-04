@@ -141,7 +141,7 @@ rates. The inputs are:
 
 ```{code-cell} ipython3
 block = OrbitBlock(EccentricityVectorChart(), law, rows=(0,), system="")
-coordinates = block.sample(jax.random.key(1), system)
+coordinates = block.sample(jax.random.key(8), system)
 print({name: np.asarray(value).round(2) for name, value in coordinates.items()})
 print("log density of the coordinates:", float(block.log_prob(coordinates, system)))
 ```
@@ -256,6 +256,124 @@ ax.plot(coordinates["ux"][0], base_value, "o", color=hwostyle.palette.pink, mec=
 ax.set_xlabel("Coordinate ux")
 ax.set_ylabel("Log posterior");
 ```
+
+## Climb the gradient to the data
+
+The draw above came from the prior, not from a fit, which is why its orbit sits far from the
+data. The gradient says which way to move it. Taking many small uphill steps carries the orbit
+onto the data. The steps below use Adam, a rule that scales each coordinate's step by the
+recent size of its gradient, with a step size that shrinks to zero over the run.
+`jax.lax.scan` runs the loop inside one compiled program.
+
+```{code-cell} ipython3
+def climb(start, steps=1500, learning_rate=0.05):
+    """Adam ascent of the log posterior; returns the coordinates after every step."""
+    grad_fn = jax.grad(log_posterior)
+    zeros = jax.tree.map(jnp.zeros_like, start)
+
+    def step(state, k):
+        x, m, v = state
+        g = grad_fn(x)
+        m = jax.tree.map(lambda a, b: 0.9 * a + 0.1 * b, m, g)
+        v = jax.tree.map(lambda a, b: 0.999 * a + 0.001 * b * b, v, g)
+        rate = learning_rate * (1.0 - k / steps)
+        x = jax.tree.map(
+            lambda p, a, b: p + rate * (a / (1 - 0.9**k)) / (jnp.sqrt(b / (1 - 0.999**k)) + 1e-8),
+            x, m, v,
+        )
+        return (x, m, v), x
+
+    _, path = jax.lax.scan(step, (start, zeros, zeros), jnp.arange(1, steps + 1))
+    return path
+
+
+path = jax.jit(climb)(coordinates)
+shown_steps = [0, 100, 200, 1499]
+for k in shown_steps:
+    x = jax.tree.map(lambda a: a[k], path)
+    period = float(block.forward(x, system)["orbits"].period_d[0])
+    print(f"step {k + 1:5d}: log posterior {float(log_posterior(x)):9.2f}, period {period:6.1f} d")
+print(f"true period: {float(system.orbits.period_d[0]):.1f} d")
+```
+
+Here is the climb on the sky, one panel per stage. The cyan track is the orbit at that step,
+the light tracks are the earlier stages, and the gray track is the orbit that made the data.
+
+```{code-cell} ipython3
+def sky_track(orbits):
+    period = float(orbits.period_d[0])
+    east, north = orbits.offsets_arcsec(jnp.linspace(0.0, 1.02 * period, 400), 10.0)
+    return east[0], north[0]
+
+
+fig, axes = plt.subplots(1, 4, figsize=(10.0, 3.6), layout="constrained", sharex=True, sharey=True)
+earlier = []
+for ax, k in zip(axes, shown_steps):
+    x = jax.tree.map(lambda a: a[k], path)
+    at_step = block.forward(x, system)["orbits"]
+    ax.plot(true_east[0], true_north[0], color="0.6", lw=1.2)
+    for east_t, north_t in earlier:
+        ax.plot(east_t, north_t, color="0.85", lw=1.0)
+    n_before = len(ax.get_lines())
+    viz.plot_sky_track(
+        at_step, time_d=jnp.linspace(0.0, 1.02 * float(at_step.period_d[0]), 400), dist_pc=10.0, ax=ax,
+        source_ids=["drawn orbit"],
+        observations=(
+            np.stack([east_obs, north_obs], axis=-1),
+            np.full(3, SIGMA_ARCSEC),
+            np.full(3, SIGMA_ARCSEC),
+        ),
+    )
+    track_color = ax.get_lines()[n_before].get_color()  # the track plot_sky_track adds
+    ax.plot(0.0, 0.0, "*", color=hwostyle.palette.pink, mec="black", ms=11, zorder=5)
+    earlier.append(sky_track(at_step))
+    ax.set_title(f"step {k + 1}", fontsize="medium")
+    ax.set_xlabel("East offset [arcsec]")
+    ax.set_ylabel("")
+axes[0].set_ylabel("North offset [arcsec]")
+fig.legend(
+    handles=[
+        Line2D([], [], color="0.6", lw=1.2, label="orbit that made the data"),
+        Line2D([], [], color="0.85", lw=1.0, label="earlier stages"),
+        Line2D([], [], color=track_color, lw=1.4, label="orbit at this step"),
+        Line2D([], [], ls="none", marker="o", color="0.15", label="observations"),
+        Line2D([], [], ls="none", marker="*", color=hwostyle.palette.pink, mec="black", ms=10, label="star"),
+    ],
+    loc="outside lower center", ncols=5, fontsize="small", frameon=False,
+);
+```
+
+## One climb finds one peak
+
+Three epochs do not pin the period: several orbits pass near all three points. Each climb
+ends on the peak nearest its start. `jax.vmap` runs the same climb from sixteen prior draws at
+once.
+
+```{code-cell} ipython3
+starts = jax.vmap(lambda key: block.sample(key, system))(jax.random.split(jax.random.key(2), 16))
+final = jax.tree.map(lambda a: a[:, -1], jax.jit(jax.vmap(climb))(starts))
+final_log_post = np.asarray(jax.vmap(log_posterior)(final))
+final_period = np.asarray(jax.vmap(lambda x: block.forward(x, system)["orbits"].period_d[0])(final))
+order = np.argsort(-final_log_post)
+for j in order:
+    print(f"period {final_period[j]:7.1f} d   log posterior {final_log_post[j]:8.2f}")
+```
+
+```{code-cell} ipython3
+fig, ax = plt.subplots(figsize=(5.4, 3.4), layout="constrained")
+ax.axvline(float(system.orbits.period_d[0]), color="0.6", lw=1.2, label="true period")
+ax.plot(final_period, final_log_post, "o", color=hwostyle.palette.cyan, mec="black", label="end of one climb")
+ax.set_xscale("log")
+ax.set_xlabel("Period at the end of the climb [d]")
+ax.set_ylabel("Log posterior")
+ax.legend(fontsize="small", frameon=False);
+```
+
+The climbs end on several peaks. The best sit at the true period, a few end on nearby periods
+that fit the three points almost as well, and the rest stop on shorter or much longer periods
+that fit poorly.
+A fit to sparse astrometry therefore samples the posterior with many chains rather than
+trusting one climb; the gradient is what makes each chain step cheap.
 
 ## Two orbits with one sky track
 
