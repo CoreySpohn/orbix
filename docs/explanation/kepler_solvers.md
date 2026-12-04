@@ -132,6 +132,31 @@ for periapsis_angle in (0.0, 1.0):
     print(f"periapsis placed at {periapsis_angle} rad: M = {planet_angle - periapsis_angle} rad")
 ```
 
+Here is that planet on its circle, with each choice of periapsis and the angle it makes the
+planet's $M$.
+
+```{code-cell} ipython3
+around_circle = np.linspace(0.0, 2 * np.pi, 200)
+fig, ax = plt.subplots(figsize=(5.4, 4.0), layout="constrained")
+ax.plot(np.cos(around_circle), np.sin(around_circle), color="0.6", lw=1.0)
+ax.plot([0.0, np.cos(planet_angle)], [0.0, np.sin(planet_angle)], color="0.4", lw=1.0)
+for periapsis_angle, color, radius in ((0.0, hwostyle.palette.cyan, 0.35),
+                                       (1.0, hwostyle.palette.pink, 0.55)):
+    ax.plot([0.0, 1.2 * np.cos(periapsis_angle)], [0.0, 1.2 * np.sin(periapsis_angle)],
+            color=color, lw=1.4)
+    arc = np.linspace(periapsis_angle, planet_angle, 40)
+    ax.plot(radius * np.cos(arc), radius * np.sin(arc), color=color, lw=1.4)
+    middle = (periapsis_angle + planet_angle) / 2
+    ax.text(1.25 * np.cos(periapsis_angle), 1.25 * np.sin(periapsis_angle),
+            f"periapsis, $M$ = {planet_angle - periapsis_angle:.0f} rad", color=color, va="center")
+ax.plot(np.cos(planet_angle), np.sin(planet_angle), "o", color="black", ms=7)
+ax.plot(0.0, 0.0, "*", color="goldenrod", ms=12, mec="black", mew=0.5)
+ax.set_aspect("equal")
+ax.set_xlim(-1.3, 2.7)
+ax.set_xlabel("along the reference axis [$a$]")
+ax.set_ylabel("across the reference axis [$a$]");
+```
+
 The planet has not moved and $M$ has changed by a radian, so a solver that takes $M$ and $e$ is
 fed a number that depends on a choice that does not matter. It also needs the direction of
 periapsis separately, which is undefined at $e = 0$.
@@ -267,6 +292,29 @@ for name, solver in solvers.items():
     print(f"{name:18s} d sin(F)/de = {float(grad):.12f}")
 ```
 
+Here is the same derivative as $e$ changes, with the exact value of the rule on the left and
+each solver's departure from it on the right.
+
+```{code-cell} ipython3
+e_scan = np.linspace(0.0, 0.95, 40)
+F_exact = np.full_like(e_scan, 1.3)
+for _ in range(60):  # Newton iteration on F - e sin F = 1.3, in double precision
+    F_exact -= (F_exact - e_scan * np.sin(F_exact) - 1.3) / (1 - e_scan * np.cos(F_exact))
+exact_grad = np.cos(F_exact) * np.sin(F_exact) / (1 - e_scan * np.cos(F_exact))
+
+fig, (ax_grad, ax_err) = plt.subplots(1, 2, figsize=(9.0, 3.4), layout="constrained")
+ax_grad.plot(e_scan, exact_grad, color="black", lw=1.2)
+for k, (name, solver) in enumerate(solvers.items()):
+    grads = np.asarray(jax.vmap(jax.grad(lambda e: sin_f(e, solver)))(jnp.asarray(e_scan)))
+    ax_grad.plot(e_scan[::4], grads[::4], "o", color=f"C{k}", ms=4)
+    ax_err.semilogy(e_scan, np.maximum(np.abs(grads - exact_grad), 1e-17), "o-", ms=3, color=f"C{k}", label=name)
+ax_grad.set_xlabel("eccentricity $e$")
+ax_grad.set_ylabel(r"$\mathrm{d}\,\sin F\, /\, \mathrm{d}e$")
+ax_err.set_xlabel("eccentricity $e$")
+ax_err.set_ylabel("gradient error")
+ax_err.legend(frameon=False, fontsize=8);
+```
+
 The gradients agree with the finite difference to the same degree that the values agree
 with the exact root. A solver whose value is accurate has an accurate gradient, and the
 coarse `Grid` has a gradient with the error of its value and no extra noise from
@@ -288,6 +336,22 @@ for name, solver in solvers.items():
     print(f"{name:18s} largest float32 residual [rad]: {float(jnp.abs(r).max()):.1e}")
 ```
 
+Here is the residual of each solver across $\lambda$, for the same cell.
+
+```{code-cell} ipython3
+fig, axes = plt.subplots(2, 2, figsize=(8.0, 4.6), layout="constrained", sharex=True, sharey=True)
+for k, (ax, (name, solver)) in enumerate(zip(axes.ravel(), solvers.items())):
+    sin_32, cos_32 = kepler(lam32, jnp.float32(0.5), jnp.float32(0.0), solver=solver)
+    sin_64, cos_64 = sin_32.astype(jnp.float64), cos_32.astype(jnp.float64)
+    r = lam32.astype(jnp.float64) - (jnp.arctan2(sin_64, cos_64) - 0.5 * sin_64)
+    ax.plot(lam, 1e7 * r, color=f"C{k}", lw=0.6)
+    ax.set_title(name)
+for ax in axes[-1]:
+    ax.set_xlabel(r"mean longitude $\lambda$ [rad]")
+for ax in axes[:, 0]:
+    ax.set_ylabel("residual [$10^{-7}$ rad]")
+```
+
 ## Phases far from the epoch
 
 A planet observed years after the epoch has a mean longitude of thousands of radians.
@@ -304,6 +368,22 @@ reduced = float(np.float32(np.arctan2(np.sin(longitude), np.cos(longitude)))) - 
 print(f"float32 step at 4000 rad: {float(np.spacing(np.float32(4000.0))):.1e} rad")
 print(f"error storing the longitude directly: {abs(as_given):.1e} rad")
 print(f"error storing the reduced angle:      {abs(reduced):.1e} rad")
+```
+
+Here is the `float32` step against the size of the number, with the longitude above and the
+largest reduced angle, $\pi$, marked.
+
+```{code-cell} ipython3
+magnitude = np.logspace(0, 5, 300)
+step = np.spacing(magnitude.astype(np.float32)).astype(float)
+fig, ax = plt.subplots(figsize=(5.4, 3.4), layout="constrained")
+ax.loglog(magnitude, step, color=hwostyle.palette.cyan)
+ax.plot(4000.0, float(np.spacing(np.float32(4000.0))), "o", color=hwostyle.palette.pink, ms=7)
+ax.plot(np.pi, float(np.spacing(np.float32(np.pi))), "o", color="black", ms=7)
+ax.text(5000.0, float(np.spacing(np.float32(4000.0))) * 0.4, "4000 rad", color=hwostyle.palette.pink)
+ax.text(4.5, float(np.spacing(np.float32(np.pi))) * 1.5, r"$\pi$ rad", color="black")
+ax.set_xlabel("size of the stored angle [rad]")
+ax.set_ylabel("float32 step [rad]");
 ```
 
 The reduced angle is stored far more accurately, so for a phase far from the epoch, supply a
