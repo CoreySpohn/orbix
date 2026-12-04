@@ -137,7 +137,7 @@ planet's $M$.
 
 ```{code-cell} ipython3
 around_circle = np.linspace(0.0, 2 * np.pi, 200)
-fig, ax = plt.subplots(figsize=(5.4, 4.0), layout="constrained")
+fig, ax = plt.subplots(figsize=(4.8, 4.0), layout="constrained")
 ax.plot(np.cos(around_circle), np.sin(around_circle), color="0.6", lw=1.0)
 ax.plot([0.0, np.cos(planet_angle)], [0.0, np.sin(planet_angle)], color="0.4", lw=1.0)
 for periapsis_angle, color, radius in ((0.0, hwostyle.palette.cyan, 0.35),
@@ -148,11 +148,11 @@ for periapsis_angle, color, radius in ((0.0, hwostyle.palette.cyan, 0.35),
     ax.plot(radius * np.cos(arc), radius * np.sin(arc), color=color, lw=1.4)
     middle = (periapsis_angle + planet_angle) / 2
     ax.text(1.25 * np.cos(periapsis_angle), 1.25 * np.sin(periapsis_angle),
-            f"periapsis, $M$ = {planet_angle - periapsis_angle:.0f} rad", color=color, va="center")
+            f"periapsis\n$M$ = {planet_angle - periapsis_angle:.0f} rad", color=color, va="center")
 ax.plot(np.cos(planet_angle), np.sin(planet_angle), "o", color="black", ms=7)
 ax.plot(0.0, 0.0, "*", color="goldenrod", ms=12, mec="black", mew=0.5)
 ax.set_aspect("equal")
-ax.set_xlim(-1.3, 2.7)
+ax.set_xlim(-1.3, 2.0)
 ax.set_xlabel("along the reference axis [$a$]")
 ax.set_ylabel("across the reference axis [$a$]");
 ```
@@ -247,6 +247,27 @@ error, so their curves overlap. A three-step `Halley` is as good
 until the orbit gets eccentric and then degrades, which is what a fixed iteration count
 means: it is exact for the orbits it was sized for and silently worse past them.
 
+Here is how the Halley iteration gets there, at $e = 0.9$. Each curve is the residual after
+that many steps, across the mean longitude.
+
+```{code-cell} ipython3
+fig, ax = plt.subplots(figsize=(6.0, 3.6), layout="constrained")
+for steps, color in zip((1, 2, 3, 4), (hwostyle.palette.pink, hwostyle.palette.yellow,
+                                       hwostyle.palette.cyan, "black")):
+    sin_f, cos_f = kepler(lam, 0.9, 0.0, solver=Halley(steps=steps))
+    r = lam - (jnp.arctan2(sin_f, cos_f) - 0.9 * sin_f)
+    r = jnp.arctan2(jnp.sin(r), jnp.cos(r))
+    ax.semilogy(lam, np.maximum(np.abs(np.asarray(r)), 1e-17), color=color, lw=1.0,
+                label=f"{steps} step{'s' if steps > 1 else ''}")
+ax.set_xlabel(r"mean longitude $\lambda$ [rad]")
+ax.set_ylabel("residual [rad]")
+ax.set_ylim(top=1e2)
+ax.legend(frameon=False, fontsize=8, ncol=4, loc="upper center");
+```
+
+Each step removes many orders of magnitude, and by the fourth only rounding is left. The
+last residual to go is at periapsis, $\lambda = 0$, where the curve of $E$ against $M$ is steepest.
+
 `Grid` is a lookup, so its error is set by the table spacing and does not reach rounding
 error at any eccentricity. It is not monotonic in $e$, because how the table nodes line up
 with the sampled $e$ changes the interpolation error. `Halley`'s docstring gives the limit of its default step
@@ -306,7 +327,7 @@ fig, (ax_grad, ax_err) = plt.subplots(1, 2, figsize=(9.0, 3.4), layout="constrai
 ax_grad.plot(e_scan, exact_grad, color="black", lw=1.2)
 for k, (name, solver) in enumerate(solvers.items()):
     grads = np.asarray(jax.vmap(jax.grad(lambda e: sin_f(e, solver)))(jnp.asarray(e_scan)))
-    ax_grad.plot(e_scan[::4], grads[::4], "o", color=f"C{k}", ms=4)
+    ax_grad.plot(e_scan[::4], grads[::4], "o", color=f"C{k}", ms=10 - 2.5 * k, mfc="none")
     ax_err.semilogy(e_scan, np.maximum(np.abs(grads - exact_grad), 1e-17), "o-", ms=3, color=f"C{k}", label=name)
 ax_grad.set_xlabel("eccentricity $e$")
 ax_grad.set_ylabel(r"$\mathrm{d}\,\sin F\, /\, \mathrm{d}e$")
@@ -381,7 +402,7 @@ ax.loglog(magnitude, step, color=hwostyle.palette.cyan)
 ax.plot(4000.0, float(np.spacing(np.float32(4000.0))), "o", color=hwostyle.palette.pink, ms=7)
 ax.plot(np.pi, float(np.spacing(np.float32(np.pi))), "o", color="black", ms=7)
 ax.text(5000.0, float(np.spacing(np.float32(4000.0))) * 0.4, "4000 rad", color=hwostyle.palette.pink)
-ax.text(4.5, float(np.spacing(np.float32(np.pi))) * 1.5, r"$\pi$ rad", color="black")
+ax.text(0.9 * np.pi, float(np.spacing(np.float32(np.pi))) * 4.0, r"$\pi$ rad", color="black", ha="right")
 ax.set_xlabel("size of the stored angle [rad]")
 ax.set_ylabel("float32 step [rad]");
 ```
