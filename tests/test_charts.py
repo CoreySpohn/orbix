@@ -19,6 +19,7 @@ from orbix.system import (
     reflect_line_of_sight,
     sky_block_to_frame,
 )
+from orbix.system.charts import _chi_four_icdf
 from orbix.system.rotation import rotate
 
 
@@ -318,6 +319,22 @@ def test_unconstrained(chart):
         atol=float(roundoff(1, n_ops=8, dtype=orbit.quat.dtype)),
         rtol=0,
     )
+
+
+def test_chi_four_icdf_gradient():
+    """Fails if bisection drops the frame radius gradient or leaks it at the ends.
+
+    Balance central difference truncation h^2 against roundoff eps/h.
+    Allow for curvature near the tails, at least 0.1 from either endpoint.
+    """
+    q = jnp.array([0.0, 0.1, 0.4, 0.9, 1.0])
+    interior = q[1:-1]
+    h = eps(q) ** (1 / 3)
+    fd = (_chi_four_icdf(interior + h) - _chi_four_icdf(interior - h)) / (2 * h)
+    _, forward = jax.jvp(_chi_four_icdf, (q,), (jnp.ones_like(q),))
+    reverse = jax.grad(lambda p: _chi_four_icdf(p).sum())(q)
+    for derivative in (forward, reverse):
+        np.testing.assert_allclose(derivative, np.pad(fd, 1), rtol=40 * h**2)
 
 
 @pytest.mark.parametrize("gauge_sd", [0.1, None])
