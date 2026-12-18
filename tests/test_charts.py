@@ -335,6 +335,13 @@ def test_chi_four_icdf_gradient():
     reverse = jax.grad(lambda p: _chi_four_icdf(p).sum())(q)
     for derivative in (forward, reverse):
         np.testing.assert_allclose(derivative, np.pad(fd, 1), rtol=40 * h**2)
+    # Second order differentiates the rule itself: d2r/dq2 = -f'(r) / f(r)^3
+    # with f(r) = r^3 exp(-r^2/2) / 2 and f'(r) = (3 r^2 - r^4) exp(-r^2/2) / 2.
+    r = _chi_four_icdf(interior)
+    pdf = 0.5 * r**3 * jnp.exp(-0.5 * r**2)
+    dpdf = 0.5 * (3 * r**2 - r**4) * jnp.exp(-0.5 * r**2)
+    second = jax.vmap(jax.grad(jax.grad(_chi_four_icdf)))(interior)
+    np.testing.assert_allclose(second, -dpdf / pdf**3, rtol=1e3 * eps(q))
 
 
 @pytest.mark.parametrize("gauge_sd", [0.1, None])
