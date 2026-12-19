@@ -132,6 +132,7 @@ def _wrap_angles(coords, columns):
     return coords.at[..., cols].set(angles)
 
 
+@jax.custom_jvp
 def _chi_four_icdf(q):
     """Quantile of the norm of a standard normal four-vector, by bisection.
 
@@ -151,6 +152,20 @@ def _chi_four_icdf(q):
         0, 80, step, (jnp.zeros_like(q), jnp.full_like(q, 800.0))
     )
     return jnp.sqrt(low + high)
+
+
+@_chi_four_icdf.defjvp
+def _chi_four_icdf_jvp(primals, tangents):
+    (q,), (dq,) = primals, tangents
+    r = _chi_four_icdf(q)
+    # Integrating the Gamma(2, 1) density up to t = r^2/2 gives
+    # F(r) = 1 - (1 + t) exp(-t), so f(r) = F'(r) = r^3 exp(-t)/2.
+    # F(r) = q implies dr = dq / f(r) inside the open cube.
+    pdf = 0.5 * r**3 * jnp.exp(-0.5 * r**2)
+    # The finite bracket saturates at the ends. Mask before dividing.
+    interior = (q > 0) & (q < 1) & (pdf > 0)
+    safe_pdf = jnp.where(interior, pdf, 1.0)
+    return r, jnp.where(interior, dq / safe_pdf, 0.0)
 
 
 def _finite_ends(low, high):

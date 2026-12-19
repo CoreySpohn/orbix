@@ -7,7 +7,7 @@ name = "orbix"
 description = "A JAX library of functions useful for exoplanet simulations"
 requires-python = ">=3.12"
 dependencies = [
-    "jax>=0.4.34",
+    "jax>=0.8.1",
     "numpy>=2.2",
     "equinox>=0.13.2",
     "interpax>=0.3.3",
@@ -55,20 +55,15 @@ docs = [
 # the viz extra: without it those modules fail to IMPORT on a clean runner and
 # the whole viz suite silently does not run.
 test = [
-    "pytest>=7.3.2",
+    "pytest>=9.0",
     "beartype>=0.18.5",
     "hypothesis>=6.100.0",
-    "pytest-xdist>=2.5",
+    "pytest-xdist>=3.8.0",
     "pytest-testmon>=2.0.7",
     "pytest-markdown-docs>=0.5.0",
     "pytest-timeout>=1.3.1",
-    "pytest-fail-slow>=0.1.0",
     "mpmath>=1.3",
     "orbix[viz]>=2.0",
-    # The slow renderer tests exercise eyepiece.manim.
-    "manim>=0.21,<0.22",
-    # Manim 0.21 uses the Image.fromarray mode argument removed in Pillow 13.
-    "pillow>=11,<13",
     "EXOSIMS>=3.4.1",
     "astropy>=6.1",
     "packaging>=23.2",
@@ -87,6 +82,7 @@ select = ["D", "E", "F", "I", "B", "UP", "RUF", "NPY"]
 convention = "google"
 
 [tool.pytest.ini_options]
+strict = true
 addopts = "-p hwoutils.testing.precision"
 default_precision = "float32"
 precision_guard_enforce = true
@@ -94,10 +90,6 @@ filterwarnings = [
     "error",
     # tol-colors 2.2 calls Colormap.set_bad, pending deprecation in Matplotlib 3.11.
     'ignore:The set_bad function will be deprecated in a future version[.].*:PendingDeprecationWarning:tol_colors',
-    # Pydub 0.25.1 uses non-raw regex strings, warned on a fresh Python 3.12 import.
-    'ignore:invalid escape sequence:SyntaxWarning:.*pydub[./]utils',
-    # Manim imports Pydub, which still imports Python 3.12's deprecated audioop.
-    "ignore:'audioop' is deprecated and slated for removal in Python 3.13:DeprecationWarning:pydub\\.utils",
 ]
 markers = [
     "medium: tests with a 30-second default time budget",
@@ -110,6 +102,7 @@ mode = "report"
 unit_s = 5
 medium_s = 30
 slow_s = 300
+exclude_compile_time = true
 
 [tool.deptry]
 known_first_party = ["orbix"]

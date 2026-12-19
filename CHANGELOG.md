@@ -1,5 +1,14 @@
 # Changelog
 
+## [6.0.1](https://github.com/CoreySpohn/orbix/compare/v6.0.0...v6.0.1) (2026-12-19)
+
+
+### Bug Fixes
+
+* **charts:** implicit-function derivative for the chi-four inverse CDF bisection ([8f75993](https://github.com/CoreySpohn/orbix/commit/8f75993786cdd8f9ad2d1e9102d42f8b857cc832))
+* **lambert:** differentiate the minimum and selected transfer root implicitly ([76825a1](https://github.com/CoreySpohn/orbix/commit/76825a183955b228a3c9ce148e2dcf6b26eaf091))
+* **orbix:** keep float32 angle wraps inside their half-open range ([718ede5](https://github.com/CoreySpohn/orbix/commit/718ede51d24ef4fef5aebc79ec5aa25285a7436f))
+
 ## [6.0.0](https://github.com/CoreySpohn/orbix/compare/v5.0.0...v6.0.0) (2026-11-28)
 
 

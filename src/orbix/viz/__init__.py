@@ -8,7 +8,7 @@ checked only when a plot function is first touched.
 
 ``prepare_sky_track`` and ``prepare_sky_view`` build renderer-neutral
 ``eyepiece.prepared`` records and import neither Matplotlib nor a renderer;
-``eyepiece.mpl`` and ``eyepiece.manim`` draw what they return.
+``eyepiece.mpl`` draws what they return.
 """
 
 import importlib

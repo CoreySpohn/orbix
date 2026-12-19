@@ -12,9 +12,9 @@ The transfer is parameterized by ``x = cos(alpha/2)`` on the open interval
 sign of ``x``, and the time of flight ``T(x)`` is strictly decreasing for
 ``N = 0`` and U-shaped (two roots per achievable TOF) for ``N >= 1``
 revolutions. Roots are bracketed by a fixed-iteration ternary search for
-the TOF minimum, then bisected, then polished with Newton steps that carry
-implicit-function-theorem gradients (the bracketing itself runs under
-``stop_gradient``).
+the TOF minimum, then bisected, then polished with Newton steps.
+The root and the interior minimum are differentiated implicitly, independent
+of the number of Newton steps.
 
 Every solution family is indexed by three discrete choices:
 
@@ -43,7 +43,7 @@ from jaxtyping import Array
 # Interior clip for the x domain: keeps arccos/arcsin gradients finite and
 # bounds the semi-major axis at a ~ s / (4 * _X_EPS).
 _X_EPS = 1e-9
-# Sign-preserving floor for Newton denominators (dT/dx -> 0 only at the
+# Sign-preserving floor for scalar solves (dT/dx -> 0 only at the
 # multi-rev double root, where sensitivity is genuinely unbounded).
 _DTOF_FLOOR = 1e-30
 
@@ -122,11 +122,29 @@ def _parabolic_factor(lam):
     return (1 - lam) * (1 + lam + lam * lam)
 
 
+def _safe_slope(d):
+    """Bound the reciprocal near coalescing roots."""
+    floor = like(_DTOF_FLOOR, d)
+    return jnp.where(d >= 0.0, jnp.maximum(d, floor), jnp.minimum(d, -floor))
+
+
+def _tangent_solve(linear, rhs):
+    """Solve the scalar linearized equation at a converged interior root."""
+    return rhs / _safe_slope(linear(jnp.ones_like(rhs)))
+
+
 def _minimum_tof(s, lam, mu, N, edge, iters):
     """Return the minimum time and its corresponding elliptic bracket endpoint."""
 
     def multirev():
-        x = jax.lax.stop_gradient(_tof_argmin_x(s, lam, mu, N, edge, iters))
+        # The optimum moves with the geometry. Its motion contributes to
+        # the second derivative of the minimum even though T_x vanishes.
+        x = jax.lax.custom_root(
+            lambda x: jax.grad(_tof_of_x)(x, s, lam, mu, N),
+            jnp.zeros_like(edge),
+            lambda _, __: _tof_argmin_x(s, lam, mu, N, edge, iters),
+            _tangent_solve,
+        )
         return _tof_of_x(x, s, lam, mu, N), x
 
     def zero_rev():
@@ -144,7 +162,6 @@ def _tof_argmin_x(s, lam, mu, N, edge, iters: int) -> Array:
     """Locate the x minimizing ``T(x)`` via fixed-iteration ternary search.
 
     For ``N >= 1`` the minimum is the interior double-root point.
-    This search accepts values only. Callers wrap it in ``stop_gradient``.
     """
 
     def body(_, bounds):
@@ -175,19 +192,12 @@ def _bisect_x(tof, s, lam, mu, N, lo, hi, iters: int) -> Array:
 
 
 def _newton_polish(x, tof, s, lam, mu, N, edge, steps: int) -> Array:
-    """Differentiable Newton refinement of a gradient-stopped root.
-
-    Refines ``T(x) = tof`` and, because the incoming ``x`` carries no
-    gradients, attaches the implicit-function gradients of the root to
-    every upstream input.
-    """
+    """Refine the primal root before implicit differentiation."""
     dtof_dx = jax.grad(_tof_of_x, argnums=0)
-    floor = like(_DTOF_FLOOR, x)
     for _ in range(steps):
         f = _tof_of_x(x, s, lam, mu, N) - tof
         d = dtof_dx(x, s, lam, mu, N)
-        d_safe = jnp.where(d >= 0.0, jnp.maximum(d, floor), jnp.minimum(d, -floor))
-        x = jnp.clip(x - f / d_safe, -edge, edge)
+        x = jnp.clip(x - f / _safe_slope(d), -edge, edge)
     return x
 
 
@@ -237,8 +247,9 @@ def lambert_solve(
         bisect_iters: Fixed bisection iterations (static).
         ternary_iters: Fixed ternary-search iterations for the TOF
             minimum used to bracket and to test existence (static).
-        polish_steps: Differentiable Newton refinements (static); these
-            carry the implicit-function gradients of the solution.
+        polish_steps: Newton refinements (static). Even zero steps retains
+            implicit derivatives. These assume a converged interior solution
+            away from the double root, where sensitivity is unbounded.
 
     Returns:
         tuple[Array, Array, Array]: Terminal velocities and validity flag:
@@ -256,10 +267,18 @@ def lambert_solve(
     edge = _x_edge(s)
     tof_min, x_min = _minimum_tof(s, lam, mu, N, edge, ternary_iters)
 
-    x_lo = _bisect_x(tof, s, lam, mu, N, -edge, x_min, bisect_iters)
-    x_hi = _bisect_x(tof, s, lam, mu, N, x_min, edge, bisect_iters)
-    x_raw = jax.lax.stop_gradient(jnp.where(high_branch, x_hi, x_lo))
-    x = _newton_polish(x_raw, tof, s, lam, mu, N, edge, polish_steps)
+    def solve(_, __):
+        lo = jnp.where(high_branch, x_min, -edge)
+        hi = jnp.where(high_branch, edge, x_min)
+        seed = _bisect_x(tof, s, lam, mu, N, lo, hi, bisect_iters)
+        return _newton_polish(seed, tof, s, lam, mu, N, edge, polish_steps)
+
+    x = jax.lax.custom_root(
+        lambda x: _tof_of_x(x, s, lam, mu, N) - tof,
+        jnp.zeros_like(edge),
+        solve,
+        _tangent_solve,
+    )
 
     v1, v2 = _terminal_velocities(r1, r2, x, s, lam, mu, long_way, r1n, r2n, c)
     is_multirev = jnp.asarray(N) >= 1
@@ -281,8 +300,8 @@ def lambert_tof_min(
 
     For ``N >= 1`` this is the TOF at the double-root point (solutions
     exist iff ``tof >= lambert_tof_min``); for ``N = 0`` it is the
-    parabolic limit, which bounds the elliptic family from below. Gradients
-    are correct at interior minima by the envelope theorem.
+    parabolic limit, which bounds the elliptic family from below. Interior
+    minima are differentiated through the stationarity condition.
 
     Args:
         r1: Position at the first epoch, shape ``(3,)``.

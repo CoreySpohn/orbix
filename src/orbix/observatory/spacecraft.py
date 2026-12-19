@@ -163,6 +163,10 @@ class Spacecraft(eqx.Module):
         The uniform grid includes both endpoints. A zero-duration interval
         has fraction 1 or 0 according to its single-time keepout decision.
 
+        Boundary times are not differentiable with respect to target or
+        orbit parameters. Boolean bisection passes derivatives only through
+        the interval endpoints, including for the visible fraction.
+
         Each pair of opposite grid decisions brackets a transition. Eight
         bisections give a bracket width ``delta_d = (stop_d-start_d) /
         ((n_samples-1) * 256)``. The midpoint estimates ``first_d``, ``last_d``
