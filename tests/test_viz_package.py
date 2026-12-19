@@ -121,12 +121,12 @@ def test_preparation_runs_without_either_renderer_interface():
         "                        iwa_arcsec=0.3, history=3)\n"
         "seq.frame(6); seq.strip([0, 3]); seq.at(2.5); seq.schedule(1.0, 10)\n"
         "prepare_sky_view(xy, iwa_arcsec=0.3)\n"
-        "for name in ('matplotlib', 'manim', 'eyepiece.mpl', 'eyepiece.manim',\n"
+        "for name in ('matplotlib', 'eyepiece.mpl',\n"
         "             'orbix.viz.orbit', 'orbix.viz.anim'):\n"
         "    assert name not in sys.modules, name\n"
         "print('prepared')\n"
     )
-    blocked = ["matplotlib", "manim", "eyepiece.mpl", "eyepiece.manim"]
+    blocked = ["matplotlib", "eyepiece.mpl"]
     result = _run_blocked(blocked, body)
     assert result.returncode == 0, result.stderr
     assert result.stdout.strip() == "prepared"

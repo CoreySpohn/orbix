@@ -28,8 +28,7 @@ again, so they cannot disagree about where the planet is.
 
 Their module imports NumPy, JAX, the orbit types, and `eyepiece.prepared`,
 and no renderer. Drawing belongs to
-`eyepiece.mpl` for figures and movies and `eyepiece.manim` for native Manim
-clips. The records, scales, and sample-and-hold time rules are described in
+`eyepiece.mpl`, for figures and movies. The records, scales, and sample-and-hold time rules are described in
 eyepiece's
 [prepared views guide](https://eyepiece.readthedocs.io/en/latest/prepared-views.html).
 
@@ -250,37 +249,6 @@ tracks = np.stack(
 bare = prepare_sky_view(tracks, source_ids="planet b", iwa_arcsec=0.06)
 print(np.shares_memory(find_element(bare, "path/0").xy, tracks))
 ```
-
-## In a talk
-
-The same sequence plays as a native Manim clip through `eyepiece.manim`,
-with a profile sized for slides and the same cast, so the planet keeps its
-color from paper to talk. The code below is shown rather than run, because
-rendering Manim media needs system libraries a documentation builder does
-not have.
-
-This block needs Manim and its system rendering libraries.
-
-```python notest
-import manim
-import eyepiece.manim as em
-from matplotlib.colors import to_hex
-
-TALK = snapshot_profile()  # 24 pt text and 1.5 pt strokes
-
-
-class Orbit(manim.Scene):
-    def construct(self):
-        self.camera.background_color = manim.ManimColor(to_hex(TALK.background_color))
-        clip = em.animate(sequence, cast=CAST, profile=TALK)
-        self.add(clip.mobject)
-        self.play(clip.playback(run_time=8))
-```
-
-Render it with Manim's caching disabled (`manim --disable_caching`). The
-playback follows the same physical-time schedule as the Matplotlib movie.
-Eyepiece's [Manim guide](https://eyepiece.readthedocs.io/en/latest/manim.html)
-covers the parts, reveals, and Manim Slides.
 
 ## Migrating from the earlier sky-track functions
 

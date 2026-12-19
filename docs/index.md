@@ -128,7 +128,7 @@ Plotting lives in the optional `orbix.viz` package, built on
 `pip install 'orbix[viz]'`; the base install carries no plotting stack.
 Start with {doc}`examples/orbits`; {doc}`examples/observatory` checks keepout and
 computes the zodiacal-light pointing angles of a target; {doc}`examples/prepared` prepares sky
-tracks once for a still, a strip, a movie, and a Manim clip; {doc}`gallery`
+tracks once for a still, a strip, and a movie; {doc}`gallery`
 shows every function it exports.
 
 ```{toctree}

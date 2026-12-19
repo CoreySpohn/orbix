@@ -4,10 +4,9 @@
 needs -- propagating the orbit over the whole time grid, projecting it to
 arcsec, and moving the result from the device to the host -- exactly once,
 and returns an ``eyepiece`` prepared ``Sequence``. A still
-(``sequence.frame(i)``), a strip of epochs (``sequence.strip([...])``), a
-Matplotlib movie (``eyepiece.mpl.animate``), and a Manim clip
-(``eyepiece.manim.animate``) are then all views of that one prepared
-storage; none of them propagates again. ``prepare_sky_view`` builds the
+(``sequence.frame(i)``), a strip of epochs (``sequence.strip([...])``), and
+a Matplotlib movie (``eyepiece.mpl.animate``) are then all views of that one
+prepared storage; none of them propagates again. ``prepare_sky_view`` builds the
 same view without a time axis, for a static figure of bare tracks that
 carry no timestamps.
 

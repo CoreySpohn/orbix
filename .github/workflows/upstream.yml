@@ -15,7 +15,6 @@ concurrency:
 
 env:
   JAX_PLATFORMS: cpu
-  EYEPIECE_REQUIRE_MANIM: "1"
   # Batched programs can stall on 2-vCPU runners with the default Eigen threading.
   XLA_FLAGS: --xla_cpu_multi_thread_eigen=false intra_op_parallelism_threads=1
   JAX_COMPILATION_CACHE_DIR: ${{ github.workspace }}/.jax_cache
@@ -37,12 +36,6 @@ jobs:
           python-version: "3.12"
           enable-cache: true
           cache-dependency-glob: "pyproject.toml"
-
-      # Manim's Python extensions need Cairo and Pango headers at install time.
-      - name: Install renderer build dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install --no-install-recommends -y libcairo2-dev libpango1.0-dev pkg-config
 
       - name: Install the package and upstream pre-releases
         run: |
@@ -79,12 +72,6 @@ jobs:
           python-version: "3.12"
           enable-cache: true
           cache-dependency-glob: "pyproject.toml"
-
-      # Manim's Python extensions need Cairo and Pango headers at install time.
-      - name: Install renderer build dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install --no-install-recommends -y libcairo2-dev libpango1.0-dev pkg-config
 
       - name: Install the lowest direct dependencies
         run: |

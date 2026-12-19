@@ -7,8 +7,6 @@ is always a propagated sample -- never a point interpolated along a chord,
 which could invent an inner-working-angle crossing the orbit never makes.
 """
 
-import os
-
 import jax.numpy as jnp
 import matplotlib
 
@@ -44,15 +42,6 @@ def _close_figures():
     """Close every figure a test creates."""
     yield
     plt.close("all")
-
-
-def _require_manim():
-    """Import Manim, failing (not skipping) when EYEPIECE_REQUIRE_MANIM=1."""
-    if os.environ.get("EYEPIECE_REQUIRE_MANIM") == "1":
-        import manim
-
-        return manim
-    return pytest.importorskip("manim")
 
 
 def _circle(n, radius=1.0, turns=1.0, phase=0.0):
@@ -732,129 +721,3 @@ def test_static_view_from_an_orbit_matches_the_sequence_paths():
                 find_element(view, f"path/{k}").xy, expected[k]
             )
         assert view.axes.x_limits == sequence.template.axes.x_limits
-
-
-# --- Manim places the same data coordinates -------------------------------------
-
-
-def _scene_to_data(points, frame, spec):
-    """Invert a panel frame's data-to-scene map, for (P, 3) scene points."""
-    _, upper_left, lower_left, lower_right = frame.get_vertices()
-    x_vec, y_vec = lower_right - lower_left, upper_left - lower_left
-    rel = np.asarray(points, float) - lower_left
-    u = rel @ x_vec / (x_vec @ x_vec)
-    v = rel @ y_vec / (y_vec @ y_vec)
-    if spec.x_reverse:
-        u = 1.0 - u
-    x_low, x_high = spec.x_limits
-    y_low, y_high = spec.y_limits
-    return np.stack([x_low + u * (x_high - x_low), y_low + v * (y_high - y_low)], 1)
-
-
-@pytest.mark.slow
-def test_manim_places_heads_observations_and_iwa_in_data_coordinates(tmp_path):
-    """Manim places heads, observations, star, and IWA in data space."""
-    manim = _require_manim()
-    import eyepiece.manim as em
-
-    obs = (
-        np.array([[0.5, 0.25], [-0.4, 0.1]]),
-        np.array([0.02, 0.05]),
-        np.array([0.03, 0.01]),
-    )
-    tracks = np.concatenate([_circle(6), _circle(6, radius=0.7, phase=0.3)])
-    sequence = prepare_sky_track(
-        tracks,
-        time_d=np.arange(6.0),
-        source_ids=("b", "c"),
-        observations=obs,
-        iwa_arcsec=0.2,
-        history="all",
-    )
-    with manim.tempconfig({"media_dir": str(tmp_path / "media")}):
-        result = em.render(sequence.frame(0))
-        frame = result.parts["sky/frame"]
-        spec = sequence.template.axes
-        for i in (3, 0, 5):
-            result.update(sequence.frame(i))
-            for k in range(2):
-                (marker,) = result.parts[f"head/{k}"]
-                xy = _scene_to_data([marker.get_center()], frame, spec)[0]
-                np.testing.assert_allclose(xy, tracks[k, i], atol=1e-9)
-        centers = [m.get_center() for m in result.parts["observations"]]
-        np.testing.assert_allclose(
-            _scene_to_data(centers, frame, spec), obs[0], atol=1e-9
-        )
-        (star,) = result.parts["star"]
-        np.testing.assert_allclose(
-            _scene_to_data([star.get_center()], frame, spec)[0], [0.0, 0.0], atol=1e-9
-        )
-        iwa_xy = _scene_to_data(result.parts["iwa"].get_anchors(), frame, spec)
-        np.testing.assert_allclose(np.linalg.norm(iwa_xy, axis=1), 0.2, rtol=1e-6)
-        # positive RA is drawn left of the star
-        (head,) = result.parts["head/0"]
-        result.update(sequence.frame(0))
-        assert head.get_center()[0] < star.get_center()[0]
-
-
-@pytest.mark.slow
-def test_manim_error_bar_endpoints_match_data_and_matplotlib(tmp_path):
-    """Manim error bars end at xy -/+ err, RA-left, where Matplotlib draws them."""
-    manim = _require_manim()
-    import eyepiece.manim as em
-    from eyepiece import mpl
-
-    xy = np.array([[0.5, 0.25], [-0.4, 0.1], [0.05, -0.3]])
-    xerr = np.array([0.02, 0.05, 0.08])
-    yerr = np.array([0.03, 0.01, 0.06])
-    sequence = prepare_sky_track(
-        _circle(4), time_d=np.arange(4.0), observations=(xy, xerr, yerr)
-    )
-    view = sequence.frame(1)
-    spec = view.axes
-    mpl_result = mpl.render(view)
-    with manim.tempconfig({"media_dir": str(tmp_path / "media")}):
-        result = em.render(view)
-        frame = result.parts["sky/frame"]
-        for name, axis, err in (("xerr", 0, xerr), ("yerr", 1, yerr)):
-            bars = list(result.parts[f"observations/{name}"])
-            assert len(bars) == len(xy)
-            starts = np.array([bar.points[0] for bar in bars])
-            ends = np.array([bar.points[-1] for bar in bars])
-            ends_data = np.stack(
-                [
-                    _scene_to_data(starts, frame, spec),
-                    _scene_to_data(ends, frame, spec),
-                ],
-                axis=1,
-            )
-            ends_data = np.sort(ends_data, axis=1)  # (P, 2 ends, 2), low end first
-            low, high = xy.copy(), xy.copy()
-            low[:, axis] -= err
-            high[:, axis] += err
-            order = np.argsort(np.stack([low[:, axis], high[:, axis]], 1), axis=1)
-            assert np.all(order[:, 0] == 0)
-            np.testing.assert_allclose(ends_data[:, 0], low, atol=1e-9)
-            np.testing.assert_allclose(ends_data[:, 1], high, atol=1e-9)
-
-            mpl_segments = np.sort(
-                np.asarray(mpl_result.parts[f"observations/{name}"].get_segments()),
-                axis=1,
-            )
-            np.testing.assert_allclose(ends_data, mpl_segments, atol=1e-9)
-
-        # positive RA is on the left: the +xerr end sits left of the -xerr end
-        for bar, x_low, x_high in zip(
-            result.parts["observations/xerr"],
-            xy[:, 0] - xerr,
-            xy[:, 0] + xerr,
-            strict=False,
-        ):
-            scene_x = [bar.points[0][0], bar.points[-1][0]]
-            data_x = _scene_to_data(
-                np.array([bar.points[0], bar.points[-1]]), frame, spec
-            )[:, 0]
-            at_high = scene_x[int(np.argmax(data_x))]
-            at_low = scene_x[int(np.argmin(data_x))]
-            assert at_high < at_low
-            np.testing.assert_allclose(sorted(data_x), [x_low, x_high], atol=1e-9)

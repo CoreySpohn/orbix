@@ -337,8 +337,7 @@ They do the orbit science once, propagating over the whole time grid and
 projecting to arcseconds, and return eyepiece prepared records rather than a
 figure: `prepare_sky_view` a static `TrackView`, and `prepare_sky_track` a
 `Sequence` whose samples are the propagated epochs, with a head per track, an
-optional trail, and a clock. `eyepiece.mpl` draws either one, and
-`eyepiece.manim` draws the same records natively for a talk. Each element has
+optional trail, and a clock. `eyepiece.mpl` draws either one. Each element has
 a stable ID (`path/<k>`, `head/<k>`, `trail/<k>`, `observations`, `iwa`,
 `star`, `clock`), which is how a caller reaches its artist afterwards.
 {doc}`examples/prepared` takes one sequence to a still, a strip, and a movie.
