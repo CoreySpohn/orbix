@@ -48,7 +48,7 @@ docs = [
   "sphinx_autodoc_typehints>=2.1",
   "ipython>=8.24",
   "matplotlib>=3.11",
-  "eyepiece>=0.15.0",
+  "eyepiece>=0.16.0",
   "hwostyle>=1.7.0",
 ]
 # The viz tests import matplotlib and eyepiece, so the test extra has to carry
@@ -73,7 +73,7 @@ test = [
 # trail's `depth=` argument, and eyepiece before 0.15.0 renders through the
 # hwostyle colormap that hwostyle 1.7 deprecates, which warnings-as-errors
 # turns into a failure at the declared hwostyle floor.
-viz = ["eyepiece>=0.15.0", "matplotlib>=3.11"]
+viz = ["eyepiece>=0.16.0", "matplotlib>=3.11"]
 
 [tool.ruff.lint]
 select = ["D", "E", "F", "I", "B", "UP", "RUF", "NPY"]
