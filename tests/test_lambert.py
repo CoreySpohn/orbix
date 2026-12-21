@@ -233,28 +233,72 @@ def test_valid_flag_matches_tof_min_boundary():
         assert not bool(valid_below)
 
 
-@pytest.mark.float64_only(reason="finite-difference derivative reference")
+def test_minimum_curvature():
+    """Fails if the minimizing coordinate is frozen as the angle changes."""
+    r1 = jnp.array([1.0, 0.0, 0.0])
+
+    @jax.jit
+    def minimum(angle):
+        r2 = jnp.array([jnp.cos(angle), jnp.sin(angle), 0.0])
+        return lambert_tof_min(r1, r2, MU, 1)
+
+    angle = jnp.asarray(1.0)
+    wide = angle.dtype == jnp.float64
+    # Balance cancellation against truncation in the second difference.
+    h = 1e-3 if wide else 0.03
+    expected = (minimum(angle + h) + minimum(angle - h) - 2 * minimum(angle)) / h**2
+    curvature = jax.grad(jax.grad(minimum))(angle)
+    np.testing.assert_allclose(curvature, expected, rtol=1e-6 if wide else 0.005)
+    tol = 1e-5 if wide else 0.003
+    check_grads(minimum, (angle,), order=2, eps=h, atol=tol, rtol=tol)
+
+
 def test_gradients_match_finite_differences():
-    """Implicit-function gradients through the solve match finite differences."""
-    r1, _, r2, _, tof, long_way = _two_epoch_fixture(dM=1.6)
+    """Fails if zero polish steps lose the zero-revolution root tangent."""
+    r1, _, r2, _, tof, _ = _two_epoch_fixture(dM=1.6)
+    wide = tof.dtype == jnp.float64
+    solve = jax.jit(lambert_solve, static_argnames=("polish_steps",))
 
     def loss(r1_, r2_, tof_, mu_):
-        v1_l, v2_l, _ = lambert_solve(r1_, r2_, tof_, mu_, 0, long_way)
-        return jnp.sum(v1_l * 1.3 + v2_l * 0.7)
+        v1, v2, _ = solve(r1_, r2_, tof_, mu_, 0, False, False, polish_steps=0)
+        return jnp.sum(v1 * 1.3 + v2 * 0.7)
 
-    check_grads(loss, (r1, r2, tof, MU), order=1, modes=["rev"], atol=1e-4, rtol=1e-4)
+    tol = 1e-4 if wide else 0.005
+    eps = 1e-4 if wide else 0.002
+    check_grads(
+        loss, (r1, r2, tof, jnp.asarray(MU)), order=2, eps=eps, atol=tol, rtol=tol
+    )
 
 
-@pytest.mark.float64_only(reason="finite-difference derivative reference")
 def test_gradients_match_finite_differences_multirev():
-    """Gradients are also implicit-function-correct on a multi-rev branch."""
-    r1, _, r2, _, tof, long_way = _two_epoch_fixture(dM=1.6, n_rev=2)
+    """Fails if the implicit slope loses its sign near a double root."""
+    r1, _, r2, _, tof, _ = _two_epoch_fixture(dM=1.6, n_rev=2)
+    wide = tof.dtype == jnp.float64
+    solve = jax.jit(lambert_solve)
 
     def loss(r1_, tof_):
-        v1_l, _, _ = lambert_solve(r1_, r2, tof_, MU, 2, long_way, True)
-        return jnp.sum(v1_l)
+        v1, _, _ = solve(r1_, r2, tof_, MU, 2, False, True)
+        return jnp.sum(v1)
 
-    check_grads(loss, (r1, tof), order=1, modes=["rev"], atol=1e-4, rtol=1e-4)
+    tol = 1e-4 if wide else 0.005
+    eps = 1e-4 if wide else 0.002
+    check_grads(loss, (r1, tof), order=2, eps=eps, atol=tol, rtol=tol)
+    minimum = lambert_tof_min(r1, r2, MU, 1)
+    # Perturb time alone to stay above the fold in both directions.
+    gap = 1e-3 if wide else 0.03
+    for high in (False, True):
+
+        def near_fold(t, high=high):
+            return solve(r1, r2, t, MU, 1, False, high)[0]
+
+        check_grads(
+            near_fold,
+            (minimum + gap,),
+            order=2,
+            eps=gap * (0.001 if wide else 0.02),
+            atol=tol,
+            rtol=tol,
+        )
 
 
 def test_vmap_over_depth_batch():
