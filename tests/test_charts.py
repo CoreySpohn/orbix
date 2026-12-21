@@ -7,6 +7,7 @@ import numpy as np
 import pytest
 from hwoutils.numerics import COARSEST, eps, roundoff
 from hwoutils.testing import precision_pair, ulps
+from jax.test_util import check_grads
 from scipy.stats import chi2
 
 from orbix.system import (
@@ -321,8 +322,21 @@ def test_unconstrained(chart):
     )
 
 
+def test_chi_four_icdf():
+    """Check the radius against SciPy through the last open probability."""
+    q = jnp.array([0.0, 1e-7, 0.1, 0.4, 0.9, 0.999999, 1.0])
+    q = q.at[-1].set(1 - jnp.finfo(q.dtype).epsneg)
+    r = _chi_four_icdf(q)
+    assert 0 < r[0] < r[1]
+    assert _chi_four_icdf(jnp.ones_like(q[-1])) == r[-1]
+    ref = np.sqrt(chi2.ppf(np.asarray(q[1:], dtype=np.float64), 4))
+    np.testing.assert_allclose(r[1:], ref, rtol=16 * eps(q))
+    h = eps(q) ** (1 / 3)
+    check_grads(_chi_four_icdf, (q[2:5],), order=1, eps=h, rtol=100 * h**2)
+
+
 def test_chi_four_icdf_gradient():
-    """Fails if bisection drops the frame radius gradient or leaks it at the ends.
+    """Fails if the quantile drops the frame radius gradient or leaks it at the ends.
 
     Balance central difference truncation h^2 against roundoff eps/h.
     Allow for curvature near the tails, at least 0.1 from either endpoint.

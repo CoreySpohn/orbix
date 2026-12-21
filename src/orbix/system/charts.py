@@ -23,7 +23,7 @@ import jax.numpy as jnp
 from hwoutils.constants import two_pi
 from hwoutils.numerics import COARSEST, eps
 from jax.nn import log_sigmoid, sigmoid
-from jax.scipy.special import gammainc, log_ndtr, ndtr, ndtri
+from jax.scipy.special import gammaincinv, log_ndtr, ndtr, ndtri
 from jaxtyping import Array
 
 from orbix.equations.orbit import mean_motion
@@ -132,40 +132,15 @@ def _wrap_angles(coords, columns):
     return coords.at[..., cols].set(angles)
 
 
-@jax.custom_jvp
 def _chi_four_icdf(q):
-    """Quantile of the norm of a standard normal four-vector, by bisection.
-
-    The squared norm is gamma with shape 2 and scale 2, so ``gammainc(2, t)`` at
-    ``t`` half of it is its CDF. Eighty halvings of ``[0, 800]`` leave an error below
-    1e-21 in ``t``.
-    """
+    """Radius of a standard normal four-vector at probability q."""
     q = jnp.asarray(q)
-
-    def step(_, bounds):
-        low, high = bounds
-        mid = 0.5 * (low + high)
-        below = gammainc(2.0, mid) < q
-        return jnp.where(below, mid, low), jnp.where(below, high, mid)
-
-    low, high = jax.lax.fori_loop(
-        0, 80, step, (jnp.zeros_like(q), jnp.full_like(q, 800.0))
-    )
-    return jnp.sqrt(low + high)
-
-
-@_chi_four_icdf.defjvp
-def _chi_four_icdf_jvp(primals, tangents):
-    (q,), (dq,) = primals, tangents
-    r = _chi_four_icdf(q)
-    # Integrating the Gamma(2, 1) density up to t = r^2/2 gives
-    # F(r) = 1 - (1 + t) exp(-t), so f(r) = F'(r) = r^3 exp(-t)/2.
-    # F(r) = q implies dr = dq / f(r) inside the open cube.
-    pdf = 0.5 * r**3 * jnp.exp(-0.5 * r**2)
-    # The finite bracket saturates at the ends. Mask before dividing.
-    interior = (q > 0) & (q < 1) & (pdf > 0)
-    safe_pdf = jnp.where(interior, pdf, 1.0)
-    return r, jnp.where(interior, dq / safe_pdf, 0.0)
+    # Keep the radius positive and finite at rounded cube boundaries.
+    # Mask before inversion so both AD modes have zero endpoint tangents.
+    limits = jnp.finfo(q.dtype)
+    p = jnp.where(q <= 0, limits.tiny, jnp.where(q >= 1, 1 - limits.epsneg, q))
+    # Half the squared radius follows Gamma(2, 1).
+    return jnp.sqrt(2.0 * gammaincinv(2.0, p))
 
 
 def _finite_ends(low, high):
