@@ -151,7 +151,7 @@ def cases(geometry):
     axis = jnp.array([0.0, 0.0, 1.0])
     basis = jnp.eye(3)
     constants = eq.thiele_innes_constants(node, inc, peri)
-    period, mass, companion = map(jnp.array, (400.0, Msun2kg, 3e-6 * Msun2kg))
+    period, mass = map(jnp.array, (400.0, Msun2kg))
     direction = IsotropicInclination()
     law = OrbitLaw(direction, a_AU=direction)
     relative = orbit.at(time)[0]
@@ -202,12 +202,6 @@ def cases(geometry):
         "period_n": (eq.period_n, (orbit.n_rad_per_d,), 16),
         "mean_motion": (eq.mean_motion, (a, mu), 16),
         "period_to_sma": (eq.period_to_sma, (period, mass), 16),
-        "semi_amplitude": (eq.semi_amplitude, (period, mass, companion, e, inc), 64),
-        "semi_amplitude_reduced": (
-            eq.semi_amplitude_reduced,
-            (period, mass, companion * jnp.sin(inc), jnp.sqrt(1 - e**2)),
-            64,
-        ),
         "mean_anomaly_t0": (
             eq.mean_anomaly_t0,
             (day, single.n_rad_per_d, mean, day / 2),
@@ -549,7 +543,7 @@ def cases(geometry):
     """
     Markley.solve Halley.solve Grid.solve kepler kepler.Halley kepler.Grid
     kepler.weak_zero kepler.jvp
-    period_a period_n mean_motion period_to_sma semi_amplitude semi_amplitude_reduced
+    period_a period_n mean_motion period_to_sma
     mean_anomaly_t0 mean_anomaly_tp thiele_innes_constants thiele_innes_to_elements
     thiele_innes_constants_reduced state_vector_to_keplerian
     lambert_solve lambert_tof_min lambert_solve.zero_short lambert_solve.zero_long

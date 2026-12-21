@@ -6,8 +6,6 @@ from hwoutils.numerics import COARSEST, eps, roundoff
 from hwoutils.precision import like
 from jax import lax
 
-two_pi_G = two_pi * G
-
 
 def period_a(a, mu):
     """Orbital period from semi-major axis and standard gravitational parameter.
@@ -65,55 +63,6 @@ def period_to_sma(T, Ms):
     """
     mu = G * Ms  # AU^3 / day^2
     return (mu * (T / two_pi) ** 2) ** (1.0 / 3.0)
-
-
-def semi_amplitude(T, Ms, Mp, e, i):
-    """Semi-amplitude of the radial velocity curve from base quantities.
-
-    Args:
-        T: Array
-            Orbital period
-        Ms: Array
-            Mass of the star
-        Mp: Array
-            Mass of the planet
-        e: Array
-            Eccentricity
-        i: Array
-            Inclination
-    Returns:
-        K: Array
-            Semi-amplitude of the radial velocity curve
-    """
-    return (
-        (two_pi_G / T) ** (1 / 3.0)
-        * (Mp * jnp.sin(i) / (Ms ** (2 / 3.0)))
-        / jnp.sqrt(1 - e**2)
-    )
-
-
-def semi_amplitude_reduced(T, Ms, minimum_mass, sqrt_one_minus_e2):
-    """Semi-amplitude of the radial velocity curve from pre-calculated quantities.
-
-    Args:
-        T: Array
-            Orbital period
-        Ms: Array
-            Mass of the star
-        minimum_mass: Array
-            Mass of the planet multiplied by sin(i)
-        sqrt_one_minus_e2: Array
-            Square root of (1 - eccentricity^2)
-
-    Returns:
-        K: Array
-            Semi-amplitude of the radial velocity curve
-    """
-    return (
-        (two_pi_G / T) ** (1 / 3.0)
-        * (minimum_mass / (Ms ** (2 / 3.0)))
-        / sqrt_one_minus_e2
-    )
 
 
 def mean_anomaly_t0(t, n, M0, t0):

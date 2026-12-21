@@ -52,19 +52,25 @@ def _system(second_mass=0.005):
 
 @pytest.mark.parametrize("anchor", ["face_on", "ascending", "reflex", "phase"])
 def test_sky_sign_anchors(anchor):
-    """Fails only on sky-motion, ascending-node, reflex or illumination reversal.
+    """Fails on a reversed sky convention or missing companion mass in stellar RV.
 
-    Truth: the pinned east/north/away geometry. Assert strict signs, not
-    numerical proximity, so no floating tolerance can hide an axis reversal.
+    Truth: the pinned east/north/away geometry and the circular speed at
+    the stellar barycentric radius. Allow 32 roundings for the cube root,
+    frame rotations, mass weighting and conversion from AU/day to m/s.
     For a planet behind the star, phase must be on the zero side of pi/2.
     """
     inclination = 0.0 if anchor == "face_on" else np.pi / 2
     mean = np.pi if anchor == "reflex" else (np.pi / 2 if anchor == "phase" else 0.0)
+    primary = 0.5
+    companion = 10 * Mjup2kg / Msun2kg
+    period_d = 1000.0
+    mu = GM_SUN_AU3_PER_D2 * (primary + companion)
+    a_AU = np.cbrt(mu * (period_d / (2 * np.pi)) ** 2)
     sys = System.from_classical(
-        Body(1.0),
-        Body([0.001]),
+        Body(primary),
+        Body([companion]),
         SkyFrame(10.0),
-        a_AU=1.0,
+        a_AU=a_AU,
         e=0.0,
         i_rad=inclination,
         W_rad=0.0,
@@ -80,7 +86,10 @@ def test_sky_sign_anchors(anchor):
         assert eph.velocity_AU_per_d[1, 0, 2] > 0
     elif anchor == "reflex":
         assert eph.radial_velocity_m_per_s(1, 0)[0] < 0
-        assert eph.radial_velocity_m_per_s(0)[0] > 0
+        radius_AU = a_AU * companion / (primary + companion)
+        speed = 2 * np.pi * radius_AU / period_d * AU2m / d2s
+        rv = eph.radial_velocity_m_per_s(0)[0]
+        np.testing.assert_allclose(rv, speed, rtol=0, atol=float(ulps(32, rv)))
     else:
         assert eph.position_AU[1, 0, 2] > eph.position_AU[0, 0, 2]
         assert eph.phase_angle_rad(1)[0] < np.pi / 2
