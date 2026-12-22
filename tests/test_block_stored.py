@@ -9,7 +9,6 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 import priorities
-import pytest
 from hwoutils.testing import PeakUlps, stored_reference
 
 from orbix.system import (
@@ -102,7 +101,6 @@ def _structures():
     return "\n".join(lines) + "\n"
 
 
-@pytest.mark.float64_only(reason="block coordinates and densities require float64")
 def test_block_forward_and_inverse_match_stored_outputs(precision):
     """Fails if forward or inverse of a system block changes value or layout.
 

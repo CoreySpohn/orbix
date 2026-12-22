@@ -61,10 +61,7 @@ def test_thiele_innes_inverse_roundtrip_and_degeneracies(precision):
         return jnp.stack(thiele_innes_to_elements(*block))
 
     point = jnp.array([1.3, -0.4, 0.2, 0.6], dtype)
-    if dtype == np.float64:
-        precision_pair(
-            roundtrip, (point,), bound=float(ulps(64, np.float32(1))), scale=1.0
-        )
+    precision_pair(roundtrip, (point,), bound=float(ulps(64, np.float32(1))), scale=1.0)
     jac = jax.jit(jax.jacfwd(roundtrip))(point)
     np.testing.assert_allclose(jac, np.eye(4), atol=tol, rtol=0)
     np.testing.assert_array_equal(thiele_innes_to_elements(0.0, 0.0, 0.0, 0.0), 0.0)

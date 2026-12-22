@@ -123,7 +123,7 @@ def test_circular_elements_independent_of_units():
 def test_polar_periapsis_and_state_round_trip(radius_offset, speed_offset):
     """A polar orbit at positive z is at periapsis whenever r * v**2 > mu.
 
-    These two-axis inputs are exactly representable in both lanes. The
+    These two-axis inputs are exactly representable. The
     circular gauge is w=0; every ellipse has w=pi/2 and M=0. Allow one
     angle rounding for w and 32 unit-scale roundings for a Kepler solve,
     quaternion rotation and the terminal position and velocity.
@@ -311,9 +311,6 @@ def test_float32_near_equatorial_gradients_finite(inclination):
         )
 
 
-@pytest.mark.float64_only(
-    reason="float64 JAX reference for the float32 precision comparison"
-)
 @pytest.mark.parametrize("eccentricity", [0.0, 0.3], ids=["circular", "eccentric"])
 @pytest.mark.parametrize("phase", [3 * np.pi / 2, 0.8])
 def test_float32_si_derivatives_match_float64(eccentricity, phase):
@@ -383,9 +380,6 @@ def test_float32_si_exact_circle_takes_circular_branch():
         assert all(np.isfinite(x).all() for x in jax.tree.leaves(evaluate(r, v, mu)))
 
 
-@pytest.mark.float64_only(
-    reason="float64 JAX reference for the float32 precision comparison"
-)
 def test_float32_periapsis_derivative_near_node_matches_float64():
     """Truth: float64 central differences on the same float32 AU/s states.
 

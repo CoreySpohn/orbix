@@ -11,7 +11,6 @@ from hwoutils.constants import GM_SUN_AU3_PER_D2 as GM
 from hwoutils.leaves import canonical
 from hwoutils.model_paths import assign, resolve
 from hwoutils.numerics import roundoff
-from hwoutils.precision import PrecisionError
 
 from orbix.system import (
     AbstractOrbitLaw,
@@ -207,7 +206,6 @@ def test_a_block_reports_the_names_and_periods_of_its_chart(chart):
     assert open_block.coordinate_names == chart.coordinate_names
 
 
-@pytest.mark.float64_only(reason="orbital inference coordinates and log densities")
 @pytest.mark.parametrize("chart", CHARTS, ids=_id)
 @pytest.mark.parametrize("rows", [(1,), (0, 2)])
 def test_forward_of_inverse_reproduces_the_orbits(model, chart, rows):
@@ -235,7 +233,6 @@ def test_forward_of_inverse_reproduces_the_orbits(model, chart, rows):
     assert jnp.array_equal(new.quat[jnp.asarray(held)], old.quat[jnp.asarray(held)])
 
 
-@pytest.mark.float64_only(reason="orbital inference coordinates and log densities")
 @pytest.mark.parametrize(
     "chart", [ClassicalChart(), EccentricityVectorChart()], ids=_id
 )
@@ -260,7 +257,6 @@ def test_inverse_of_forward_recovers_the_coordinates(model, chart):
         np.testing.assert_allclose(back[name], x[name], atol=1e-10, err_msg=name)
 
 
-@pytest.mark.float64_only(reason="orbital inference coordinates and log densities")
 def test_forward_follows_the_masses_of_the_model(model):
     """Fails if a row keeps the old star mass after another entry changes it."""
     block = _block(ClassicalChart(), (1,))
@@ -279,7 +275,6 @@ def test_forward_follows_the_masses_of_the_model(model):
     assert orbit.n_rad_per_d[0] != model.dynamics.orbits.n_rad_per_d[0]
 
 
-@pytest.mark.float64_only(reason="orbital inference coordinates and log densities")
 def test_forward_is_a_per_draw_function_that_batches_with_vmap(model):
     """Fails if forward cannot be vmapped over draws, or is not traceable."""
     block = _block(ClassicalChart(), (0, 1))
@@ -298,7 +293,6 @@ def test_forward_is_a_per_draw_function_that_batches_with_vmap(model):
     assert all(v.shape == (3, 2) for v in draws.values())
 
 
-@pytest.mark.float64_only(reason="orbital inference coordinates and log densities")
 def test_thiele_innes_forward_of_inverse_reproduces_orbit_and_star_mass(model):
     """Fails if the implied star mass or the row is not reproduced.
 
@@ -560,7 +554,6 @@ CASES = {
 }
 
 
-@pytest.mark.float64_only(reason="orbital inference coordinates and log densities")
 @pytest.mark.parametrize("name", list(CASES))
 def test_orbit_block_density_is_normalized_and_matches_its_draws(name):
     """Fails if the density does not integrate to one, or its draws follow another one.
@@ -630,7 +623,6 @@ THIELE_INNES = {
 }
 
 
-@pytest.mark.float64_only(reason="orbital inference coordinates and log densities")
 @pytest.mark.parametrize("name", list(THIELE_INNES))
 def test_thiele_innes_block_density_is_normalized_and_matches_its_draws(name):
     """Fails if the sheet sum, the mass law or the star-mass Jacobian is wrong.
@@ -653,7 +645,6 @@ def test_thiele_innes_block_density_is_normalized_and_matches_its_draws(name):
         _check_means(block, model, coords, weight, summary)
 
 
-@pytest.mark.float64_only(reason="orbital inference coordinates and log densities")
 def test_the_tilted_law_differs_between_the_two_sheets():
     """Fails if the asymmetric test law is symmetric, which would make it vacuous."""
     x = jnp.array([[-4.0, 0.3, -0.2, 0.4, 0.5, -0.3, 0.45]])
@@ -669,7 +660,6 @@ def test_the_tilted_law_differs_between_the_two_sheets():
     assert abs(float(laws[0][0] - laws[1][0])) > 0.1
 
 
-@pytest.mark.float64_only(reason="orbital inference coordinates and log densities")
 def test_thiele_innes_sheet_sum_is_log_two_for_a_symmetric_law():
     """Fails if a symmetric law is not log 2 above the one-sheet density."""
     model = _system_model()
@@ -694,7 +684,6 @@ def test_thiele_innes_sheet_sum_is_log_two_for_a_symmetric_law():
     )
 
 
-@pytest.mark.float64_only(reason="orbital inference coordinates and log densities")
 def test_a_two_row_block_is_the_sum_of_its_rows(model):
     """Fails if per-row law parameters are not broadcast over the freed rows.
 
@@ -723,7 +712,6 @@ def test_a_two_row_block_is_the_sum_of_its_rows(model):
     assert np.isfinite(both.log_prob(draw, model))
 
 
-@pytest.mark.float64_only(reason="orbital inference coordinates and log densities")
 @pytest.mark.parametrize("shape", [(), (1,)])
 def test_a_two_row_block_draws_rows_independently_and_its_density_is_joint(shape):
     """Fails if rows of a block share one draw, or the density is not the row sum.
@@ -753,7 +741,7 @@ def test_a_two_row_block_draws_rows_independently_and_its_density_is_joint(shape
 
 
 @pytest.mark.parametrize("kind", ["orbit", "thiele_innes", "sky_position"])
-def test_a_block_row_beyond_the_planet_count_is_refused(kind, precision):
+def test_a_block_row_beyond_the_planet_count_is_refused(kind):
     """Fails if a row past the last planet is read, clamped or written silently.
 
     Truth: a one-planet system has row 0 only. Each public block type must raise a
@@ -788,14 +776,13 @@ def test_a_block_row_beyond_the_planet_count_is_refused(kind, precision):
             system="dynamics",
         ),
     }[kind]
-    if precision == np.float64:
-        good = build((0,))
-        coords = good.inverse(model)
-        assert all(np.isfinite(value).all() for value in coords.values())
-        good.sample(KEY, model)
-        if kind == "sky_position":
-            good.from_unit(jnp.array([0.3, 0.6]), model)
-            assert np.isfinite(good.log_prob(coords, model))
+    good = build((0,))
+    coords = good.inverse(model)
+    assert all(np.isfinite(value).all() for value in coords.values())
+    good.sample(KEY, model)
+    if kind == "sky_position":
+        good.from_unit(jnp.array([0.3, 0.6]), model)
+        assert np.isfinite(good.log_prob(coords, model))
     bad = build((1,))
     calls = [lambda: bad.inverse(model), lambda: bad.sample(KEY, model)]
     if kind == "orbit":
@@ -882,7 +869,6 @@ def test_same_map_compares_the_support_and_nothing_else_of_the_law():
     assert ti.same_layout(_ti_block(TI_P_LAW))
 
 
-@pytest.mark.float64_only(reason="orbital inference coordinates and log densities")
 def test_inverse_is_nan_outside_the_support_and_finite_at_its_edge():
     """Fails if a model value outside the law bounds keeps a finite wall coordinate.
 
@@ -965,7 +951,6 @@ def test_a_block_on_a_bare_system_joins_a_fit_path():
         resolve(system, path)
 
 
-@pytest.mark.float64_only(reason="orbital inference coordinates and log densities")
 def test_a_block_fits_a_bare_system():
     """Sample, forward and evaluate a block bound to the model root."""
     system = _system_model().dynamics
@@ -997,37 +982,22 @@ def test_block_coordinate_precision(kind, precision):
         ),
     }[kind]()
     point = jnp.full(block.unit_size, 0.375, dtype=jnp.float32)
-    if precision == np.float32:
-        x = {name: jnp.zeros(1) for name in block.coordinate_names}
-        for call in (
-            lambda: block.inverse(model),
-            lambda: block.sample(KEY, model),
-            lambda: block.from_unit(point, model),
-            lambda: block.log_prob(x, model),
-            lambda: block.forward(x, model),
-        ):
-            with pytest.raises(
-                PrecisionError, match=type(block).__name__ + " requires float64"
-            ):
-                call()
-    else:
-        x = block.from_unit(point, model)
-        wide = block.from_unit(point.astype(precision), model)
-        for name in x:
-            assert x[name].dtype == precision
-            np.testing.assert_array_equal(x[name], wide[name])
-        narrow = jax.tree.map(lambda v: v.astype(jnp.float32), x)
-        wide = jax.tree.map(lambda v: v.astype(precision), narrow)
-        value = block.log_prob(narrow, model)
-        assert value.dtype == precision and jnp.isfinite(value)
-        np.testing.assert_array_equal(value, block.log_prob(wide, model))
-        np.testing.assert_array_equal(
-            block.forward(narrow, model)[block.owns].a_AU,
-            block.forward(wide, model)[block.owns].a_AU,
-        )
+    x = block.from_unit(point, model)
+    wide = block.from_unit(point.astype(precision), model)
+    for name in x:
+        assert x[name].dtype == precision
+        np.testing.assert_array_equal(x[name], wide[name])
+    narrow = jax.tree.map(lambda v: v.astype(jnp.float32), x)
+    wide = jax.tree.map(lambda v: v.astype(precision), narrow)
+    value = block.log_prob(narrow, model)
+    assert value.dtype == precision and jnp.isfinite(value)
+    np.testing.assert_array_equal(value, block.log_prob(wide, model))
+    np.testing.assert_array_equal(
+        block.forward(narrow, model)[block.owns].a_AU,
+        block.forward(wide, model)[block.owns].a_AU,
+    )
 
 
-@pytest.mark.float64_only(reason="orbital inference on a float32 forward model")
 @pytest.mark.parametrize("kind", ["orbit", "thiele_innes", "sky_position"])
 def test_block_inference_with_float32_model(kind):
     """Local reads widen exactly; each model write rounds once to its leaf dtype."""
@@ -1068,7 +1038,7 @@ def test_block_inference_with_float32_model(kind):
             np.testing.assert_array_equal(value, ref.astype(np.float32))
 
 
-def test_map_and_wall_decisions_at_float32_boundaries(precision):
+def test_map_and_wall_decisions_at_float32_boundaries():
     """Distinct bounds change the map. Wall membership uses the common grid.
 
     Fails if the value below one on the wider grid alone changes admission.
@@ -1091,25 +1061,23 @@ def test_map_and_wall_decisions_at_float32_boundaries(precision):
         E_LAW, a_AU=priorities.LogUniform(jnp.ones(1), jnp.full(1, 1 + 16 * spacing))
     )
     assert left.same_map(_block(ClassicalChart(), (0,), row_law))
-    if precision == np.float64:
-        model = _system_model()
-        x = {name: jnp.zeros(1) for name in left.coordinate_names}
-        sizes = [b.forward(x, model)[b.owns].a_AU[0] for b in blocks]
-        assert sizes[0] < sizes[1]
+    model = _system_model()
+    x = {name: jnp.zeros(1) for name in left.coordinate_names}
+    sizes = [b.forward(x, model)[b.owns].a_AU[0] for b in blocks]
+    assert sizes[0] < sizes[1]
 
     for edge in (1.0, 1 - 2 * spacing, 1 - 4 * spacing + spacing / 8):
         law = OrbitLaw(priorities.Uniform(0.0, edge), a_AU=A_LAW.a_AU)
         cartesian = _block(CartesianChart(), (0,), law)
         assert ("e" in cartesian.walls) == (edge < 1)
         assert jax.jit(lambda block: "e" in block.walls)(cartesian) == (edge < 1)
-    if precision == np.float64:
-        law = OrbitLaw(priorities.Uniform(0.0, 1 - spacing / 8), a_AU=A_LAW.a_AU)
-        wide = _block(CartesianChart(), (0,), law)
-        narrow = canonical(wide, precision="float32")
-        assert float(wide.law.edges()["e"][1]) < float(narrow.law.edges()["e"][1])
-        for block in (wide, narrow):
-            assert "e" not in block.walls
-            assert not bool(jax.jit(lambda b: b.wall_flags()["e"])(block))
+    law = OrbitLaw(priorities.Uniform(0.0, 1 - spacing / 8), a_AU=A_LAW.a_AU)
+    wide = _block(CartesianChart(), (0,), law)
+    narrow = canonical(wide, precision="float32")
+    assert float(wide.law.edges()["e"][1]) < float(narrow.law.edges()["e"][1])
+    for block in (wide, narrow):
+        assert "e" not in block.walls
+        assert not bool(jax.jit(lambda b: b.wall_flags()["e"])(block))
 
 
 def test_edited_frame_block_redeclares_the_current_eccentricity_wall():

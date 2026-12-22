@@ -159,7 +159,6 @@ NBODY_STAR_AU = np.array(
 )
 
 
-@pytest.mark.float64_only(reason="float64 reference values for orbital validation")
 def test_two_planets_against_nbody():
     """Fails if the hierarchy regresses to independent star-planet two-body motion.
 
@@ -498,7 +497,6 @@ def test_system_from_cartesian_rejects_wrong_shapes(field, shape):
         System.from_cartesian(Body(1.0), Body([0.001, 0.001]), SkyFrame(10.0), **states)
 
 
-@pytest.mark.float64_only(reason="float64 reference values for orbital validation")
 def test_cartesian_chain_against_nbody(request):
     """Truth: independent Newtonian RK4 of the three bodies.
 

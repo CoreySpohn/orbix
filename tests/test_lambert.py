@@ -243,28 +243,26 @@ def test_minimum_curvature():
         return lambert_tof_min(r1, r2, MU, 1)
 
     angle = jnp.asarray(1.0)
-    wide = angle.dtype == jnp.float64
     # Balance cancellation against truncation in the second difference.
-    h = 1e-3 if wide else 0.03
+    h = 1e-3
     expected = (minimum(angle + h) + minimum(angle - h) - 2 * minimum(angle)) / h**2
     curvature = jax.grad(jax.grad(minimum))(angle)
-    np.testing.assert_allclose(curvature, expected, rtol=1e-6 if wide else 0.005)
-    tol = 1e-5 if wide else 0.003
+    np.testing.assert_allclose(curvature, expected, rtol=1e-6)
+    tol = 1e-5
     check_grads(minimum, (angle,), order=2, eps=h, atol=tol, rtol=tol)
 
 
 def test_gradients_match_finite_differences():
     """Fails if zero polish steps lose the zero-revolution root tangent."""
     r1, _, r2, _, tof, _ = _two_epoch_fixture(dM=1.6)
-    wide = tof.dtype == jnp.float64
     solve = jax.jit(lambert_solve, static_argnames=("polish_steps",))
 
     def loss(r1_, r2_, tof_, mu_):
         v1, v2, _ = solve(r1_, r2_, tof_, mu_, 0, False, False, polish_steps=0)
         return jnp.sum(v1 * 1.3 + v2 * 0.7)
 
-    tol = 1e-4 if wide else 0.005
-    eps = 1e-4 if wide else 0.002
+    tol = 1e-4
+    eps = 1e-4
     check_grads(
         loss, (r1, r2, tof, jnp.asarray(MU)), order=2, eps=eps, atol=tol, rtol=tol
     )
@@ -273,19 +271,18 @@ def test_gradients_match_finite_differences():
 def test_gradients_match_finite_differences_multirev():
     """Fails if the implicit slope loses its sign near a double root."""
     r1, _, r2, _, tof, _ = _two_epoch_fixture(dM=1.6, n_rev=2)
-    wide = tof.dtype == jnp.float64
     solve = jax.jit(lambert_solve)
 
     def loss(r1_, tof_):
         v1, _, _ = solve(r1_, r2, tof_, MU, 2, False, True)
         return jnp.sum(v1)
 
-    tol = 1e-4 if wide else 0.005
-    eps = 1e-4 if wide else 0.002
+    tol = 1e-4
+    eps = 1e-4
     check_grads(loss, (r1, tof), order=2, eps=eps, atol=tol, rtol=tol)
     minimum = lambert_tof_min(r1, r2, MU, 1)
     # Perturb time alone to stay above the fold in both directions.
-    gap = 1e-3 if wide else 0.03
+    gap = 1e-3
     for high in (False, True):
 
         def near_fold(t, high=high):
@@ -295,7 +292,7 @@ def test_gradients_match_finite_differences_multirev():
             near_fold,
             (minimum + gap,),
             order=2,
-            eps=gap * (0.001 if wide else 0.02),
+            eps=gap * 0.001,
             atol=tol,
             rtol=tol,
         )

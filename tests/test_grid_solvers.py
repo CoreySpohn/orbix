@@ -182,37 +182,27 @@ def test_grid_signed_phase_at_periapsis(precision):
         np.testing.assert_allclose(sine, traced_phases * slope, rtol=bound, atol=0)
 
 
-@pytest.mark.float64_only(
-    reason="cache isolation between float32 and float64 table builds"
-)
 def test_grid_precision_context_and_nodes():
     """Fails if cached float32 tables leak into float64 construction.
 
     Table-node agreement within 8 eps checks storage precision as well as
-    output casting. Switching back to float32 also exercises cache reuse.
+    output casting. Both input widths use the same solver.
     """
     solver = Grid(16, 64)
 
     def solve(mean, e):
         return kepler(mean, e, 0, solver=solver)
 
-    for x64 in (False, True, False):
-        with jax.enable_x64(x64):
-            for dtype in [jnp.float32, jnp.float64] if x64 else [jnp.float32]:
-                node = (jnp.asarray(two_pi / 4, dtype), jnp.asarray(0.25, dtype))
-                values = jax.jit(kepler)(*node, 0, solver=solver)
-                assert all(v.dtype == dtype for v in values)
-                expected = kepler(*node, 0, solver=Markley())
-                np.testing.assert_allclose(
-                    values, expected, rtol=0, atol=8 * np.finfo(dtype).eps
-                )
-            if x64:
-                assert_precision_closed(solve, *(jnp.float32(x) for x in node))
-                # Two cell coordinates, four bilinear products and their sum.
-                precision_pair(
-                    solve, node, bound=float(ulps(8, np.float32(1))), scale=1
-                )
-                mixed = jax.jit(kepler)(
-                    jnp.float32(2.0), jnp.float64(0.3), 0, solver=solver
-                )
-                assert all(v.dtype == jnp.float64 for v in mixed)
+    for dtype in [jnp.float32, jnp.float64]:
+        node = (jnp.asarray(two_pi / 4, dtype), jnp.asarray(0.25, dtype))
+        values = jax.jit(kepler)(*node, 0, solver=solver)
+        assert all(v.dtype == dtype for v in values)
+        expected = kepler(*node, 0, solver=Markley())
+        np.testing.assert_allclose(
+            values, expected, rtol=0, atol=8 * np.finfo(dtype).eps
+        )
+    assert_precision_closed(solve, *(jnp.float32(x) for x in node))
+    # Two cell coordinates, four bilinear products and their sum.
+    precision_pair(solve, node, bound=float(ulps(8, np.float32(1))), scale=1)
+    mixed = jax.jit(kepler)(jnp.float32(2.0), jnp.float64(0.3), 0, solver=solver)
+    assert all(v.dtype == jnp.float64 for v in mixed)

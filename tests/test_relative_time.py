@@ -37,13 +37,13 @@ _EPOCHS = {
 # MJD 80000.3137: the offset from the equinox, 19425.0637 d, rounds by up to 1e-3 d
 # in float32.
 _LATE_ODD = Epoch(2400000.5, 80000.3137, scale="tt")
-# The stored float32 points keep half a day or more from the halo wrap (multiples of
+# The stored halo samples keep half a day or more from the halo wrap (multiples of
 # the 182.6 d period): the bundled table is not exactly periodic, its two ends differ
 # by about 6e-6 AU, which float32 phase rounding would flip across.
 
 
 def test_positions_match_base_code():
-    """Positions agree with the float64 absolute-date implementation in both lanes.
+    """Positions agree with the float64 absolute-date implementation.
 
     Truth: positions stored from the absolute-MJD implementation this change
     replaced, in float64, for three epochs (one 53 yr from the halo equinox),
@@ -109,9 +109,8 @@ def _fast_halo(tmp_path):
 
     A circle of radius 0.49 AU over the default period has speed 2 pi A / P =
     0.0169 AU/d, so a phase error of dt days is a position error of 0.0169 dt AU,
-    visible against the 5e-6 AU bound where the bundled halo (at most 2.2e-4 AU/d)
-    would hide a phase error of a day. The stored reference was made from this
-    same table.
+    comparable to the error from an equal time shift of the Earth. The stored
+    reference was made from this same table.
     """
     period_yr = L2HaloObserver.from_default().period_yr
     t = np.linspace(0.0, period_yr, 1001)
@@ -129,19 +128,13 @@ def _fast_halo(tmp_path):
     return str(path)
 
 
-@pytest.mark.float32_only(reason="float32 epoch-conditioning floor")
-def test_x32_positions_agree_with_x64_truth(tmp_path):
-    """Fails if an absolute date, or the halo phase, is formed in float32.
+def test_halo_positions_agree_with_stored_truth(tmp_path):
+    """Fails if the late epoch or fast halo loses phase during propagation.
 
-    Truth: float64 positions stored from the absolute-MJD implementation this
-    change replaced, so the truth does not share the code under test. Tolerance
-    basis: spike plus spacing. The float32 step of a relative time of 1000 d is
-    6.1e-5 d; at the Earth's orbital speed of 0.0172 AU/d that is 1.0e-6 AU, and
-    the bound of 5e-6 AU allows five steps. Points: four epochs (the last 53 yr
-    past the halo equinox, offset not a float32 number), times 0.5 to 999.9 d,
-    the bundled halo and a fast synthetic halo (0.0169 AU/d) that makes a
-    halo-phase error of 3e-4 d visible. The base code measured 1.1e-4 AU (bundled)
-    and 1.3e-4 AU (fast) at these points.
+    The absolute-MJD implementation supplied 40 double-precision positions
+    over four epochs and two halo tables. At MJD 80000, two date roundings
+    at the combined Earth and fast halo speed (0.035 AU/d) cost about
+    1e-12 AU. Allow 2e-12 AU including phase reduction and interpolation.
     """
     epochs = {**_EPOCHS, "late_odd": _LATE_ODD}
     fast_path = _fast_halo(tmp_path)
@@ -152,23 +145,18 @@ def test_x32_positions_agree_with_x64_truth(tmp_path):
         "bundled": L2HaloObserver.from_default(),
         "fast": L2HaloObserver.from_npz(fast_path),
     }
-    assert observatories["fast"].position_ecliptic_AU(_LATE_ODD, 1.0).dtype == (
-        jnp.float32
-    )
     for rec in points:
         epoch, t = epochs[rec["epoch"]], rec["time_d"]
         for got, want in (
             (observatories[rec["halo"]].position_ecliptic_AU(epoch, t), "position"),
             (earth_position_ecliptic(epoch, t), "earth"),
         ):
+            assert got.dtype == jnp.float64
             err = np.abs(np.asarray(got, dtype=np.float64) - rec[want]).max()
             worst = max(worst, float(err))
-    assert worst < 5e-6, worst
+    assert worst < 2e-12, worst
 
 
-@pytest.mark.float64_only(
-    reason="float64 JAX reference for the float32 precision comparison"
-)
 def test_x32_sun_longitude_agrees_with_x64():
     """Fails if the Sun's longitude forms an absolute date in float32.
 
@@ -217,8 +205,8 @@ def test_halo_has_no_python_number_or_wrong_dtype_leaf(precision):
     """Fails if a time or length scalar of the halo is stored as a dynamic leaf.
 
     Truth: the leaf rule of the hwoutils leaf check (a Python number, NumPy
-    array, weak array or non-active float is a violation), run in float64 and in
-    float32. The Python numbers are static fields; the interpolators are the
+    array, weak array or non-active float is a violation), in float64.
+    The Python numbers are static fields; the interpolators are the
     only leaves.
     """
     obs = L2HaloObserver.from_default()

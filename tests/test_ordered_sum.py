@@ -38,7 +38,8 @@ def _masses(dtype, shape, seed=0):
 
 def _bits(x):
     x = np.asarray(x)
-    return x.view(np.uint32 if x.dtype == np.float32 else np.uint64)
+    assert x.dtype == np.float64
+    return x.view(np.uint64)
 
 
 CASES = [
@@ -52,7 +53,7 @@ CASES = [
 
 
 @pytest.mark.parametrize("shape", CASES)
-def test_ordered_sum_matches_old_and_sequential_bits(precision, shape):
+def test_ordered_sum_matches_old_and_sequential_bits(shape):
     """Fails if the sum reorders: bit-equal to the old scan and to a host loop."""
     dtype = jnp.zeros(()).dtype
     values = jnp.moveaxis(jnp.asarray(_masses(dtype, shape)), -1, 0)
@@ -65,7 +66,7 @@ def test_ordered_sum_matches_old_and_sequential_bits(precision, shape):
     assert np.array_equal(_bits(prefixes), _bits(ref_prefixes))
 
 
-def test_cumsum_would_fail_the_order_test(precision):
+def test_cumsum_would_fail_the_order_test():
     """Mutant guard: jnp.cumsum differs in bits on a long chain, so the tests see it."""
     dtype = jnp.zeros(()).dtype
     values = jnp.moveaxis(jnp.asarray(_masses(dtype, (64, 128), seed=3)), -1, 0)
@@ -74,7 +75,7 @@ def test_cumsum_would_fail_the_order_test(precision):
     assert not np.array_equal(_bits(mutant), _bits(ref_prefixes))
 
 
-def test_ordered_sum_is_the_sequential_one_under_a_mutant(precision, monkeypatch):
+def test_ordered_sum_is_the_sequential_one_under_a_mutant(monkeypatch):
     """Fails if the public sums are built on a cumsum in place of the ordered scan."""
     dtype = jnp.zeros(()).dtype
     masses = jnp.asarray(_masses(dtype, (64, 128), seed=3))
@@ -87,7 +88,7 @@ def test_ordered_sum_is_the_sequential_one_under_a_mutant(precision, monkeypatch
 
 
 @pytest.mark.parametrize("shape", CASES)
-def test_public_sums_match_old_scan_bits(precision, shape, monkeypatch):
+def test_public_sums_match_old_scan_bits(shape, monkeypatch):
     """Fails if enclosed_mu or either Jacobi map changes bits against the old scan."""
     dtype = jnp.zeros(()).dtype
     masses = jnp.asarray(_masses(dtype, shape))
@@ -111,7 +112,7 @@ def test_public_sums_match_old_scan_bits(precision, shape, monkeypatch):
         assert np.array_equal(_bits(a), _bits(b))
 
 
-def test_appended_zero_mass_bodies_keep_bits(precision):
+def test_appended_zero_mass_bodies_keep_bits():
     """Fails if a trailing zero-mass body changes any preceding cumulative mass."""
     dtype = jnp.zeros(()).dtype
     masses = jnp.asarray(_masses(dtype, (4, 3)))
@@ -122,7 +123,7 @@ def test_appended_zero_mass_bodies_keep_bits(precision):
     assert np.array_equal(_bits(short), _bits(long[..., :3]))
 
 
-def test_second_system_of_same_shape_compiles_nothing(precision):
+def test_second_system_of_same_shape_compiles_nothing():
     """Fails if a call with a fresh array of known shape and dtype recompiles."""
     dtype = jnp.zeros(()).dtype
     first = jnp.asarray(_masses(dtype, (7, 3), seed=10))

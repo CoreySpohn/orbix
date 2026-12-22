@@ -72,7 +72,7 @@ def test_matches_high_precision_roots(e, precision):
     slack so that rounding a tiny phase to zero also fails.
     """
     if e == "near-parabolic":
-        e = 1 - max(1e-12, 4 * np.finfo(precision).eps)
+        e = 1 - 1e-12
     elif e == "last-elliptic":
         e = np.nextafter(precision.type(1), precision.type(0))
     wraps = np.nextafter([two_pi, -2 * two_pi, 3 * two_pi], 0)
@@ -107,16 +107,9 @@ def test_matches_high_precision_roots(e, precision):
     np.testing.assert_allclose(
         direct[1], reference[2, seam_indices], rtol=0, atol=bound
     )
-    # The compiled grid sees represented inputs, including a float32 wrap
-    # point above the seam where the original host input lay below it.
-    represented = means.astype(precision)
-    expected = (
-        reference
-        if np.array_equal(represented, means)
-        else np.array([_reference(m, e) for m in represented]).T
-    )
+    expected = reference
     for solve in (_pair, Markley().solve):
-        compiled = jax.jit(solve)(jnp.array(represented), jnp.array(e))
+        compiled = jax.jit(solve)(jnp.array(means), jnp.array(e))
         np.testing.assert_allclose(compiled, expected[1:], rtol=0, atol=bound)
         np.testing.assert_allclose(
             np.asarray(compiled[0])[seam_indices],
@@ -129,7 +122,7 @@ def test_matches_high_precision_roots(e, precision):
 def test_tiny_signed_mean_anomalies(precision):
     """Keep both signs of the closest elliptic orbit accurate at periapsis.
 
-    At each lane's largest e below one, allow 32 relative roundings for
+    At the largest float64 e below one, allow 32 relative roundings for
     the small-angle polynomial, cubic starter, three corrections and trig
     rotation. Zero absolute slack exposes loss of the tiniest signed means.
     """
@@ -234,7 +227,6 @@ def test_broadcast_wrapping_equation_and_trig(precision, means, eccs):
     assert step / (1 + eccs[0]) - roundoff <= delta <= step / (1 - eccs[0]) + roundoff
 
 
-@pytest.mark.float64_only(reason="finite-difference derivative reference")
 @pytest.mark.parametrize("e", [0.0, 0.3, 0.95])
 def test_implicit_derivatives(e):
     """Both AD modes and second derivatives match finite differences (fp)."""
@@ -279,7 +271,7 @@ def test_tracing_precision_context(precision):
     The tolerance covers argument reduction and conditioning at e=0.95 on
     these interior points. Explicit float32 inputs stay float32 under x64.
     """
-    for dtype in dict.fromkeys((np.dtype(np.float32), precision)):
+    for dtype in (np.dtype(np.float32), precision):
         means = np.array([-0.2, 0.0, 0.01, 1.0, 3.0, 6.1], dtype=dtype)
         eccentricity = dtype.type(0.95)
         expected = np.array(

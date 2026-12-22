@@ -18,6 +18,7 @@ a Cartesian snapshot, and with a calendar of observation dates.
 
 ```{code-cell} ipython3
 import hwostyle
+import jax
 import jax.numpy as jnp
 import matplotlib
 import matplotlib.pyplot as plt
@@ -28,6 +29,7 @@ from hwoutils.epoch import Epoch
 from orbix import viz
 from orbix.system import Body, SkyFrame, System, enclosed_mu
 
+jax.config.update("jax_enable_x64", True)
 hwostyle.use("light")
 ```
 
@@ -96,7 +98,7 @@ takes the positions and velocities of the star and each planet in any common ori
 converts them to Jacobi orbits. A star-relative orbit installed as an outer Jacobi orbit
 would otherwise be shifted by the inner planets' share of the barycenter. An omitted body
 is absent from the dynamics. Solved at the snapshot epoch, the system returns the input
-star-relative positions, here to float32 rounding.
+star-relative positions, to double precision.
 
 ```{code-cell} ipython3
 planet_masses = jnp.array([3.0e-6, jupiter_mass])

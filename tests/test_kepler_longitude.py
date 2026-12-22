@@ -34,7 +34,7 @@ def test_residual(solver, precision):
     """Implicit equation is truth: 16 eps roundoff, or 6e-6 grid truncation.
 
     A denser 281125-point survey over e <= 0.95 measured grid residuals
-    4.68e-6 (float32) and 4.44e-6 (float64), rounded upward. The 6e-6 bound
+    of 4.44e-6 in float64, rounded upward. The 6e-6 bound
     leaves margin for platform rounding. Check both trig components modulo 2*pi.
     """
     args = _sample(precision)
@@ -70,7 +70,6 @@ def test_markley_against_halley_and_periapsis_rotation(precision):
     assert np.all(np.abs(np.asarray(rotated) - np.asarray(expected)) <= bound)
 
 
-@pytest.mark.float64_only(reason="finite-difference derivative reference")
 @pytest.mark.parametrize("solver", _SOLVERS)
 def test_circular_value_gradient_and_hessian(solver):
     """Circular values are analytic; AD matches independent central differences.
@@ -111,7 +110,6 @@ def test_circular_value_gradient_and_hessian(solver):
     np.testing.assert_allclose(gradient, np.cos(0.7), rtol=0, atol=2e-15)
 
 
-@pytest.mark.float64_only(reason="finite-difference derivative reference")
 @pytest.mark.parametrize("solver", _SOLVERS)
 def test_second_derivatives(solver):
     """Central differences validate both AD modes through order two in float64.
@@ -149,7 +147,7 @@ def test_dtype_shapes_and_equal_instance_trace(solver, precision):
     equal = type(solver)()
     assert solver == equal and hash(solver) == hash(equal)
     assert jax.tree.leaves(solver) == []
-    for dtype in dict.fromkeys((np.dtype(np.float32), precision)):
+    for dtype in (np.dtype(np.float32), precision):
         for shape in ((), (3,), (2, 1)):
             lam = jnp.full(shape, 0.7, dtype=dtype)
             ex = jnp.asarray([0.0, 0.2, 0.5] if shape == (2, 1) else 0.2, dtype)

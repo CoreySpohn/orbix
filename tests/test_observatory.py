@@ -405,8 +405,7 @@ def _slope_error(sep_of_angle, angle):
     return abs(float(jax.grad(sep_of_angle)(jnp.asarray(angle))) - 1.0)
 
 
-def _slope_tol(dtype):
-    return 5e-3 if dtype == jnp.float32 else 1e-9
+_SLOPE_TOL = 1e-9
 
 
 @pytest.mark.parametrize(
@@ -415,7 +414,7 @@ def _slope_tol(dtype):
 def test_angular_sep_gradient_is_unit_slope_including_near_poles(angle):
     """Rotating v2 by d(angle) changes the separation by exactly d(angle)."""
     err = _slope_error(_sep_of_angle, angle)
-    assert err < _slope_tol(jnp.asarray(angle).dtype)
+    assert err < _SLOPE_TOL
 
 
 def test_angular_sep_gradient_matches_central_difference():
@@ -424,8 +423,8 @@ def test_angular_sep_gradient_matches_central_difference():
 
     v1 = jnp.array([1.0, 0.2, -0.3])
     v2 = jnp.array([-0.4, 0.9, 0.1])
-    h = 1e-2 if v1.dtype == jnp.float32 else 1e-6
-    tol = 2e-2 if v1.dtype == jnp.float32 else 1e-7
+    h = 1e-6
+    tol = 1e-7
     g = jax.grad(_angular_sep_deg)(v1, v2)
     for k in range(3):
         e = jnp.zeros(3, v1.dtype).at[k].set(h)
@@ -441,10 +440,10 @@ def test_old_arccos_form_fails_the_gradient_tests():
     """Mutant guard: the arccos form fails the same slope check by a wide margin.
 
     At 1e-3 degrees the old form misses the unit slope by more than ten times the
-    tolerance in both lanes, so the kill does not rest on a tolerance edge. The new form
+    tolerance, so the kill does not rest on a tolerance edge. The new form
     passes every near-pole angle.
     """
-    tol = _slope_tol(jnp.asarray(1.0).dtype)
+    tol = _SLOPE_TOL
     for angle in _NEAR_POLE:
         assert _slope_error(_sep_of_angle, angle) < tol
     old_err = _slope_error(_old_sep_of_angle, 1e-3)

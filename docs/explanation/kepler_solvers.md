@@ -341,9 +341,9 @@ with the exact root. A solver whose value is accurate has an accurate gradient, 
 coarse `Grid` has a gradient with the error of its value and no extra noise from
 differentiating the table.
 
-## Precision in single precision
+## Single-precision inputs
 
-Under JAX's default single precision the residual is limited by the rounding of the
+For single-precision inputs the residual is limited by the rounding of the
 inputs and outputs, whichever solver runs. The cell below solves the same equation at
 `float32` with each solver and measures the residual in double precision.
 

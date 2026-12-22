@@ -93,8 +93,8 @@ def test_precomputed_observer_interpolates_across_epochs():
     Truth source: the geocentric trajectory, tabulated daily from one epoch and
     queried half a day off the nodes from an epoch 10.25 days later, against the
     trajectory itself. Tolerance: physical, 2e-6 AU (300 km), above the cubic
-    interpolation error of a 1 AU orbit at daily spacing (1e-8 AU) and float32
-    roundoff at 1 AU, below a 0.25 day error in the shift (4e-3 AU). Times off the
+    interpolation error of a 1 AU orbit at daily spacing (1e-8 AU),
+    below a 0.25 day error in the shift (4e-3 AU). Times off the
     table are NaN, ``span_d`` is the table shifted to the query epoch, ``covers``
     reports off-table times and ``require_covers`` names the span; an unbounded
     observer covers any time; bad tables are refused. The constructor takes the
@@ -135,7 +135,7 @@ def test_precomputed_observer_covers_exactly_where_the_lookup_is_finite():
     a span end computed in float64 can land one unit past the last table time,
     where the position is NaN. At both ends of the span, from 64 query epochs a
     fraction of a day apart, ``covers`` must be True exactly where the position
-    is finite. Exact (Boolean), in either precision lane.
+    is finite. Exact (Boolean).
     """
     table_epoch = Epoch(2462502.5)
     nodes = jnp.linspace(-3.3, 1000.7, 400)
@@ -162,8 +162,7 @@ def test_ecliptic_position_is_the_barycentric_one_less_the_sun(which):
     Earth must equal the Vallado heliocentric ecliptic Earth, at 97 days over
     1200 d. Adding the Sun instead of subtracting it moves either by up to
     0.02 AU. Tolerance basis: floating-point, 8 roundings at 1 AU (two
-    three-term rotations, the Sun added and taken away); measured at most 1 ULP
-    in both lanes.
+    three-term rotations, the Sun added and taken away); measured at most 1 ULP.
     """
     epoch = Epoch(2462502.5)
     days = jnp.linspace(-400.0, 800.0, 97)

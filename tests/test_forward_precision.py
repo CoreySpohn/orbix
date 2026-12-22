@@ -537,7 +537,6 @@ def cases(geometry):
     }
 
 
-@pytest.mark.float64_only(reason="Detect float64 intermediates in an x64 process")
 @pytest.mark.parametrize(
     "entry",
     """
@@ -654,7 +653,7 @@ def test_host_clock_conditioning(route, mode, narrow):
 
     if mode == "captured":
         result = jax.jit(lambda model: query(model, dates))(model)
-        if narrow and float_dtype() == np.float64:
+        if narrow:
             assert_precision_closed(lambda model: query(model, dates), model)
     elif mode == "traced":
         result = jax.jit(query)(model, jnp.asarray(dates, dtype=dtype))
@@ -838,8 +837,7 @@ def test_orbit_law_sample_draws_at_owner_precision():
     def sample(law, key, mu):
         return law.sample(key, mu_AU3_per_d2=mu)
 
-    if float_dtype() == np.float64:
-        assert_precision_closed(sample, law, key, mu)
+    assert_precision_closed(sample, law, key, mu)
     orbit = jax.jit(sample)(law, key, mu)
     ke, ka, _, _ = jax.random.split(key, 4)
     expected = 2 * np.arcsin(np.sqrt(jax.random.uniform(ke, dtype=mu.dtype)))
@@ -875,7 +873,7 @@ def test_lambert_near_parabolic_velocity(long_way, mode):
         transverse = direction * float(mp.sqrt(p))
     r1 = jnp.array([1, 0, 0], dtype=jnp.float32)
     r2 = jnp.array([0, 1, 0], dtype=jnp.float32)
-    # Only TOF sets the wider working precision in the float64 lane.
+    # Only TOF sets the wider working precision.
     solve = partial(eq.lambert_solve, long_way=long_way)
     if mode == "jit":
         solve = jax.jit(solve)
@@ -898,8 +896,7 @@ def test_obliquity_rotation_helpers_are_precision_closed(rotate_basis):
     rounding of pi/2. Four epsilons cover zeros as well as the unit entries.
     """
     angle = jnp.float32(np.pi / 2)
-    if float_dtype() == np.float64:
-        assert_precision_closed(rotate_basis, angle)
+    assert_precision_closed(rotate_basis, angle)
     expected = (
         [[1, 0, 0], [0, 0, 1], [0, -1, 0]]
         if rotate_basis is _rot1
@@ -952,12 +949,11 @@ def test_orbit_law_with_typed_uniforms(method):
     )
     assert all(leaf.dtype == dtype for leaf in jax.tree.leaves(orbit))
     np.testing.assert_allclose((orbit.e, orbit.a_AU), expected, rtol=bound, atol=0)
-    if dtype == np.float64:
 
-        def narrow(x):
-            return x.astype(jnp.float32) if jnp.issubdtype(x.dtype, jnp.inexact) else x
+    def narrow(x):
+        return x.astype(jnp.float32) if jnp.issubdtype(x.dtype, jnp.inexact) else x
 
-        args = (law, source, mu)
-        if method == "from_unit":
-            precision_pair(draw, args, bound=float(ulps(16, np.float32(1))))
-        assert_precision_closed(draw, *jax.tree.map(narrow, args))
+    args = (law, source, mu)
+    if method == "from_unit":
+        precision_pair(draw, args, bound=float(ulps(16, np.float32(1))))
+    assert_precision_closed(draw, *jax.tree.map(narrow, args))

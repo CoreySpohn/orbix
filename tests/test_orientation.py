@@ -4,7 +4,6 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 import priorities.testing
-import pytest
 from hwoutils.numerics import roundoff
 
 from orbix.system import ClassicalChart, IsotropicInclination
@@ -25,7 +24,6 @@ def test_distribution_contract(precision):
     )
 
 
-@pytest.mark.float64_only(reason="orbital inference coordinates and log densities")
 def test_matches_classical_chart_reference_measure():
     """Density in i times |di/dz| is the chart density, up to the 1/2 normalization."""
     dist, chart = IsotropicInclination(), ClassicalChart()

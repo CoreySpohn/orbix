@@ -8,7 +8,6 @@ import priorities
 import pytest
 from hwoutils.constants import GM_SUN_AU3_PER_D2 as GM
 from hwoutils.leaves import canonical
-from hwoutils.precision import PrecisionError
 
 from orbix.system import (
     ClassicalChart,
@@ -35,7 +34,6 @@ def test_exactly_one_size_law():
         )
 
 
-@pytest.mark.float64_only(reason="orbital inference coordinates and log densities")
 def test_a_law_density_is_the_closed_form():
     """Fails if a factor of the density against the reference measure is off.
 
@@ -55,7 +53,6 @@ def test_a_law_density_is_the_closed_form():
     np.testing.assert_allclose(law.log_prob(orbit), expected, rtol=1e-13)
 
 
-@pytest.mark.float64_only(reason="orbital inference coordinates and log densities")
 def test_a_period_law_is_the_same_law_as_the_size_law_it_implies():
     """Fails if the period Jacobian is not log(3/2) + log P.
 
@@ -131,15 +128,9 @@ def test_each_planet_gets_its_own_draw_whatever_the_parameter_shape(
         a = orbit.a_AU
         assert not jnp.any(a[:64, 0] == a[:64, 1])
         assert abs(np.corrcoef(a[:, 0], a[:, 1])[0, 1]) < band
-    if precision == np.float32:
-        with pytest.raises(
-            PrecisionError, match=r"OrbitLaw\.log_prob requires float64"
-        ):
-            law.log_prob(drawn)
-    else:
-        score = law.log_prob(drawn)
-        assert jnp.all(jnp.isfinite(score))
-        np.testing.assert_allclose(score, scalar.log_prob(drawn), rtol=1e-12)
+    score = law.log_prob(drawn)
+    assert jnp.all(jnp.isfinite(score))
+    np.testing.assert_allclose(score, scalar.log_prob(drawn), rtol=1e-12)
 
 
 def _mixture():
@@ -169,12 +160,11 @@ def test_laws_without_a_planet_axis_still_draw_each_planet_independently(
     assert a.shape == (n, 2)
     assert not jnp.any(a[:64, 0] == a[:64, 1])
     assert abs(np.corrcoef(a[:, 0], a[:, 1])[0, 1]) < band
-    if precision == np.float64:
-        narrow = canonical(law.sample(KEY, mu_AU3_per_d2=GM), precision="float32")
-        wide = canonical(narrow, precision="float64")
-        density = law.log_prob(narrow)
-        assert density.dtype == precision and jnp.all(jnp.isfinite(density))
-        np.testing.assert_array_equal(density, law.log_prob(wide))
+    narrow = canonical(law.sample(KEY, mu_AU3_per_d2=GM), precision="float32")
+    wide = canonical(narrow, precision="float64")
+    density = law.log_prob(narrow)
+    assert density.dtype == precision and jnp.all(jnp.isfinite(density))
+    np.testing.assert_array_equal(density, law.log_prob(wide))
     if size_law is _mixture:
         assert jnp.any(a < 2.0) and jnp.any(a > 5.0)
 
@@ -363,7 +353,6 @@ def test_a_vector_event_law_is_refused_for_the_shape_and_the_size():
         OrbitLaw(E_LAW, period_d=vector)
 
 
-@pytest.mark.float64_only(reason="orbital inference coordinates and log densities")
 @pytest.mark.parametrize("chart", [ClassicalChart(), FrameChart(), FrameChart(None)])
 def test_sample_coordinates_invert_to_the_drawn_orbit(chart):
     """Fails if the coordinates drawn for an orbit do not rebuild that orbit.
@@ -382,7 +371,6 @@ def test_sample_coordinates_invert_to_the_drawn_orbit(chart):
         assert jnp.all((coords[..., 3:] >= 0) & (coords[..., 3:] < 2 * np.pi))
 
 
-@pytest.mark.float64_only(reason="orbital inference coordinates and log densities")
 @pytest.mark.parametrize(
     "law",
     [

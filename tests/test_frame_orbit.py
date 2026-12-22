@@ -24,7 +24,6 @@ def _propagate_cartesian(state):
     return jnp.concatenate([r.ravel(), v.ravel()])
 
 
-@pytest.mark.float64_only(reason="finite-difference derivative reference")
 @pytest.mark.parametrize(
     "e,inc", [(0.0, 0.7), (0.3, 0.0), (0.3, np.pi), (0.0, 0.0), (0.0, np.pi)]
 )
@@ -196,8 +195,7 @@ def test_long_baseline(precision):
 
     Over twenty years the mean anomaly spans 126 rad. Four operations for
     n and its multiplication by time propagate to E via 1/(1-e); 32 more
-    cover the local solve and rotation. The float32 maximum vector-error
-    allowance of 1e-5 AU also enforces the measured 7.93e-6 AU floor.
+    cover the local solve and rotation.
     """
     mu, e, inc, node, peri = G * Msun2kg, 0.2, 0.7, 0.4, 0.3
     times = np.linspace(0.0, 20 * 365.25, 33)
@@ -415,7 +413,6 @@ def test_perifocal_coordinates_and_thiele_innes(e, inc):
     )
 
 
-@pytest.mark.float64_only(reason="finite-difference derivative reference")
 @pytest.mark.parametrize("component", [0, 1])
 def test_plane_coordinates_circular_gradient(component):
     """Fails if circular plane coordinates have a singular eccentricity gradient.
@@ -447,7 +444,6 @@ def test_plane_coordinates_circular_gradient(component):
         assert np.isfinite(derivative)
 
 
-@pytest.mark.float64_only(reason="finite-difference derivative reference")
 @pytest.mark.parametrize("parameter", ["cos_i", "cos_w", "sin_w"])
 def test_classical_trig_gradients(parameter):
     """Fails if angle inversion makes face-on or periapsis gradients singular.
@@ -509,7 +505,6 @@ def test_size_and_period_accessors(precision):
         )
 
 
-@pytest.mark.float64_only(reason="finite-difference derivative reference")
 def test_linear_factors_stored_leaf_derivatives():
     """Fails if circular/face-on factors introduce singular stored-leaf AD.
 
@@ -701,12 +696,8 @@ def _at_golden_outputs(jit=False):
     }
 
 
-# tol: algorithm, 4x the Linux maximum of at_velocity (2.85 ulps float32, 2.28 float64)
-_AT_STORED_ULPS = {"float32": 12, "float64": 10}
-
-
 def _assert_matches_stored(actual, lane):
-    bound = PeakUlps(_AT_STORED_ULPS[np.dtype(lane).name])
+    bound = PeakUlps(10)
     stored_reference(_AT_GOLDEN, lane, actual, bound, "ORBIX_REGEN_GOLDEN")
 
 
@@ -717,9 +708,8 @@ def test_at_and_at_each_match_stored_outputs(precision):
     live reference cannot exist because the change deletes the second copy. The
     product is two multiplies and a sum on fixed operands. The stored values come
     from the Mac; on the Linux runner the worst key (``at_velocity``) differs by
-    2.85 ulps of its array's peak in float32 and 2.28 in float64, so the allowance
-    is 12 and 10 ulps, four times each rounded up.
-    Regenerate one lane with ORBIX_REGEN_GOLDEN=1 under that lane.
+    2.28 ulps of its array's peak, so allow 10 ulps (four times that, rounded up).
+    Regenerate with ORBIX_REGEN_GOLDEN=1.
     """
     _assert_matches_stored(_at_golden_outputs(), precision)
 
@@ -727,8 +717,8 @@ def test_at_and_at_each_match_stored_outputs(precision):
 def test_jitted_at_and_at_each_match_stored_outputs(precision):
     """Fails if the jitted at or at_each leaves the stored outputs.
 
-    Truth and allowance as the eager pin: the same stored values at 12 (float32)
-    or 10 (float64) ulps of each array's peak. Removing the optimization
+    Truth and allowance as the eager pin: the same stored values at 10
+    ulps of each array's peak. Removing the optimization
     barriers moves jitted outputs by at most 1 ulp, inside this allowance, so
     this case guards the compiled path's value and shape and the barrier test
     below guards the barriers.
@@ -736,7 +726,7 @@ def test_jitted_at_and_at_each_match_stored_outputs(precision):
     _assert_matches_stored(_at_golden_outputs(jit=True), precision)
 
 
-def test_jitted_at_and_at_each_keep_the_optimization_barriers(precision):
+def test_jitted_at_and_at_each_keep_the_optimization_barriers():
     """Fails if a hoist drops the barriers that keep the plane-to-sky sum unfused.
 
     A fused multiply-add changes jitted outputs by at most 1 ulp, which the stored

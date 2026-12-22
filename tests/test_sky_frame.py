@@ -108,12 +108,11 @@ def test_parallax_factor_off_equator_explicit_observer(ra, dec, east, north):
     products, outside the function. Tolerance is float round-off at order 1 AU.
     """
     got_east, got_north = parallax_factor_AU(ra, dec, jnp.array([0.3, -0.8, 0.45]))
-    tol = 1e-5 if jnp.zeros(()).dtype == jnp.float32 else 1e-12
+    tol = 1e-12
     assert float(got_east) == pytest.approx(east, abs=tol)
     assert float(got_north) == pytest.approx(north, abs=tol)
 
 
-@pytest.mark.float64_only(reason="astropy cross-check at 1e-6 arcsec")
 @pytest.mark.parametrize("ra, dec", [(100.0, 75.0), (90.0, 40.0), (270.0, -60.0)])
 def test_parallax_shift_matches_astropy_apparent_offsets(ra, dec):
     """Fails if the displacement of a source at infinity from its host is wrong.
