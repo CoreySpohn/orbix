@@ -3,6 +3,7 @@
 import equinox as eqx
 import jax
 import jax.numpy as jnp
+from hwoutils import linalg
 from hwoutils.numerics import COARSEST, eps
 from hwoutils.precision import like, require_float64
 from jax.scipy.linalg import solve_triangular
@@ -388,7 +389,7 @@ def fit_linear_map(orbit_shape: FrameOrbit, time_d, x, y, cov_or_errors, *, mask
     design = solve_triangular(root, design, lower=True).reshape(2 * count, 4)
     data = solve_triangular(root, data[..., None], lower=True).reshape(2 * count)
     q, r = jnp.linalg.qr(design, mode="reduced")
-    u, singular, vh = jnp.linalg.svd(r, full_matrices=False)
+    u, singular, vh = linalg.svd(r, full_matrices=False)
     keep = singular > jnp.finfo(design.dtype).eps * max(2 * count, 4) * singular[0]
     inverse = jnp.where(keep, 1 / jnp.where(keep, singular, 1.0), 0.0)
     pinv = (vh.T * inverse) @ u.T
