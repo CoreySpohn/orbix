@@ -14,7 +14,8 @@ from packaging.version import Version
 
 PYPROJECT = Path(__file__).resolve().parents[1] / "pyproject.toml"
 
-DOWNSTREAM = {"skyscapes", "photomancy", "coronagraphoto", "coronalyze"}
+# hwoutils is the only sibling orbix depends on.
+DOWNSTREAM = {"priorities", "skyscapes", "photomancy", "coronagraphoto", "coronalyze"}
 
 # Lowest release of each sibling that orbix is tested with.
 FLOORS = {"hwoutils": Version("4.0.0")}

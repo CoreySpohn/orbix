@@ -177,12 +177,20 @@ def _finite_ends(low, high):
     return open_low, open_high, safe_low, safe_high
 
 
-def _interval(y, low, high):
+def bounded_from_coordinate(y, low, high):
     """Map the real line onto ``(low, high)``: the value and its log derivative.
 
     Either end may be infinite (a size law whose support starts at zero has
     ``ln 0 = -inf`` as its lower end): a logit for two finite ends, a softplus for
     one (``high + log_sigmoid(y)`` or ``low + softplus(y)``) and the identity for none.
+
+    Args:
+        y: Points on the real line.
+        low: Lower end of the interval, or ``-inf``.
+        high: Upper end of the interval, or ``inf``.
+
+    Returns:
+        The points in the interval and ``ln |d value / dy|``.
     """
     open_low, open_high, low, high = _finite_ends(low, high)
     width = high - low
@@ -229,12 +237,21 @@ def _inside_support(value, low, high):
     )
 
 
-def _interval_inverse(value, low, high, *, decision_value=None):
-    """Invert :func:`_interval`; NaN outside the interval by more than rounding.
+def coordinate_from_bounded(value, low, high, *, decision_value=None):
+    """Invert :func:`bounded_from_coordinate`, with NaN well outside the interval.
 
     Resolve membership at four epsilons of the coarsest supported precision
     at the interval scale. Hold values on either boundary one working-precision
     epsilon inside it so that the coordinate remains finite.
+
+    Args:
+        value: Points in the interval.
+        low: Lower end of the interval, or ``-inf``.
+        high: Upper end of the interval, or ``inf``.
+        decision_value: The points to test for membership, if not ``value``.
+
+    Returns:
+        The points on the real line.
     """
     inside = _inside_support(
         value if decision_value is None else decision_value, low, high
@@ -414,7 +431,7 @@ class AbstractChart(eqx.Module):
         y = _coordinates(y, self.n_coords)
         x, log_jac = y, jnp.zeros(y.shape[:-1], y.dtype)
         if self.size_coordinate is not None and "ln_size" in support:
-            value, log_d = _interval(y[..., 0], *support["ln_size"])
+            value, log_d = bounded_from_coordinate(y[..., 0], *support["ln_size"])
             x, log_jac = x.at[..., 0].set(value), log_jac + log_d
         if self.eccentricity_coordinate is not None and "e" in support:
             low, high = support["e"]
@@ -456,14 +473,16 @@ class AbstractChart(eqx.Module):
         x = _coordinates(x, self.n_coords)
         y = x
         if self.size_coordinate is not None and "ln_size" in support:
-            y = y.at[..., 0].set(_interval_inverse(x[..., 0], *support["ln_size"]))
+            y = y.at[..., 0].set(
+                coordinate_from_bounded(x[..., 0], *support["ln_size"])
+            )
         if self.eccentricity_coordinate is not None and "e" in support:
             low, high = support["e"]
             if self.eccentricity_coordinate == "logit":
                 value = sigmoid(x[..., 1])
                 decision = sigmoid(x[..., 1].astype(COARSEST))
                 y = y.at[..., 1].set(
-                    _interval_inverse(value, low, high, decision_value=decision)
+                    coordinate_from_bounded(value, low, high, decision_value=decision)
                 )
             else:
                 k = 1 - high**2
