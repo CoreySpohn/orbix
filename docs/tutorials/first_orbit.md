@@ -485,6 +485,7 @@ angles and the signs used above.
 - {doc}`../explanation/conventions` defines the frame, the angles and the signs used above.
 - {doc}`../how-to/plot_orbits` draws orbits in three dimensions, as posterior fans and as
   movies.
-- {doc}`../how-to/fit_ready_orbits` turns the same orbit into free parameters of a fit.
+- [Make an orbit a parameter of a fit](https://photomancy.readthedocs.io/en/latest/how-to/fit_ready_orbits.html) turns the same orbit into free
+  parameters.
 - {doc}`../how-to/observatory` asks when a target can be observed from L2.
 - {doc}`../explanation/with_skyscapes` adds the star's light and the planet's brightness.

@@ -17,8 +17,8 @@ kernelspec:
 orbix is a JAX library for where things are on the sky. It turns orbital elements into
 positions with Kepler solvers that JAX can differentiate, projects the orbits onto the
 sky plane, and holds the geometry of the observatory that looks at them: an L2 halo orbit
-and its keepout zones. It also makes an orbit a parameter of a fit, with coordinate
-charts, priors and blocks. Everything is an Equinox module or a pure function, so
+and its keepout zones. It also has the coordinate charts in which a fit moves an
+orbit. Everything is an Equinox module or a pure function, so
 propagation composes with `jit`, `vmap` and `grad`.
 
 A star at 10 pc with an Earth-like planet at 1 AU, and where the planet appears over a
@@ -58,7 +58,6 @@ functions in `orbix.viz`, which are built on [eyepiece](https://eyepiece.readthe
 - To do one thing: the how-to guides {doc}`build a system <how-to/build_a_system>`,
   {doc}`plot orbits <how-to/plot_orbits>`,
   {doc}`prepare sky tracks <how-to/prepared_sky_tracks>`,
-  {doc}`fit-ready orbits <how-to/fit_ready_orbits>`,
   {doc}`observatory geometry <how-to/observatory>` and
   {doc}`choose a Kepler solver <how-to/choose_kepler_solver>`.
 - To understand it: {doc}`explanation/conventions` (the frame every position is in),
@@ -84,7 +83,6 @@ tutorials/first_orbit
 how-to/build_a_system
 how-to/plot_orbits
 how-to/prepared_sky_tracks
-how-to/fit_ready_orbits
 how-to/observatory
 how-to/choose_kepler_solver
 ```

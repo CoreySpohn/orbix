@@ -23,9 +23,9 @@ the places where coordinates break are on the page.
 
 orbix has several charts because each is regular where another breaks. When in doubt, use
 `EccentricityVectorChart` unless the orbit can be face-on: it is regular at $e = 0$, which is the place a sampler
-most often reaches, and it is the chart the fitting guide {doc}`../how-to/fit_ready_orbits`
+most often reaches, and it is the chart [the fitting guide](https://photomancy.readthedocs.io/en/latest/how-to/fit_ready_orbits.html)
 builds on. This page shows where the familiar elements break, what each chart does about it,
-and how to choose. The mechanics of using a chart are in that guide.
+and how to choose. The mechanics of using a chart in a fit are in that guide.
 
 ```{code-cell} ipython3
 import hwostyle
@@ -35,7 +35,6 @@ import matplotlib
 import matplotlib.pyplot as plt
 import numpy as np
 from hwoutils.constants import G, Msun2kg
-from priorities import LogUniform, Uniform
 
 from orbix.system import (
     CartesianChart,
@@ -43,7 +42,6 @@ from orbix.system import (
     EccentricityVectorChart,
     FrameChart,
     FrameOrbit,
-    OrbitLaw,
     ThieleInnesChart,
     sky_design,
 )
@@ -552,37 +550,12 @@ print({k: round(float(v), 3) for k, v in zip(cartesian.coordinate_names, cartesi
 The first three are the position of the planet in AU, in the (east, north, away) frame of
 {doc}`conventions`, and the last three describe its velocity.
 
-## One prior, any chart
+## A chart is not a prior
 
-A chart is a choice of coordinates, not of prior. An `orbix.system.OrbitLaw` is a density
-over orbits. `LogUniform` and `Uniform`, from the `priorities` package, are the one-dimensional
-distributions it is built from, and the fitting guide {doc}`../how-to/fit_ready_orbits` shows
-them at work. Take a law with a log-uniform period and a uniform eccentricity, and evaluate
-it on `orbit_a`.
-
-```{code-cell} ipython3
-law = OrbitLaw(period_d=LogUniform(100.0, 10_000.0), eccentricity=Uniform(0.0, 0.9))
-print(f"log density of the orbit: {float(law.log_prob(orbit_a)):.3f}")
-```
-
-That number belongs to the orbit and does not depend on any chart. The density over
-coordinates is the law plus the volume the chart adds, so it differs from chart to chart,
-and every chart gives the orbit back.
-
-```{code-cell} ipython3
-for chart in (ClassicalChart(), EccentricityVectorChart(), FrameChart()):
-    x = chart.from_orbit(orbit_a)
-    back = chart.to_orbit(x, mu_AU3_per_d2=mu)
-    density = float(law.log_prob(orbit_a) + chart.log_volume(x))
-    print(
-        f"{type(chart).__name__:24s} coordinate log density {density:8.3f}, "
-        f"orbit log density after the round trip {float(law.log_prob(back)):.3f}"
-    )
-```
-
-The first number changes with the chart and the second does not. A sampler's coordinates
-change how it moves and what it can reach, and the prior over orbits is the same for every
-choice.
+A chart is a choice of coordinates, not of prior. The density over coordinates is a
+density over orbits plus the volume the chart adds, so it differs from chart to chart, and
+every chart gives the orbit back. A fit states the density over orbits once, and
+[the fitting guide](https://photomancy.readthedocs.io/en/latest/how-to/fit_ready_orbits.html) shows it with a chart around it.
 
 ## What to pick
 
@@ -590,5 +563,5 @@ The list above is the choice. In short, report with `ClassicalChart`, sample wit
 `EccentricityVectorChart`, and switch to `FrameChart` for face-on orbits or an isotropic
 population.
 
-The fitting guide {doc}`../how-to/fit_ready_orbits` takes `EccentricityVectorChart` and builds
+[The fitting guide](https://photomancy.readthedocs.io/en/latest/how-to/fit_ready_orbits.html) takes `EccentricityVectorChart` and builds
 a differentiable log density from it.

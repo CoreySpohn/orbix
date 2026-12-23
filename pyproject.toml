@@ -13,7 +13,6 @@ dependencies = [
     "interpax>=0.3.16",
     "hwoutils[jax]>=4.0.0",
     "jaxtyping>=0.3.3",
-    "priorities",
 ]
 license = { file = "LICENSE" }
 dynamic = ['readme', 'version']

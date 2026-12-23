@@ -118,35 +118,10 @@ and so how much of its light a coronagraph lets through. All three come from the
 ## What crosses
 
 A `skyscapes.Scene` is built from the same masses, elements and distance as the `System` above,
-and it holds that system in its `dynamics` attribute. The call below is a sketch and is not run.
-
-```python notest
-from skyscapes import Scene
-from skyscapes.physical_model import LambertianPhysicalModel
-from skyscapes.scene import BlackbodyStar, Planet
-
-star = BlackbodyStar(
-    teff_K=5772.0, radius_m=6.957e8
-)  # the Sun: temperature, radius in metres
-earth = Planet(
-    jnp.ones(1), LambertianPhysicalModel(Ag=jnp.array([0.3]))
-)  # 1 Earth radius, albedo 0.3
-scene = Scene.from_classical(
-    star,
-    earth,
-    star_mass_Msun=1.0,
-    planet_mass_Msun=3e-6,
-    dist_pc=10.0,
-    a_AU=1.0,
-    e=0.0167,
-    i_rad=jnp.deg2rad(60.0),
-    W_rad=0.0,
-    w_rad=0.0,
-    M0_rad=0.0,
-)
-scene.dynamics  # an orbix.system.System, built from the same elements
-scene.contrasts(550.0, time_d)  # at 550 nm: the planet-to-star flux ratio at each time
-```
+and it holds that system in its `dynamics` attribute.
+`skyscapes.Scene.from_classical` takes the elements and masses above with a star and a
+planet, `scene.dynamics` is the `System` built from them, and `scene.contrasts` returns the
+planet-to-star flux ratio at a wavelength and each time.
 
 Everything the scene says about geometry is read from `scene.dynamics`, so its numbers are the
 ones printed above: `scene.positions(time_d)` returns the east and north offsets in arcseconds, as

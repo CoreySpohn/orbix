@@ -477,9 +477,9 @@ class System(eqx.Module):
     The stored orbits are rated by the enclosed masses and their fields are tied
     together (size and mean motion by Kepler's third law, the eccentricity pair inside
     the unit disk, a unit quaternion), so ``tied_fields`` declares ``orbits`` derived
-    from the star and planet masses (see ``hwoutils.blocks.check_ties``): a fit frees
-    an orbit through a block, and a fit that frees a mass holds a block that re-rates
-    the orbits.
+    from the star and planet masses (a fit refuses a free entry that breaks the tie):
+    a fit frees an orbit through a block, and a fit that frees a mass holds a block that
+    re-rates the orbits.
 
     Attributes:
         tied_fields: Derived field to the fields it is derived from, relative to the
