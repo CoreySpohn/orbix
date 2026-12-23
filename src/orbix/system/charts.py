@@ -839,7 +839,7 @@ class CartesianChart(AbstractChart):
 
     The chart has no size or eccentricity coordinate, so a law with an interior edge
     (a size edge other than zero and infinity, an eccentricity edge other than 0 and 1)
-    is a wall on it (see ``OrbitBlock.walls``).
+    is a wall on it.
 
     Attributes:
         n_coords: Number of coordinates on the trailing axis.
@@ -1119,7 +1119,7 @@ class ThieleInnesChart(AbstractChart):
     log_volume = log(2)-4*log(a)-log(1-c^2)-2*log(1+ux^2+uy^2)-log(8*pi^2).
     The log(2) is the Jacobian of d(ln mu), not a prior factor. The chart
     covers one line-of-sight sheet; a density over its coordinates for a
-    law on orbits is the sum of the law over both sheets (ThieleInnesBlock).
+    law on orbits is the sum of the law over both sheets.
     At face-on log_volume=+inf, an integrable coordinate singularity, not a
     finite density approximation.
 

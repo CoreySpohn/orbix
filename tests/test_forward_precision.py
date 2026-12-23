@@ -6,7 +6,6 @@ import jax
 import jax.numpy as jnp
 import mpmath as mp
 import numpy as np
-import priorities
 import pytest
 from hwoutils.constants import Msun2kg
 from hwoutils.epoch import Epoch
@@ -48,8 +47,6 @@ from orbix.system import (
     Ephemeris,
     FrameChart,
     FrameOrbit,
-    IsotropicInclination,
-    OrbitLaw,
     SkyFrame,
     System,
     ThieleInnesChart,
@@ -152,8 +149,6 @@ def cases(geometry):
     basis = jnp.eye(3)
     constants = eq.thiele_innes_constants(node, inc, peri)
     period, mass = map(jnp.array, (400.0, Msun2kg))
-    direction = IsotropicInclination()
-    law = OrbitLaw(direction, a_AU=direction)
     relative = orbit.at(time)[0]
     masses = (star.mass_Msun, planets.mass_Msun)
     snap = g["snapshot"]
@@ -270,14 +265,6 @@ def cases(geometry):
         "rotate": (rotate, (quat, r), 16),
         "rotate.host_vector": (lambda q: rotate(q, [0.0, 0.0, 1.0]), (quat,), 16),
         "from_basis": (from_basis, tuple(basis), 32),
-        "IsotropicInclination.cdf": (direction.cdf, (inc,), 16),
-        "IsotropicInclination.icdf": (direction.icdf, (e,), 16),
-        "IsotropicInclination.log_prob": (direction.log_prob, (inc,), 16),
-        "OrbitLaw.from_unit": (
-            lambda law, c, mu: law.from_unit(c, mu_AU3_per_d2=mu),
-            (law, jnp.array([0.1, 0.5, 0.3, 0.4, 0.2, 0.7]), mu0),
-            64,
-        ),
         "FrameOrbit.from_classical": (
             lambda a, e, i, W, w, M, mu: FrameOrbit.from_classical(
                 a, e, i, W, w, M, mu_AU3_per_d2=mu
@@ -551,8 +538,6 @@ def cases(geometry):
     position_angle_deg phase_angle_rad
     radial_velocity_m_per_s distance_AU from_axis_angle rotate from_basis
     from_axis_angle.host_axis from_axis_angle.host_angle rotate.host_vector
-    IsotropicInclination.cdf IsotropicInclination.icdf IsotropicInclination.log_prob
-    OrbitLaw.from_unit
     FrameOrbit.from_classical FrameOrbit.from_classical_trig
     FrameOrbit.from_periapsis_time FrameOrbit.from_unit_plane
     FrameOrbit.from_unit_plane_phase FrameOrbit.from_cartesian
@@ -803,53 +788,6 @@ def test_half_open_wraps_never_return_the_period_in_float32(mode):
     assert float(longitude) == 0.0
 
 
-@pytest.mark.parametrize("mode", ["eager", "jit"])
-def test_orbit_law_samples_period_with_sequence_mu(mode):
-    """Kepler's third law recovers each list entry to 16 rounding operations."""
-    dtype = float_dtype()
-    law = OrbitLaw(
-        IsotropicInclination(),
-        period_d=priorities.Uniform(jnp.asarray(100, dtype), jnp.asarray(200, dtype)),
-    )
-    expected = [0.0003, 0.0004]
-
-    def sample(law, key):
-        return law.sample(key, mu_AU3_per_d2=expected)
-
-    orbit = (jax.jit(sample) if mode == "jit" else sample)(law, jax.random.key(0))
-    assert orbit.a_AU.shape == (2,)
-    np.testing.assert_allclose(
-        orbit.mu_AU3_per_d2, expected, rtol=float(ulps(16, dtype.type(1))), atol=0
-    )
-
-
-def test_orbit_law_sample_draws_at_owner_precision():
-    """Match inverse-CDF draws and orbital invariants using the same split keys.
-
-    For this seed both eccentricities are below one. Sixteen epsilons cover
-    the inverse-CDF, eccentricity-vector norm and mean-motion products.
-    """
-    key = jax.random.key(3)
-    mu = jnp.float32(0.0003)
-    direction = IsotropicInclination()
-    law = OrbitLaw(direction, a_AU=direction)
-
-    def sample(law, key, mu):
-        return law.sample(key, mu_AU3_per_d2=mu)
-
-    assert_precision_closed(sample, law, key, mu)
-    orbit = jax.jit(sample)(law, key, mu)
-    ke, ka, _, _ = jax.random.split(key, 4)
-    expected = 2 * np.arcsin(np.sqrt(jax.random.uniform(ke, dtype=mu.dtype)))
-    expected_a = 2 * np.arcsin(np.sqrt(jax.random.uniform(ka, dtype=mu.dtype)))
-    bound = float(ulps(16, np.float32(1)))
-    assert all(x.dtype == np.float32 for x in jax.tree.leaves(orbit))
-    np.testing.assert_allclose(orbit.e, expected, rtol=bound, atol=0)
-    np.testing.assert_allclose(orbit.a_AU, expected_a, rtol=bound, atol=0)
-    np.testing.assert_allclose(orbit.mu_AU3_per_d2, mu, rtol=bound, atol=0)
-    assert direction.sample(key).dtype == float_dtype()
-
-
 @pytest.mark.parametrize("long_way", [False, True], ids=["short", "long"])
 @pytest.mark.parametrize("mode", ["eager", "jit"])
 def test_lambert_near_parabolic_velocity(long_way, mode):
@@ -905,55 +843,3 @@ def test_obliquity_rotation_helpers_are_precision_closed(rotate_basis):
     np.testing.assert_allclose(
         rotate_basis(angle), expected, rtol=0, atol=float(ulps(4, np.float32(1)))
     )
-
-
-@pytest.mark.parametrize("method", ["sample", "from_unit"])
-def test_orbit_law_with_typed_uniforms(method):
-    """Check real typed scalar laws against the affine uniform quantile.
-
-    Allow 16 epsilons for scalar quantiles and the eccentricity-vector norm.
-    Sampled values use the matching width's uniforms because JAX generates
-    different random streams for different widths. The unit map additionally
-    compares every leaf across both widths.
-    """
-    dtype = float_dtype()
-    e_min, e_max, a_min, a_max, mu = (
-        jnp.asarray(x, dtype=dtype) for x in (0.1, 0.5, 1, 2, 0.0003)
-    )
-    law = OrbitLaw(
-        priorities.Uniform(e_min, e_max), a_AU=priorities.Uniform(a_min, a_max)
-    )
-    bound = float(ulps(16, dtype.type(1)))
-    if method == "sample":
-        source = jax.random.key(0)
-
-        def draw(law, key, mu):
-            return law.sample(key, mu_AU3_per_d2=mu)
-
-        keys = jax.random.split(source, 4)[:2]
-        units = jax.vmap(
-            lambda key: jax.random.uniform(
-                key, dtype=dtype, minval=np.finfo(dtype).tiny
-            )
-        )(keys)
-    else:
-        source = jnp.full(6, 0.3, dtype=dtype)
-
-        def draw(law, cube, mu):
-            return law.from_unit(cube, mu_AU3_per_d2=mu)
-
-        units = source[:2]
-    orbit = draw(law, source, mu)
-    expected = (
-        np.array([e_min, a_min]) + np.array([e_max - e_min, a_max - a_min]) * units
-    )
-    assert all(leaf.dtype == dtype for leaf in jax.tree.leaves(orbit))
-    np.testing.assert_allclose((orbit.e, orbit.a_AU), expected, rtol=bound, atol=0)
-
-    def narrow(x):
-        return x.astype(jnp.float32) if jnp.issubdtype(x.dtype, jnp.inexact) else x
-
-    args = (law, source, mu)
-    if method == "from_unit":
-        precision_pair(draw, args, bound=float(ulps(16, np.float32(1))))
-    assert_precision_closed(draw, *jax.tree.map(narrow, args))

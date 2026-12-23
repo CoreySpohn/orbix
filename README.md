@@ -69,12 +69,10 @@ double-precision accuracy.
 
 ## Orbits as fit parameters
 
-`orbix.system` also describes an orbit as the free parameter of a fit: charts map an
-orbit to real coordinates with the exact volume of the map, an `OrbitLaw` is the prior on
-an orbit independent of the chart, and blocks (`OrbitBlock`, `ThieleInnesBlock`,
-`SkyPositionBlock`) combine a chart, a law and the rows of a `System` that a fit frees, as
-`hwoutils.blocks.AbstractBlock`. The [fitting how-to](https://orbix.readthedocs.io/en/latest/how-to/fit_ready_orbits.html)
-builds them step by step.
+`orbix.system` has the charts that map an orbit to real coordinates, with the exact volume
+of the map. The density of an orbit is in skyscapes (`skyscapes.population.OrbitLaw`), and
+the blocks that free orbits in a fit are in photomancy (`photomancy.orbit`). The
+[fitting how-to](https://photomancy.readthedocs.io/en/latest/how-to/fit_ready_orbits.html) builds them step by step.
 
 ## Observatory geometry
 
@@ -87,9 +85,9 @@ The [documentation](https://orbix.readthedocs.io) starts with a tutorial from an
 
 ## Scope
 
-orbix provides Keplerian orbit geometry, Kepler-equation solvers, and the charts, laws
-and blocks that make an orbit a fit parameter. Scene composition lives in skyscapes, and
-inference lives in photomancy.
+orbix provides Keplerian orbit geometry, Kepler-equation solvers, and the charts of an
+orbit. Scene composition and the laws of orbits live in skyscapes, and inference lives in
+photomancy.
 
 ## Citation
 
