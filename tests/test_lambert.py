@@ -208,6 +208,14 @@ def test_below_parabolic_tof_is_invalid():
     assert not bool(valid)
 
 
+@pytest.mark.parametrize("end", [1.0, -1.2])
+def test_an_open_orbit_plane_is_invalid(end):
+    """Fails if velocities that are not finite count as a solution."""
+    r1 = jnp.array([1.0, 0.0, 0.0])
+    v1, _, valid = lambert_solve(r1, end * r1, 200.0, MU)
+    assert not np.isfinite(v1).all() and not bool(valid)
+
+
 def test_high_branch_requires_multirev():
     """The high-x branch does not exist for N=0 and is flagged invalid."""
     r1, _, r2, _, tof, long_way = _two_epoch_fixture(dM=1.6)

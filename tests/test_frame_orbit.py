@@ -621,6 +621,19 @@ def test_periapsis_offsets_broadcast_dist_pc_over_the_batch():
     np.testing.assert_allclose(
         east[1], single.offsets_arcsec(TIMES, 10.0)[0], rtol=1e-5, atol=1e-8
     )
+    # With more batch axes the distances belong to the last one, as in NumPy.
+    square = jax.tree.map(lambda v: jnp.broadcast_to(v, (3, *v.shape)), orbit)
+    again, _ = square.offsets_arcsec(TIMES, jnp.array([5.0, 10.0, 20.0]))
+    np.testing.assert_allclose(again, np.broadcast_to(east, (3, 3, 4)), rtol=1e-6)
+
+
+def test_classical_angles_stay_below_a_whole_turn():
+    """Fails if a node just below zero comes back as two pi, which it rounds to."""
+    orbit = FrameOrbit.from_classical(
+        *(jnp.float32(v) for v in (1.0, 0.1, 0.5, -1e-9, 0.3, 0.2)),
+        mu_AU3_per_d2=jnp.float32(1.0),
+    )
+    assert orbit.to_classical()["W_rad"] < 1e-6
 
 
 def test_from_unit_plane_matches_perifocal_coordinates():

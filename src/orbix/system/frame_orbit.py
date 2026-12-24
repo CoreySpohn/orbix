@@ -4,12 +4,10 @@ import equinox as eqx
 import jax
 import jax.numpy as jnp
 import numpy as np
-from hwoutils.constants import two_pi
 from hwoutils.leaves import as_float_leaf, canonical
-from hwoutils.precision import like
 from jaxtyping import Array
 
-from orbix.equations.orbit import mean_motion
+from orbix.equations.orbit import _whole_turn, mean_motion
 from orbix.kepler import Markley, kepler
 from orbix.system.observables import offset_arcsec
 from orbix.system.rotation import from_basis, rotate
@@ -307,9 +305,9 @@ class FrameOrbit(eqx.Module):
             a_AU=self.a_AU,
             e=self.e,
             i_rad=inc,
-            W_rad=node % like(two_pi, node),
-            w_rad=peri % like(two_pi, peri),
-            M0_rad=mean % like(two_pi, mean),
+            W_rad=_whole_turn(node),
+            w_rad=_whole_turn(peri),
+            M0_rad=_whole_turn(mean),
         )
 
     @classmethod
@@ -420,6 +418,8 @@ class FrameOrbit(eqx.Module):
             Tuple of east and north offsets in arcseconds, each of shape B + time_shape.
         """
         position, _ = self.at(time_d, solver=solver)
+        if jnp.ndim(dist_pc):  # offset_arcsec would align it with the first batch axis
+            dist_pc = jnp.broadcast_to(dist_pc, self.a_AU.shape)
         return offset_arcsec(position, dist_pc)
 
     def plane_basis(self) -> Array:

@@ -257,7 +257,8 @@ def lambert_solve(
             - ``v1``: Velocity at ``r1``, shape ``(3,)``.
             - ``v2``: Velocity at ``r2``, shape ``(3,)``.
             - ``valid``: Boolean; False when no elliptic solution exists for
-              this ``(N, long_way, high_branch)`` family (outputs are then
+              this ``(N, long_way, high_branch)`` family or the transfer
+              angle is exactly 0 or pi (outputs are then
               meaningless and must be masked by the caller).
     """
     dtype = jnp.result_type(*jax.tree.leaves((r1, r2, tof, mu)), 0.0)
@@ -284,6 +285,8 @@ def lambert_solve(
     is_multirev = jnp.asarray(N) >= 1
     reaches_minimum = jnp.where(is_multirev, tof >= tof_min, tof > tof_min)
     valid = reaches_minimum & (is_multirev | ~jnp.asarray(high_branch))
+    # At a transfer angle of 0 or pi the plane of the orbit is open.
+    valid = valid & jnp.all(jnp.isfinite(v1) & jnp.isfinite(v2))
     return v1, v2, valid
 
 

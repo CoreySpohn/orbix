@@ -183,9 +183,9 @@ def thiele_innes_to_elements(A, B, F, G):
         jnp.where(prograde, one, minus_x),
     )
     face_on = prograde | retrograde
-    turn = like(two_pi, sigma)
-    W = jnp.where(face_on, zero, (sigma + phi) / 2.0) % turn
-    w = jnp.where(face_on, jnp.where(prograde, sigma, -phi), (sigma - phi) / 2.0) % turn
+    W = _whole_turn(jnp.where(face_on, zero, (sigma + phi) / 2.0))
+    w = jnp.where(face_on, jnp.where(prograde, sigma, -phi), (sigma - phi) / 2.0)
+    w = _whole_turn(w)
     return a, cos_i, W, w
 
 
@@ -239,6 +239,14 @@ def _plane_decision_vector(x):
     """Put a Cartesian vector on the common grid without changing its direction."""
     exponent = jnp.frexp(jnp.max(jnp.abs(x)))[1]
     return jnp.ldexp(x, -exponent).astype(COARSEST)
+
+
+def _whole_turn(angle):
+    """Reduce an angle to [0, 2 pi) with a slope of one."""
+    turn = like(two_pi, angle)
+    angle = angle % turn
+    # The remainder of a tiny negative angle rounds up to the turn itself.
+    return angle - jnp.where(angle >= turn, turn, 0)
 
 
 def _oriented_angle(cosine, sine):
@@ -301,7 +309,7 @@ def state_vector_to_keplerian(r, v, mu):
         tuple: ``(a, e, i, W, w, M)`` -- semi-major axis (same length
             unit as ``r``), eccentricity, inclination [rad], longitude of
             ascending node [rad], argument of periapsis [rad], mean
-            anomaly [rad].
+            anomaly [rad]. An unbound state has a mean anomaly of NaN.
     """
     # The existing element formulas use classical (north, east, away)
     # components, including the cross products and atan2 for the node PA.
@@ -371,14 +379,10 @@ def state_vector_to_keplerian(r, v, mu):
     longitude = _oriented_angle(jnp.dot(r, node), jnp.dot(r, tangent))
     nu = longitude - w
 
-    turn = like(two_pi, nu)
-    W = W % turn
-    w = w % turn
-    nu = nu % turn
+    W, w = _whole_turn(W), _whole_turn(w)
 
     E = jnp.arctan2(jnp.sqrt(1 - e**2) * jnp.sin(nu), e + jnp.cos(nu))
     M = E - e * jnp.sin(E)
-    M = M % turn
-    M = jnp.where(e < 1.0, M, like(jnp.nan, M))
+    M = jnp.where(e < 1.0, _whole_turn(M), like(jnp.nan, M))
 
     return a * length, e, i, W, w, M
