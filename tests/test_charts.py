@@ -364,6 +364,13 @@ def test_frame_origin_autodiff(gauge_sd):
     np.testing.assert_array_equal(
         chart.to_orbit(x, mu_AU3_per_d2=1.0).quat, [1, 0, 0, 0]
     )
+    # Only the zero has that convention: a NaN is no orientation.
+    assert np.isnan(chart.to_orbit(x.at[4].set(jnp.nan), mu_AU3_per_d2=1.0).quat).all()
+    # The map to wall-free coordinates scales the disk by 1 / high at its center.
+    free = eqx.filter_jit(
+        jax.jacrev(lambda point: chart.unconstrain(point, {"e": (0.0, 0.9)}))
+    )(x)
+    np.testing.assert_allclose(np.diag(free), [1, 1 / 0.9, 1 / 0.9, 1, 1, 1, 1])
     if gauge_sd is None:
         np.testing.assert_allclose(chart.log_volume(x), -2 * np.log(2 * np.pi))
     else:
@@ -683,8 +690,11 @@ def test_periapsis_chart_shape():
     ratio = jnp.linalg.norm(r_other) / jnp.linalg.norm(r_peri)
     np.testing.assert_allclose(ratio, (1 + e) / (1 - e), rtol=1e-10)
     # Broadcasting over a batch of periods.
-    batch = periapsis_chart_shape(jnp.array([100.0, 200.0]), 0.1, 10.0)
-    assert batch[0].shape == (2,)
+    for batch in (
+        periapsis_chart_shape(jnp.array([100.0, 200.0]), 0.1, 10.0),
+        periapsis_chart_shape(100.0, jnp.array([0.1, 0.2]), 10.0),
+    ):
+        assert [part.shape for part in batch] == [(2,)] * 3
 
 
 @pytest.mark.parametrize("sheet", [-1, 1])
