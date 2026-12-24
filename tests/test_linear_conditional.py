@@ -1,9 +1,11 @@
 """The sky design matrix and the Gaussian conditional of the linear constants."""
 
+import equinox as eqx
 import jax
 import jax.numpy as jnp
 import numpy as np
 import pytest
+from hwoutils.leaves import canonical
 from hwoutils.numerics import roundoff
 from hwoutils.precision import PrecisionError
 from scipy.stats import multivariate_normal
@@ -82,6 +84,11 @@ def test_sky_design_reproduces_the_projected_positions():
     np.testing.assert_allclose(predicted, orbit.at(time)[0][:, :2], atol=bound, rtol=0)
     with pytest.raises(ValueError, match="unbatched"):
         sky_design(orbit, jnp.zeros((2, 2)))
+    # A date keeps its digits also with a float32 orbit, whose spacing here is 0.25 d.
+    dated = eqx.tree_at(lambda o: o.epoch_d, orbit, jnp.asarray(2460000.0))
+    dates = 2460000.0 + np.array([0.1, 0.7, 3.3])
+    narrow = sky_design(canonical(dated, precision="float32"), dates)
+    np.testing.assert_allclose(narrow, sky_design(dated, dates), atol=2e-6, rtol=0)
 
 
 @pytest.mark.parametrize("prior", ["scalar", "diagonal", "matrix"])
@@ -112,12 +119,12 @@ def test_conditional_matches_a_direct_numpy_solve(prior):
 def test_a_zero_precision_record_is_inactive():
     """Fails if a masked record changes the mean, the factor or the evidence.
 
-    The masked target is set to a huge number: it must have no effect, and the result
+    The masked target and its design are NaN: they must have no effect, and the result
     must equal the direct solve on the other records (1e-9 relative).
     """
     design, target, precision, cov, *_ = _records()
     active = np.array([True, True, False, True, True, True])
-    target = target.at[2].set(1e9)
+    target, design = target.at[2].set(jnp.nan), design.at[2].set(jnp.nan)
     precision = precision.at[2].set(0.0)
     mean, chol, log_marginal = linear_gaussian_conditional(
         design, target, precision, 2.0
@@ -128,6 +135,37 @@ def test_a_zero_precision_record_is_inactive():
     np.testing.assert_allclose(mean, ref_mean, rtol=1e-9, atol=0)
     np.testing.assert_allclose(chol @ chol.T, information, rtol=1e-9, atol=1e-9)
     np.testing.assert_allclose(log_marginal, ref_marginal, rtol=1e-9, atol=0)
+
+
+def test_a_record_that_measures_one_direction_counts_once():
+    """Fails if a precision matrix of rank one counts as no record, or as two values.
+
+    Truth: the dense marginal of the values along the measured directions, for one
+    record along a diagonal and one along an axis, whose other value is NaN. The slope
+    in the scale s of the first precision is that of the dense form too.
+    """
+    design, target, precision, cov, *_ = _records(3)
+    along = np.array([0.6, 0.8])
+    precision = precision.at[0].set(np.outer(along, along) / 0.02**2)
+    precision = precision.at[1].set(np.diag([1 / 0.03**2, 0.0]))
+    rows = np.vstack([along @ design[0], design[1, 0], design[2]])
+    data = np.array([along @ target[0], target[1, 0], *target[2]])
+    noise = np.zeros((4, 4))
+    noise[2:, 2:] = cov[2]
+
+    def dense(s):
+        noise[0, 0], noise[1, 1] = 0.02**2 / s, 0.03**2
+        return multivariate_normal(np.zeros(4), noise + rows @ rows.T).logpdf(data)
+
+    def log_z(s):
+        scaled = precision.at[0].multiply(s)
+        holed = target.at[1, 1].set(jnp.nan)
+        return linear_gaussian_conditional(design, holed, scaled, 1.0)[2]
+
+    np.testing.assert_allclose(log_z(1.0), dense(1.0), rtol=1e-9)
+    step = 1e-4
+    slope = (dense(1 + step) - dense(1 - step)) / (2 * step)
+    np.testing.assert_allclose(jax.grad(log_z)(1.0), slope, rtol=1e-6)
 
 
 def test_flat_prior_limit_is_the_least_squares_fit_of_fit_linear_map():
