@@ -49,7 +49,8 @@ def position_angle_deg(r_AU):
         r_AU: Relative positions in AU, last axis (east, north, away).
 
     Returns:
-        Position angle east of north in degrees, in [0, 360).
+        Position angle east of north in degrees, in [0, 360). It has no meaning where
+        the projected separation is zero.
     """
     r = jnp.asarray(r_AU)
     angle = jnp.rad2deg(jnp.arctan2(r[..., 0], r[..., 1])) % 360
