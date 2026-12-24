@@ -41,8 +41,10 @@ from eyepiece.prepared import (
     Sequence,
     TrackView,
 )
+from hwoutils.leaves import require_increasing
 
 from orbix.system import FrameOrbit, System, offset_arcsec
+from orbix.viz import SKY_AXIS_LABELS
 
 # Stable element IDs of a prepared sky view. Per-track IDs are these
 # prefixes plus the track index (``path/0``, ``head/0``, ``trail/0``).
@@ -59,7 +61,6 @@ TRAIL_PREFIX = "trail"
 # candidates is one planet, so it takes one color rather than K.
 DEFAULT_SOURCE = "track"
 
-_AXIS_LABELS = ("RA offset [arcsec]", "Dec offset [arcsec]")
 _TIME_UNIT = "d"
 _CLOCK_XY = (0.02, 0.98)
 _MARGIN = 0.05
@@ -78,18 +79,6 @@ def _element_id(prefix, k):
 
 
 # --- inputs ------------------------------------------------------------------
-
-
-def _sample_times(time_d):
-    """Validate a time grid for a sequence: 1D, finite, strictly increasing."""
-    times = np.asarray(time_d, dtype=float)
-    if times.ndim != 1 or times.size == 0:
-        raise ValueError(f"time_d must be a nonempty 1D array, got shape {times.shape}")
-    if not np.all(np.isfinite(times)):
-        raise ValueError("time_d must be finite")
-    if times.size > 1 and not np.all(np.diff(times) > 0):
-        raise ValueError("time_d must be strictly increasing")
-    return times
 
 
 def _trail_window(history):
@@ -351,7 +340,7 @@ def _build_view(
         marks.append(Label(CLOCK_ID, clock_text, _CLOCK_XY))
 
     axes = AxisSpec(
-        *_AXIS_LABELS,
+        *SKY_AXIS_LABELS,
         x_limits=x_limits,
         y_limits=y_limits,
         aspect="equal",
@@ -460,7 +449,7 @@ def prepare_sky_track(
             malformed, naming the argument. Time, history, and clock-format
             errors are raised before the orbit is propagated.
     """
-    times_d = _sample_times(time_d)
+    times_d = require_increasing("time_d", time_d)
     trail, window = _trail_window(history)
     custom_clock = None if clock_fmt is None else Clock(CLOCK_ID, fmt=clock_fmt)
     tracks = _sky_xy(orbit_or_radec, time_d, dist_pc, trig_solver)

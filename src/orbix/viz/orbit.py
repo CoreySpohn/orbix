@@ -17,7 +17,10 @@ axis labels are set on that door.
 import dataclasses
 from collections.abc import Mapping
 
+import eyepiece as ep
+import matplotlib
 import numpy as np
+from eyepiece import mpl
 from hwoutils.numerics import COARSEST, eps
 
 from orbix.system import System
@@ -25,10 +28,9 @@ from orbix.viz._prepare import (
     _orbit_arrays,
     prepare_sky_view,
 )
-from orbix.viz._require import eyepiece
 
 
-def _resolve_color(ep, style):
+def _resolve_color(style):
     """Resolve ``style`` (color, SourceStyles entry, or None) to a color.
 
     None resolves to the active palette's first color through the public
@@ -42,7 +44,7 @@ def _resolve_color(ep, style):
     return ep.style.SourceStyles(["track"])["track"]["color"]
 
 
-def _orbit_look(style, ep, depth):
+def _orbit_look(style, depth):
     """The 3D orbit rendering defaults: marker color and path-line kwargs.
 
     With no ``style`` and ``depth="markers"``, the look is the classic
@@ -62,7 +64,7 @@ def _orbit_look(style, ep, depth):
                 "alpha": 0.5,
             }
         return marker_color, {"color": marker_color}
-    return _resolve_color(ep, style), {}
+    return _resolve_color(style), {}
 
 
 def size_by_radius(
@@ -190,9 +192,6 @@ def plot_sky_track(
         The ``eyepiece.mpl.MplResult``; ``result.parts["path/<k>"]`` is
         track k's ``Line2D``.
     """
-    eyepiece()
-    from eyepiece import mpl
-
     view = prepare_sky_view(
         orbit_or_radec,
         time_d=time_d,
@@ -364,7 +363,6 @@ def plot_orbit(
         (periapsis first, then nodes) and the line of nodes to ``"lines"``,
         after the per-track entries.
     """
-    ep = eyepiece()
     positions, orbit = _positions(orbit_or_xyz, time_d, trig_solver)
     marks = set(marks or ())
     unknown = marks - {"periapsis", "nodes"}
@@ -384,7 +382,7 @@ def plot_orbit(
         return ep.PlotResult(ax=ax, artists={})
 
     depth = "hidden" if depth is None else depth
-    marker_color, path_kw = _orbit_look(style, ep, depth)
+    marker_color, path_kw = _orbit_look(style, depth)
     lkw = {**path_kw, **(trail_kw or {})}
     scales = _per_track(marker_scale, positions.shape[0], "marker_scale")
     lines, scatters = [], []
@@ -405,9 +403,7 @@ def plot_orbit(
             if key in result.artists:
                 scatters.append(result.artists[key])
 
-    import matplotlib as mpl
-
-    star_color = mpl.rcParams["text.color"]
+    star_color = matplotlib.rcParams["text.color"]
     ax.scatter([0.0], [0.0], [0.0], marker="*", s=140, color=star_color, zorder=5)
 
     shown = [positions.reshape(-1, 3)]
