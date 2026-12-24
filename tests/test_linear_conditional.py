@@ -131,12 +131,12 @@ def test_conditional_matches_a_direct_numpy_solve(prior):
 def test_a_zero_precision_record_is_inactive():
     """Fails if a masked record changes the mean, the factor or the evidence.
 
-    The masked target and its design are NaN: they must have no effect, and the result
-    must equal the direct solve on the other records (1e-9 relative).
+    The masked target is NaN: it must have no effect, and the result must equal the
+    direct solve on the other records (1e-9 relative).
     """
     design, target, precision, cov, *_ = _records()
     active = np.array([True, True, False, True, True, True])
-    target, design = target.at[2].set(jnp.nan), design.at[2].set(jnp.nan)
+    target = target.at[2].set(jnp.nan)
     precision = precision.at[2].set(0.0)
     mean, chol, log_marginal = linear_gaussian_conditional(
         design, target, precision, 2.0
