@@ -249,8 +249,8 @@ def linear_gaussian_conditional(
 
     with ``n`` the number of values of the active records. A record whose precision
     matrix is zero is inactive: it adds nothing to ``P`` or ``b`` and nothing to the
-    first three terms of ``log Z``, and its target and design may be NaN (mask a record
-    by zeroing its precision). A precision of lower rank is not supported: such a record
+    first three terms of ``log Z``, whatever its target, NaN included (mask a record by
+    zeroing its precision). A precision of lower rank is not supported: such a record
     enters ``P`` and ``b``, and its normalization is left out of ``log Z``. The design
     must have float64 precision. Observations and noise or prior precisions widen before
     any arithmetic.
@@ -275,9 +275,7 @@ def linear_gaussian_conditional(
     )
     p = design.shape[-1]
     prior = jnp.diag(jnp.broadcast_to(prior, (p,))) if prior.ndim < 2 else prior
-    read = jnp.any(precision != 0, axis=(-2, -1))
-    design = jnp.where(read[:, None, None], design, 0.0)
-    target = jnp.where(read[:, None], target, 0.0)
+    target = jnp.where(jnp.any(precision != 0, axis=(-2, -1))[:, None], target, 0.0)
     weighted = jnp.einsum("tkl,tlp->tkp", precision, design)
     information = prior + jnp.einsum("tkp,tkq->pq", design, weighted)
     drive = jnp.einsum("tkp,tk->p", weighted, target)
