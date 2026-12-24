@@ -258,7 +258,9 @@ def lambert_solve(
             - ``v2``: Velocity at ``r2``, shape ``(3,)``.
             - ``valid``: Boolean; False when no elliptic solution exists for
               this ``(N, long_way, high_branch)`` family (outputs are then
-              meaningless and must be masked by the caller).
+              meaningless and must be masked by the caller). A transfer angle of
+              0 or pi leaves the plane of the orbit open. It is not flagged, and
+              the velocities then mean nothing.
     """
     dtype = jnp.result_type(*jax.tree.leaves((r1, r2, tof, mu)), 0.0)
     r1, r2, tof, mu = (jnp.asarray(value, dtype=dtype) for value in (r1, r2, tof, mu))

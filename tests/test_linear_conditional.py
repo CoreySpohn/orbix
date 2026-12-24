@@ -1,9 +1,11 @@
 """The sky design matrix and the Gaussian conditional of the linear constants."""
 
+import equinox as eqx
 import jax
 import jax.numpy as jnp
 import numpy as np
 import pytest
+from hwoutils.leaves import canonical
 from hwoutils.numerics import roundoff
 from hwoutils.precision import PrecisionError
 from scipy.stats import multivariate_normal
@@ -84,6 +86,23 @@ def test_sky_design_reproduces_the_projected_positions():
         sky_design(orbit, jnp.zeros((2, 2)))
 
 
+def test_sky_design_keeps_the_digits_of_a_date_without_float64():
+    """Fails if NumPy dates become float32, whose spacing there is 0.25 d.
+
+    The truth is the design in float64. Tolerance: 16 float32 spacings at one,
+    floating-point. Dates rounded to 0.25 d are off by 2e-3.
+    """
+    dated = eqx.tree_at(lambda o: o.epoch_d, _orbit(), jnp.asarray(2460000.0))
+    dates = 2460000.0 + np.array([0.1, 0.7, 3.3])
+    wide, narrow = (
+        np.asarray(sky_design(dated, dates)),
+        canonical(dated, precision="float32"),
+    )
+    with jax.enable_x64(False):
+        design = np.asarray(sky_design(narrow, dates))
+    np.testing.assert_allclose(design, wide, atol=2e-6, rtol=0)
+
+
 @pytest.mark.parametrize("prior", ["scalar", "diagonal", "matrix"])
 def test_conditional_matches_a_direct_numpy_solve(prior):
     """Fails if the mean, the precision factor or the evidence is wrong.
@@ -112,12 +131,12 @@ def test_conditional_matches_a_direct_numpy_solve(prior):
 def test_a_zero_precision_record_is_inactive():
     """Fails if a masked record changes the mean, the factor or the evidence.
 
-    The masked target is set to a huge number: it must have no effect, and the result
-    must equal the direct solve on the other records (1e-9 relative).
+    The masked target is NaN: it must have no effect, and the result must equal the
+    direct solve on the other records (1e-9 relative).
     """
     design, target, precision, cov, *_ = _records()
     active = np.array([True, True, False, True, True, True])
-    target = target.at[2].set(1e9)
+    target = target.at[2].set(jnp.nan)
     precision = precision.at[2].set(0.0)
     mean, chol, log_marginal = linear_gaussian_conditional(
         design, target, precision, 2.0

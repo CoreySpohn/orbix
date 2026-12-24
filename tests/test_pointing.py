@@ -107,6 +107,8 @@ def test_dlon_range_and_shape():
     ra = jnp.linspace(0.0, 360.0, 7)
     beta, dlon = ecliptic_pointing(ra, 5.0, EPOCH, jnp.linspace(0.0, 365.0, 7))
     assert beta.shape == dlon.shape == (7,)
+    beta, dlon = ecliptic_pointing(10.0, 5.0, EPOCH, jnp.linspace(0.0, 365.0, 7))
+    assert beta.shape == dlon.shape == (7,)
     assert bool(jnp.all((dlon >= -180.0) & (dlon < 180.0)))
 
 

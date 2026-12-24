@@ -21,7 +21,7 @@ import equinox as eqx
 import jax
 import jax.numpy as jnp
 from hwoutils.constants import two_pi
-from hwoutils.numerics import COARSEST, eps
+from hwoutils.numerics import COARSEST, eps, safe_sqrt
 from jax.nn import log_sigmoid, sigmoid
 from jax.scipy.special import gammainc, log_ndtr, ndtr, ndtri
 from jaxtyping import Array
@@ -96,7 +96,8 @@ def periapsis_chart_shape(T_d, e, tp_d, epoch_d=0.0):
     """
     n = two_pi / jnp.asarray(T_d)
     phase = n * (epoch_d - tp_d)
-    return jnp.log(n), e * jnp.cos(phase), -e * jnp.sin(phase)
+    parts = jnp.log(n), e * jnp.cos(phase), -e * jnp.sin(phase)
+    return tuple(jnp.broadcast_arrays(*parts))
 
 
 def _disk_log_volume(u):
@@ -488,7 +489,7 @@ class AbstractChart(eqx.Module):
                 k = 1 - high**2
                 u2 = jnp.sum(x[..., 1:3] ** 2, axis=-1)
                 eps = jnp.finfo(x.dtype).eps
-                e = jnp.sqrt(u2 / (1.0 + u2))
+                e = safe_sqrt(u2 / (1.0 + u2))
                 decision_u2 = jnp.sum(x[..., 1:3].astype(COARSEST) ** 2, axis=-1)
                 decision_e = jnp.sqrt(decision_u2 / (1.0 + decision_u2))
                 outside = ~_inside_support(decision_e, 0.0, high)
@@ -496,7 +497,7 @@ class AbstractChart(eqx.Module):
                 u2_held = e2 / (1.0 - e2)
                 u2_held = jnp.where(e > high * (1.0 - eps), u2_held, u2)
                 denom = jnp.sqrt(high**2 - k * u2_held)
-                hold = jnp.sqrt(u2_held / jnp.where(u2 > 0, u2, 1.0))
+                hold = safe_sqrt(u2_held / jnp.where(u2 > 0, u2, 1.0))
                 held = jnp.where(e > high * (1.0 - eps), hold, 1.0)
                 y = y.at[..., 1:3].set(
                     (x[..., 1:3] * held[..., None]) / denom[..., None]
@@ -582,10 +583,10 @@ class FrameChart(AbstractChart):
         evec = plane_to_disk(x[..., 1:3])
         v = x[..., 3:]
         squared = jnp.sum(v * v, axis=-1, keepdims=True)
-        nonzero = squared > 0
-        norm = jnp.sqrt(jnp.where(nonzero, squared, jnp.ones_like(squared)))
+        zero = squared == 0
+        norm = jnp.sqrt(jnp.where(zero, jnp.ones_like(squared), squared))
         identity = jnp.array([1, 0, 0, 0], dtype=x.dtype)
-        quat = jnp.where(nonzero, v / norm, identity)
+        quat = jnp.where(zero, identity, v / norm)
         a, ex, ey, mu, epoch = jnp.broadcast_arrays(
             jnp.exp(x[..., 0]),
             evec[..., 0],

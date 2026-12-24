@@ -3,6 +3,7 @@
 import equinox as eqx
 import jax
 import jax.numpy as jnp
+import numpy as np
 from hwoutils import linalg
 from hwoutils.numerics import COARSEST, eps
 from hwoutils.precision import like, require_float64
@@ -228,10 +229,9 @@ def sky_design(orbit_shape: FrameOrbit, time_d) -> Array:
         Dimensionless design matrix mapping the constants (A, B, F, G) in AU to east and
         north offsets in AU, shape (T, 2, 4).
     """
-    time = jnp.asarray(time_d)
-    if orbit_shape.a_AU.ndim != 0 or time.ndim != 1:
+    if orbit_shape.a_AU.ndim != 0 or np.ndim(time_d) != 1:
         raise ValueError("Use an unbatched orbit and a (T,) time")
-    plane = orbit_shape.plane_coordinates(time)[0]
+    plane = orbit_shape.plane_coordinates(time_d)[0]
     X, Y = plane[:, 0], plane[:, 1]
     zero = jnp.zeros_like(X)
     return jnp.stack(
@@ -257,15 +257,17 @@ def linear_gaussian_conditional(
 
     with ``n`` the number of values of the active records. A record whose precision
     matrix is zero is inactive: it adds nothing to ``P`` or ``b`` and nothing to the
-    first three terms of ``log Z``, whatever its target (mask a record by zeroing
-    its precision). The design must have float64 precision. Observations and
-    noise or prior precisions widen before any arithmetic.
+    first three terms of ``log Z``, whatever its target, NaN included (mask a record by
+    zeroing its precision). A precision of lower rank is not supported: such a record
+    enters ``P`` and ``b``, and its normalization is left out of ``log Z``. The design
+    must have float64 precision. Observations and noise or prior precisions widen before
+    any arithmetic.
 
     Args:
         design: Shape ``(T, k, p)``, for example :func:`sky_design` with ``k = 2``,
             ``p = 4``.
         target: Shape ``(T, k)``.
-        precision: Shape ``(T, k, k)``, symmetric positive semi-definite per record.
+        precision: Shape ``(T, k, k)``, symmetric positive definite or zero per record.
         prior_precision: Shape ``(p, p)``, ``(p,)`` (diagonal) or a scalar (times the
             identity); positive definite.
 
@@ -281,6 +283,7 @@ def linear_gaussian_conditional(
     )
     p = design.shape[-1]
     prior = jnp.diag(jnp.broadcast_to(prior, (p,))) if prior.ndim < 2 else prior
+    target = jnp.where(jnp.any(precision != 0, axis=(-2, -1))[:, None], target, 0.0)
     weighted = jnp.einsum("tkl,tlp->tkp", precision, design)
     information = prior + jnp.einsum("tkp,tkq->pq", design, weighted)
     drive = jnp.einsum("tkp,tk->p", weighted, target)
