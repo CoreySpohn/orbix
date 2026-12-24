@@ -4,6 +4,7 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 from hwoutils.leaves import canonical
+from hwoutils.precision import promoted_dtype
 
 
 def _cross(left, right):
@@ -27,7 +28,7 @@ def from_axis_angle(axis, angle_rad):
     Returns:
         Scalar-first unit quaternion (w, x, y, z), last axis of length 4.
     """
-    dtype = jnp.result_type(*jax.tree.leaves((axis, angle_rad)), 0.0)
+    dtype = promoted_dtype(axis, angle_rad)
     if any(isinstance(x, jax.Array) for x in jax.tree.leaves(angle_rad)):
         half = jnp.asarray(angle_rad, dtype=dtype) / 2
         sine, cosine = jnp.sin(half), jnp.cos(half)

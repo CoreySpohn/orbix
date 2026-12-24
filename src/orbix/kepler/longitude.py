@@ -205,10 +205,10 @@ def _longitude_function(solver):
     return solve
 
 
-_DEFAULT_SOLVER = Markley()
+DEFAULT_SOLVER = Markley()
 
 
-def kepler(mean_longitude, ex, ey, *, solver=_DEFAULT_SOLVER):
+def kepler(mean_longitude, ex, ey, *, solver=DEFAULT_SOLVER):
     """Return (sin(F), cos(F)) solving lam = F - ex*sin(F) + ey*cos(F).
 
     Inputs broadcast to any shape, with ex**2 + ey**2 < 1 and radians for

@@ -4,9 +4,9 @@ Positions are AU and velocities AU/day. Distances in parsecs broadcast
 against the leading vector shape. No orbit state or Kepler solve is needed.
 """
 
-import jax
 import jax.numpy as jnp
 from hwoutils.constants import AU2m, d2s, pc2AU, rad2arcsec
+from hwoutils.precision import promoted_dtype
 
 
 def offset_arcsec(r_AU, dist_pc):
@@ -20,7 +20,7 @@ def offset_arcsec(r_AU, dist_pc):
         Tuple of east and north offsets in arcseconds, each with the leading shape of
         r_AU.
     """
-    dtype = jnp.result_type(*jax.tree.leaves((r_AU, dist_pc)), 0.0)
+    dtype = promoted_dtype(r_AU, dist_pc)
     r = jnp.asarray(r_AU, dtype=dtype)
     distance = jnp.asarray(dist_pc, dtype=dtype)
     distance = distance.reshape(distance.shape + (1,) * (r.ndim - 1 - distance.ndim))

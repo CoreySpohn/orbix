@@ -5,21 +5,13 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 from hwoutils import linalg
-from hwoutils.numerics import COARSEST, eps
+from hwoutils.numerics import COARSEST, eps, safe_hypot
 from hwoutils.precision import like, require_float64
 from jax.scipy.linalg import solve_triangular
 from jaxtyping import Array
 
 from orbix.system.frame_orbit import FrameOrbit
 from orbix.system.rotation import from_basis, rotate
-
-
-def _hypot_with_zero_gradient(x, y):
-    # Select the zero subgradient at the origin. Guard the inputs to hypot
-    # as well as its output so a masked derivative cannot propagate NaNs.
-    zero = (x == 0) & (y == 0)
-    safe_x = jnp.where(zero, jnp.ones_like(x), x)
-    return jnp.where(zero, jnp.zeros_like(safe_x), jnp.hypot(safe_x, y))
 
 
 def sky_block_geometry(A, B, F, G) -> tuple[Array, Array]:
@@ -43,8 +35,8 @@ def sky_block_geometry(A, B, F, G) -> tuple[Array, Array]:
     A, B, F, G = map(jnp.asarray, (A, B, F, G))
     # Sum/difference norms avoid subtracting nearly equal squared singular
     # values. For a projected frame they are a*(1+cos i), a*(1-cos i).
-    plus = _hypot_with_zero_gradient(A + G, B - F)
-    minus = _hypot_with_zero_gradient(A - G, B + F)
+    plus = safe_hypot(A + G, B - F)
+    minus = safe_hypot(A - G, B + F)
     return (plus + minus) / 2, plus * minus
 
 

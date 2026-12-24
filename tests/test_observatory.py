@@ -21,7 +21,6 @@ from orbix.observatory import (
 from orbix.observatory.solar_system import (
     OBLIQUITY_J2000_DEG,
     _rot1,
-    _rot3,
     earth_position_ecliptic,
     eclip2equat,
     equat2eclip,
@@ -35,7 +34,7 @@ _EQUINOX = Epoch(2400000.5, 60575.25, scale="tt")
 
 
 @jax.jit
-def _frame_round_trips(vectors, angles):
+def _frame_round_trips(vectors, angle):
     """Keep scalar/batch transform shapes and matrix shapes constant."""
     forward = equat2eclip(vectors)
     backward = eclip2equat(vectors)
@@ -45,10 +44,8 @@ def _frame_round_trips(vectors, angles):
         eclip2equat(equat2eclip(vectors[0])),
         equat2eclip(jnp.eye(3)),
         eclip2equat(jnp.eye(3)),
-        _rot1(angles[0]),
-        _rot1(-angles[0]),
-        _rot3(angles[1]),
-        _rot3(-angles[1]),
+        _rot1(angle),
+        _rot1(-angle),
         forward,
     )
 
@@ -90,7 +87,7 @@ class TestSolarSystemEphemerides:
 
     @example(
         vectors=np.array([[1.0, 0.5, 0.3]] * 4),
-        angles=np.array([0.0, np.pi]),
+        angle=np.pi,
     )
     @given(
         vectors=arrays(
@@ -98,13 +95,9 @@ class TestSolarSystemEphemerides:
             (4, 3),
             elements=st.floats(-100.0, 100.0, allow_nan=False, allow_infinity=False),
         ),
-        angles=arrays(
-            np.float64,
-            (2,),
-            elements=st.floats(-two_pi, two_pi, allow_nan=False, allow_infinity=False),
-        ),
+        angle=st.floats(-two_pi, two_pi, allow_nan=False, allow_infinity=False),
     )
-    def test_equat_eclip_roundtrip(self, vectors, angles):
+    def test_equat_eclip_roundtrip(self, vectors, angle):
         """Two inverse planar rotations recover the vector and its norm.
 
         Each rotation rounds its sine/cosine, two products and their sum.
@@ -113,9 +106,9 @@ class TestSolarSystemEphemerides:
         determinant of the embedded 2-by-2 rotation. Below the normal range
         the device can flush a vector component to zero.
         """
-        first, second, scalar, forward, backward, r1, ir1, r3, ir3, rotated = map(
+        first, second, scalar, forward, backward, turn, back, rotated = map(
             np.asarray,
-            _frame_round_trips(jnp.asarray(vectors), jnp.asarray(angles)),
+            _frame_round_trips(jnp.asarray(vectors), jnp.asarray(angle)),
         )
         unit = np.ones((), dtype=first.dtype)
         ortho_tol = float(ulps(6, unit))
@@ -125,7 +118,7 @@ class TestSolarSystemEphemerides:
         np.testing.assert_allclose(first, vectors, rtol=0, atol=vector_tol)
         np.testing.assert_allclose(second, vectors, rtol=0, atol=vector_tol)
         np.testing.assert_allclose(scalar, vectors[0], rtol=0, atol=vector_tol)
-        for matrix, inverse in ((forward, backward), (r1, ir1), (r3, ir3)):
+        for matrix, inverse in ((forward, backward), (turn, back)):
             np.testing.assert_allclose(
                 matrix @ inverse, np.eye(3), atol=ortho_tol, rtol=0
             )

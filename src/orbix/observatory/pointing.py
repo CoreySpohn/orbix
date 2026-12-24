@@ -8,9 +8,9 @@ time offset, with no further inputs.
 
 from __future__ import annotations
 
-import jax
 import jax.numpy as jnp
 from hwoutils.epoch import Epoch
+from hwoutils.precision import promoted_dtype
 from jaxtyping import Array, ArrayLike
 
 from orbix.observatory.solar_system import (
@@ -51,7 +51,7 @@ def ecliptic_pointing(
         The result is not defined at the ecliptic poles, where the longitude is
         degenerate.
     """
-    dtype = jnp.result_type(*jax.tree.leaves((ra_deg, dec_deg, time_d)), 0.0)
+    dtype = promoted_dtype(ra_deg, dec_deg, time_d)
     ra, dec, time = (
         jnp.asarray(value, dtype=dtype) for value in (ra_deg, dec_deg, time_d)
     )

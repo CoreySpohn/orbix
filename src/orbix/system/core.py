@@ -14,17 +14,15 @@ import jax.numpy as jnp
 import numpy as np
 from hwoutils.constants import GM_SUN_AU3_PER_D2, arcsec2mas
 from hwoutils.epoch import Epoch
-from hwoutils.leaves import as_float_leaf, canonical
-from hwoutils.precision import like
+from hwoutils.leaves import as_float_leaf, canonical, optional
+from hwoutils.precision import like, promoted_dtype
 from jaxtyping import Array
 
-from orbix.kepler import Markley
+from orbix.kepler import DEFAULT_SOLVER
 from orbix.observatory.observer import AbstractObserver
 from orbix.observatory.solar_system import parallax_factor_AU
 from orbix.system import observables
-from orbix.system.frame_orbit import FrameOrbit, _element_dtype
-
-_DEFAULT_SOLVER = Markley()
+from orbix.system.frame_orbit import FrameOrbit
 
 
 def _add_carry(total, value):
@@ -43,7 +41,7 @@ def _ordered_sum(values):
 
 def _mass_arrays(star_mass, planet_mass):
     """Coerce scalar and array-like masses before adding them in a trace."""
-    dtype = jnp.result_type(*jax.tree.leaves((star_mass, planet_mass)), 0.0)
+    dtype = promoted_dtype(star_mass, planet_mass)
     return jnp.asarray(star_mass, dtype=dtype), jnp.asarray(planet_mass, dtype=dtype)
 
 
@@ -154,11 +152,6 @@ class Body(eqx.Module):
     mass_Msun: Array = eqx.field(converter=as_float_leaf)
 
 
-def _optional_float_leaf(x):
-    """Keep None, make anything else a strong floating leaf."""
-    return None if x is None else as_float_leaf(x)
-
-
 class SkyFrame(eqx.Module):
     """Distance, optional sky position and the reference epoch.
 
@@ -186,13 +179,13 @@ class SkyFrame(eqx.Module):
 
     dist_pc: Array = eqx.field(converter=as_float_leaf)
     epoch: Epoch = eqx.field(static=True, default=Epoch())
-    ra_deg: Array | None = eqx.field(converter=_optional_float_leaf, default=None)
-    dec_deg: Array | None = eqx.field(converter=_optional_float_leaf, default=None)
+    ra_deg: Array | None = eqx.field(converter=optional(as_float_leaf), default=None)
+    dec_deg: Array | None = eqx.field(converter=optional(as_float_leaf), default=None)
     pm_east_mas_per_yr: Array | None = eqx.field(
-        converter=_optional_float_leaf, default=None
+        converter=optional(as_float_leaf), default=None
     )
     pm_north_mas_per_yr: Array | None = eqx.field(
-        converter=_optional_float_leaf, default=None
+        converter=optional(as_float_leaf), default=None
     )
 
     def __check_init__(self):
@@ -589,10 +582,10 @@ class System(eqx.Module):
         device_states = tuple(
             x for x in jax.tree.leaves(states) if isinstance(x, jax.Array)
         )
-        mass_dtype = _element_dtype(star.mass_Msun, planets.mass_Msun, device_states)
+        mass_dtype = promoted_dtype(star.mass_Msun, planets.mass_Msun, device_states)
         star_mass = jnp.asarray(star.mass_Msun, dtype=mass_dtype)
         planet_mass = jnp.asarray(planets.mass_Msun, dtype=mass_dtype)
-        epoch_dtype = _element_dtype(epoch_d, mass_dtype)
+        epoch_dtype = promoted_dtype(epoch_d, mass_dtype)
         if any(isinstance(x, jax.Array) for x in jax.tree.leaves(epoch_d)):
             epoch = jnp.asarray(epoch_d, dtype=epoch_dtype)
         else:
@@ -613,7 +606,7 @@ class System(eqx.Module):
         )
         return cls(star, planets, orbits, frame)
 
-    def solve(self, time_d, *, solver=_DEFAULT_SOLVER):
+    def solve(self, time_d, *, solver=DEFAULT_SOLVER):
         """Solve once at all times; return (K+1,) + time_shape + (3,) states.
 
         Host times are re-referenced to the orbit epochs. Device times

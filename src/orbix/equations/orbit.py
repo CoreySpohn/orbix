@@ -2,7 +2,7 @@
 
 import jax.numpy as jnp
 from hwoutils.constants import G, two_pi
-from hwoutils.numerics import COARSEST, eps, roundoff
+from hwoutils.numerics import COARSEST, eps, roundoff, safe_norm
 from hwoutils.precision import like
 from jax import lax
 
@@ -219,22 +219,6 @@ def thiele_innes_constants_reduced(sinW, cosW, sinw, cosw, sinwcosi, coswcosi):
 _NODE_RESOLUTION = 8 * eps(COARSEST)
 
 
-def _safe_norm(x):
-    """Vector norm with a finite (zero) gradient at ``x == 0``.
-
-    ``jnp.linalg.norm`` has a NaN gradient at exactly the zero vector
-    (``x / norm(x)`` is ``0 / 0`` there). This computes the same value
-    but evaluates the norm on a nonzero stand-in whenever ``x`` is zero,
-    so the local derivative is finite; the ``jnp.where`` then zeroes the
-    corresponding cotangent, giving a well-defined (zero) gradient.
-    """
-    scale = lax.stop_gradient(jnp.max(jnp.abs(x)))
-    is_zero = scale == 0.0
-    scaled = x / jnp.where(is_zero, jnp.ones_like(scale), scale)
-    norm = jnp.linalg.norm(jnp.where(is_zero, jnp.ones_like(x), scaled))
-    return jnp.where(is_zero, jnp.zeros_like(scale), scale * norm)
-
-
 def _plane_decision_vector(x):
     """Put a Cartesian vector on the common grid without changing its direction."""
     exponent = jnp.frexp(jnp.max(jnp.abs(x)))[1]
@@ -326,15 +310,15 @@ def state_vector_to_keplerian(r, v, mu):
     vx, vy, vz = jnp.abs(coarse_v)
     cross_scale = jnp.stack([ry * vz + rz * vy, rz * vx + rx * vz, rx * vy + ry * vx])
     has_h = jnp.any(jnp.abs(coarse_h) > roundoff(cross_scale, n_ops=4))
-    coarse_h_mag = _safe_norm(coarse_h)
-    is_inclined = has_h & (_safe_norm(coarse_h[:2]) > _NODE_RESOLUTION * coarse_h_mag)
+    coarse_h_mag = safe_norm(coarse_h)
+    is_inclined = has_h & (safe_norm(coarse_h[:2]) > _NODE_RESOLUTION * coarse_h_mag)
 
     # Work in units of |r| and |v|: every element is homogeneous in these two
     # scales, so constant (stop-gradient) scales leave the derivatives exact
     # while keeping float32 SI products and their squares in range.
-    length = lax.stop_gradient(_safe_norm(r))
+    length = lax.stop_gradient(safe_norm(r))
     length = jnp.where(length > 0, length, jnp.ones_like(length))
-    speed = lax.stop_gradient(_safe_norm(v))
+    speed = lax.stop_gradient(safe_norm(v))
     speed = jnp.where(speed > 0, speed, jnp.ones_like(speed))
     r = r / length
     v = v / speed
@@ -343,21 +327,21 @@ def state_vector_to_keplerian(r, v, mu):
     v_mag = jnp.linalg.norm(v)
 
     h = jnp.cross(r, v)
-    h_mag = _safe_norm(h)
+    h_mag = safe_norm(h)
     one, zero = jnp.ones_like(h_mag), jnp.zeros_like(h_mag)
     h_mag_safe = jnp.where(has_h, h_mag, one)
 
     # A radial state (no angular momentum) keeps the i = pi/2 convention.
     i = jnp.arctan2(
-        jnp.where(has_h, _safe_norm(h[:2]), one), jnp.where(has_h, h[2], zero)
+        jnp.where(has_h, safe_norm(h[:2]), one), jnp.where(has_h, h[2], zero)
     )
 
     k = jnp.array([0.0, 0.0, 1.0], dtype=h.dtype)
     n = jnp.cross(k, h)
-    n_mag = _safe_norm(n)
+    n_mag = safe_norm(n)
 
     e_vec = (1 / mu) * ((v_mag**2 - mu / r_mag) * r - jnp.dot(r, v) * v)
-    e = _safe_norm(e_vec)
+    e = safe_norm(e_vec)
 
     kinetic = 0.5 * v_mag**2
     binding = mu / r_mag

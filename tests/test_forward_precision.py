@@ -30,7 +30,6 @@ from orbix.observatory import (
 from orbix.observatory.keepout import target_ecliptic_direction
 from orbix.observatory.solar_system import (
     _rot1,
-    _rot3,
     earth_position_ecliptic,
     earth_position_equatorial_AU,
     eclip2equat,
@@ -826,20 +825,15 @@ def test_lambert_near_parabolic_velocity(long_way, mode):
     )
 
 
-@pytest.mark.parametrize("rotate_basis", [_rot1, _rot3])
-def test_obliquity_rotation_helpers_are_precision_closed(rotate_basis):
+def test_obliquity_rotation_is_precision_closed():
     """Check float32 quarter-turn geometry and the private helper trace.
 
     The matrix entries have at most one trigonometric operation and one
     rounding of pi/2. Four epsilons cover zeros as well as the unit entries.
     """
     angle = jnp.float32(np.pi / 2)
-    assert_precision_closed(rotate_basis, angle)
-    expected = (
-        [[1, 0, 0], [0, 0, 1], [0, -1, 0]]
-        if rotate_basis is _rot1
-        else [[0, 1, 0], [-1, 0, 0], [0, 0, 1]]
-    )
+    assert_precision_closed(_rot1, angle)
+    expected = [[1, 0, 0], [0, 0, 1], [0, -1, 0]]
     np.testing.assert_allclose(
-        rotate_basis(angle), expected, rtol=0, atol=float(ulps(4, np.float32(1)))
+        _rot1(angle), expected, rtol=0, atol=float(ulps(4, np.float32(1)))
     )
