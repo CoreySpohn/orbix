@@ -193,6 +193,13 @@ class TestL2HaloObserver:
         pos = obs.position_ecliptic_AU(_J2000, 0.0)
         assert pos.shape == (3,)
 
+    def test_a_table_out_of_order_is_refused(self, tmp_path):
+        """Fails if rows that are not in order of time are interpolated."""
+        table = dict(period_yr=0.5, L2_dist_AU=1.01, mu=3e-6, r_earth_AU=np.eye(3))
+        np.savez(tmp_path / "halo.npz", t_yr=[0.0, 0.5, 0.2], **table)
+        with pytest.raises(ValueError, match="increasing"):
+            L2HaloObserver.from_npz(tmp_path / "halo.npz")
+
     def test_period(self, obs):
         """Halo period should be ~0.49 years (~180 days)."""
         assert 0.4 < obs.period_yr < 0.6

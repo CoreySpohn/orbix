@@ -153,6 +153,8 @@ class L2HaloObserver(AbstractObserver):
             raise ValueError("Halo times and positions must share one sample axis")
         if position.shape[1] < 3:
             raise ValueError("Halo positions must have three Cartesian components")
+        if not np.all(np.diff(time) > 0):
+            raise ValueError("Halo times must be finite and increasing")
         dtype = jnp.result_type(time, position, 0.0)
         return cls(
             t_yr=jnp.asarray(time, dtype=dtype),
@@ -197,7 +199,9 @@ class L2HaloObserver(AbstractObserver):
         """Heliocentric ecliptic position of the telescope [AU], in closed form.
 
         Overrides the derivation from :meth:`position_AU`, which is built from
-        this one: the halo vector rotated by the Earth's ecliptic longitude.
+        this one: the halo vector rotated by the Earth's ecliptic longitude. As in
+        EXOSIMS, the Earth's own height above the J2000 ecliptic is left out, 6e-5 AU
+        in 2026 and 1.3e-4 AU in 2061.
 
         Args:
             epoch: Static day zero of ``time_d`` (close over it or mark it

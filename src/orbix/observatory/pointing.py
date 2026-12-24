@@ -58,4 +58,4 @@ def ecliptic_pointing(
     target_lon, beta = equatorial_to_ecliptic_deg(ra, dec)
     dlon = target_lon - sun_ecliptic_longitude_deg(epoch, time)
     dlon = (dlon + 180) % 360 - 180
-    return beta, dlon
+    return tuple(jnp.broadcast_arrays(beta, dlon))

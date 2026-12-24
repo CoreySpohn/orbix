@@ -504,8 +504,7 @@ def parallax_factor_AU(
         leading axes of ``observer_AU``.
     """
     observer = jnp.asarray(observer_AU)
-    ra = jnp.radians(jnp.asarray(ra_deg))
-    dec = jnp.radians(jnp.asarray(dec_deg))
+    ra, dec = jnp.broadcast_arrays(jnp.radians(ra_deg), jnp.radians(dec_deg))
     x, y, z = observer[..., 0], observer[..., 1], observer[..., 2]
     east = x * jnp.sin(ra) - y * jnp.cos(ra)
     north = (x * jnp.cos(ra) + y * jnp.sin(ra)) * jnp.sin(dec) - z * jnp.cos(dec)
