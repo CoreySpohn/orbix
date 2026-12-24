@@ -200,8 +200,8 @@ class L2HaloObserver(AbstractObserver):
 
         Overrides the derivation from :meth:`position_AU`, which is built from
         this one: the halo vector rotated by the Earth's ecliptic longitude. As in
-        EXOSIMS, the Earth's own height above the J2000 ecliptic is left out, 6e-5 AU
-        in 2026 and 1.3e-4 AU in 2061.
+        EXOSIMS, the Earth's own height above the J2000 ecliptic is left out, at most
+        6.1e-5 AU in 2026 and 1.4e-4 AU in 2061.
 
         Args:
             epoch: Static day zero of ``time_d`` (close over it or mark it

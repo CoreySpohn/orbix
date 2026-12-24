@@ -88,8 +88,9 @@ def test_parallax_factor_explicit_observer():
     east, north = parallax_factor_AU(0.0, 0.0, jnp.array([0.0, 0.917, 0.398]))
     assert float(east) == pytest.approx(-0.917, abs=1e-6)
     assert float(north) == pytest.approx(-0.398, abs=1e-6)
-    parts = parallax_factor_AU(0.0, jnp.zeros(4), jnp.ones(3))
-    assert [part.shape for part in parts] == [(4,), (4,)]
+    for ra_deg, dec_deg in ((0.0, [0.0] * 4), ([0.0] * 4, 0.0)):
+        parts = parallax_factor_AU(ra_deg, dec_deg, jnp.ones(3))
+        assert [part.shape for part in parts] == [(4,), (4,)]
 
 
 @pytest.mark.parametrize(
