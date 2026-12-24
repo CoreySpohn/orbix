@@ -18,6 +18,7 @@ import dataclasses
 from collections.abc import Mapping
 
 import numpy as np
+from hwoutils.numerics import COARSEST, eps
 
 from orbix.system import System
 from orbix.viz._prepare import (
@@ -257,12 +258,15 @@ def _mark_geometry(orbit):
     identified analytically: z along the orbit is
     ``A_z (cosE - e) + B_z sinE``, so its derivative in E is
     ``-A_z sinE + B_z cosE`` and the node with a positive derivative is
-    ascending (E increases monotonically with time).
+    ascending (E increases monotonically with time). An orbit in the plane of
+    the sky has no nodes, and they are NaN.
 
     Returns:
         ``(periapsis, ascending, descending)``, each ``(K, 3)`` in AU.
     """
     A, B, e, w = orbit
+    height = np.hypot(A[2], B[2])
+    is_flat = (height <= 8 * eps(COARSEST) * np.abs(A).max(axis=0))[:, None]
 
     periapsis = (A * (1.0 - e)).T
 
@@ -276,7 +280,8 @@ def _mark_geometry(orbit):
     rising_first = (dz_a > 0.0)[:, None]
     ascending = np.where(rising_first, point_a, point_b)
     descending = np.where(rising_first, point_b, point_a)
-    return periapsis, ascending, descending
+    nodes = (np.where(is_flat, np.nan, node) for node in (ascending, descending))
+    return periapsis, *nodes
 
 
 def plot_orbit(
@@ -405,7 +410,12 @@ def plot_orbit(
     star_color = mpl.rcParams["text.color"]
     ax.scatter([0.0], [0.0], [0.0], marker="*", s=140, color=star_color, zorder=5)
 
-    half = float(np.max(np.abs(positions))) * 1.05
+    shown = [positions.reshape(-1, 3)]
+    if marks:
+        periapsis, ascending, descending = _mark_geometry(orbit)
+        shown += [periapsis] if "periapsis" in marks else []
+        shown += [ascending, descending] if "nodes" in marks else []
+    half = float(np.nanmax(np.abs(np.concatenate(shown)))) * 1.05
     ax.set_xlim(-half, half)
     ax.set_ylim(-half, half)
     ax.set_zlim(-half, half)
@@ -428,7 +438,6 @@ def plot_orbit(
         ax.set_zlabel("Away [AU]")
 
     if marks:
-        periapsis, ascending, descending = _mark_geometry(orbit)
         if "periapsis" in marks:
             scatters.append(
                 ax.scatter(*periapsis.T, marker="D", s=30, color=marker_color, zorder=4)

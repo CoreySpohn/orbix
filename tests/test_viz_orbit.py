@@ -309,6 +309,27 @@ def test_plot_orbit_ascending_node_rises():
     assert xyz[nearest + 1, 2] > xyz[nearest - 1, 2]
 
 
+def test_plot_orbit_shows_the_nodes_that_exist():
+    """Fails if a node lies outside the axes, or if a face-on orbit gets any.
+
+    The track covers five days around the near node, and the other node is far away.
+    """
+    from orbix.system import FrameOrbit
+    from orbix.viz import plot_orbit
+
+    def draw(inclination):
+        orbit = FrameOrbit.from_classical(
+            1.0, 0.8, inclination, 0.3, 0.7, 0.0, mu_AU3_per_d2=3e-4
+        )
+        shown = plot_orbit(orbit, time_d=np.linspace(0.0, 5.0, 20), marks={"nodes"})
+        marks = shown.artists["scatter"][-2:]
+        return shown.ax.get_xlim3d()[1], np.array([m._offsets3d for m in marks], float)
+
+    limit, nodes = draw(1.0)
+    assert np.abs(nodes).max() < limit
+    assert not np.isfinite(draw(0.0)[1]).any()
+
+
 def test_plot_orbit_marks_smoke_and_errors():
     """Marks draw on the orbit door and raise clearly everywhere else."""
     from orbix.viz import plot_orbit

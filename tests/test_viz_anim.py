@@ -109,6 +109,12 @@ def test_animate_orbit_3d_with_marks_and_batch():
     assert ax.name == "3d"
     anim.draw(anim.fig, 5)
     assert anim.n_frames == len(TIME_D)
+    # Each track starts with the two halves of its full path, which fade with it.
+    paths = [line.get_alpha() for line in ax.lines[:6:2]]
+    assert paths[0] > paths[1] > paths[2]
+    back = animate_orbit(_orbit(), time_d=TIME_D[::-1], kind="3d")
+    back.draw(back.fig, len(TIME_D) - 1)
+    assert back.fig.axes[0].texts[-1].get_text() == "t = -400 d"
 
 
 @pytest.mark.parametrize("kind", ["sky", "3d"])

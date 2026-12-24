@@ -198,6 +198,9 @@ def test_fractional_multi_day_steps_print_every_offset_exactly():
     # 1.5-day one.
     dense = prepare_sky_track(_circle(200), time_d=np.linspace(0.0, 600.0, 200))
     assert find_element(dense.frame(100), "clock").text == "t = +302 d"
+    hourly = prepare_sky_track(_circle(12), time_d=0.0005 * np.arange(12))
+    texts = [find_element(hourly.frame(i), "clock").text for i in range(12)]
+    assert len(set(texts)) == 12 and texts[1] == "t = +0.0005 d"
     denser = prepare_sky_track(_circle(400), time_d=np.linspace(0.0, 600.0, 400))
     assert find_element(denser.frame(200), "clock").text == "t = +300.8 d"
 

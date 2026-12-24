@@ -361,6 +361,12 @@ def animate_orbit(
             )
 
     alphas = _track_alphas(n_tracks, weights)
+    parts = base.artists
+    paths = parts["lines"] if "lines" in parts else [parts["line"]]
+    halves = parts["scatter"] if "lines" in parts else [parts["scatter"]]
+    for artists in (paths, halves):  # any marks come after the tracks
+        for artist, alpha in zip(artists, alphas, strict=False):
+            artist.set_alpha(artist.get_alpha() * alpha)
     # the star-chart default: heads in the text color (white dots on a
     # dark mode) edged in the background color, trails dashed gray; a
     # style= opts into that source's solid color for both.
@@ -470,7 +476,7 @@ def animate_orbit(
             heads[k].set_markersize(head_ms[k] * depth_size(head_scales[k, i]))
         if label is not None:
             assert times is not None
-            label.set_text(f"t = +{times[i] - times[0]:.0f} d")
+            label.set_text(f"t = {times[i] - times[0]:+.0f} d")
 
     return ep.animate(base.fig, draw, n_frames, fps=fps)
 

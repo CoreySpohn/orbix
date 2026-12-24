@@ -64,6 +64,7 @@ _TIME_UNIT = "d"
 _CLOCK_XY = (0.02, 0.98)
 _MARGIN = 0.05
 _MAX_CLOCK_DECIMALS = 3
+_FINEST_CLOCK_DECIMALS = 9  # tol: physical, steps of less than 0.1 ms look alike
 # Offsets within this many days of a printed value count as printed exactly.
 _CLOCK_EXACT_D = 1e-6  # tol: physical, one microday of displayed clock time
 # Largest rounding error, as a fraction of the smallest step, accepted when
@@ -362,7 +363,7 @@ def _build_view(
 def _clock_format(offsets_d):
     """A clock format that prints every sample's offset exactly, when it can.
 
-    The fewest decimals (at most three) that write every offset exactly,
+    The fewest decimals, up to three, that write every offset exactly,
     so a 1.5-day grid reads 0.0, 1.5, 3.0, ... and a quarter-day grid 0.00,
     0.25, 0.50, ... rather than rounding to repeated or misleading labels.
     Julian-day differences carry float noise near a microday, which the
@@ -384,8 +385,8 @@ def _clock_format(offsets_d):
     else:
         steps = np.diff(offsets)
         tolerance = _CLOCK_STEP_FRACTION * float(steps.min()) if steps.size else 0.0
-        close = [d for d in choices if error(d) <= tolerance]
-        decimals = close[0] if close else _MAX_CLOCK_DECIMALS
+        close = (d for d in range(_FINEST_CLOCK_DECIMALS) if error(d) <= tolerance)
+        decimals = next(close, _MAX_CLOCK_DECIMALS)
     return "t = +{value:." + str(decimals) + "f} {unit}"
 
 
