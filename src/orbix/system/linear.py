@@ -255,19 +255,19 @@ def linear_gaussian_conditional(
     - (1/2) sum_t target_t^T precision_t target_t
     + (1/2) log det prior_precision - (1/2) log det P + (1/2) b^T P^-1 b``,
 
-    with ``n`` the number of values that are measured. A direction in which a precision
-    matrix is zero is not measured: it adds nothing to ``P`` or ``b`` and nothing to the
-    first three terms of ``log Z``, where ``det`` is over the measured directions. A
-    value whose row of the precision is zero is not read and may be NaN, and so may its
-    row of the design. So mask a record by zeroing its precision. The design must have
-    float64 precision. Observations and noise or prior precisions widen before any
-    arithmetic.
+    with ``n`` the number of values of the active records. A record whose precision
+    matrix is zero is inactive: it adds nothing to ``P`` or ``b`` and nothing to the
+    first three terms of ``log Z``, and its target and design may be NaN (mask a record
+    by zeroing its precision). A precision of lower rank is not supported: such a record
+    enters ``P`` and ``b``, and its normalization is left out of ``log Z``. The design
+    must have float64 precision. Observations and noise or prior precisions widen before
+    any arithmetic.
 
     Args:
         design: Shape ``(T, k, p)``, for example :func:`sky_design` with ``k = 2``,
             ``p = 4``.
         target: Shape ``(T, k)``.
-        precision: Shape ``(T, k, k)``, symmetric positive semi-definite per record.
+        precision: Shape ``(T, k, k)``, symmetric positive definite or zero per record.
         prior_precision: Shape ``(p, p)``, ``(p,)`` (diagonal) or a scalar (times the
             identity); positive definite.
 
@@ -283,26 +283,23 @@ def linear_gaussian_conditional(
     )
     p = design.shape[-1]
     prior = jnp.diag(jnp.broadcast_to(prior, (p,))) if prior.ndim < 2 else prior
-    read = jnp.any(precision != 0, axis=-1)
-    design = jnp.where(read[..., None], design, 0.0)
-    target = jnp.where(read, target, 0.0)
+    read = jnp.any(precision != 0, axis=(-2, -1))
+    design = jnp.where(read[:, None, None], design, 0.0)
+    target = jnp.where(read[:, None], target, 0.0)
     weighted = jnp.einsum("tkl,tlp->tkp", precision, design)
     information = prior + jnp.einsum("tkp,tkq->pq", design, weighted)
     drive = jnp.einsum("tkp,tk->p", weighted, target)
     chol = jnp.linalg.cholesky(information)
     mean = jax.scipy.linalg.cho_solve((chol, True), drive)
-    # With ones in the directions that are not measured, the determinant is that of the
-    # others, and so are its derivatives.
-    values, axes = linalg.eigh(jax.lax.stop_gradient(precision))
-    floor = eps(values) * values.shape[-1] * values[:, -1:]
-    measured = values > jnp.maximum(floor, 0.0)
-    ones = jnp.einsum("tkj,tj,tlj->tkl", axes, ~measured, axes)
-    data = 0.5 * jnp.sum(jnp.linalg.slogdet(precision + ones)[1]) - 0.5 * jnp.einsum(
-        "tk,tkl,tl->", target, precision, target
-    )
+    determinant = jnp.linalg.det(precision)
+    active = determinant > 0
+    n_active = jnp.sum(active) * design.shape[-2]
+    data = 0.5 * jnp.sum(
+        jnp.where(active, jnp.log(jnp.where(active, determinant, 1.0)), 0.0)
+    ) - 0.5 * jnp.einsum("tk,tkl,tl->", target, precision, target)
     prior_logdet = 2 * jnp.sum(jnp.log(jnp.diag(jnp.linalg.cholesky(prior))))
     log_marginal = (
-        -0.5 * jnp.sum(measured) * jnp.log(2 * jnp.pi)
+        -0.5 * n_active * jnp.log(2 * jnp.pi)
         + data
         + 0.5 * prior_logdet
         - jnp.sum(jnp.log(jnp.diag(chol)))
