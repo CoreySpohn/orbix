@@ -225,3 +225,54 @@ def test_fits_widen_observations_before_arithmetic():
             fit_linear_map(orbit, *inputs), fit_linear_map(orbit, *wide), strict=True
         ):
             np.testing.assert_array_equal(actual, expected)
+
+
+def test_evidence_of_precise_repeated_measurements():
+    """Fails if near cancellation removes the log evidence of a good fit.
+
+    Two unit readings share a unit prior. Their sum and difference have
+    independent variances 4 + 2/p and 2/p. Allow 128 roundings for the
+    logarithms and the residual after solving the scalar normal equation.
+    """
+    p = 1e16
+    design = jnp.ones((2, 1, 1))
+    log_z = linear_gaussian_conditional(design, design[..., 0], p * design, 1.0)[2]
+    expected = -np.log(2 * np.pi) + 0.5 * np.log(p / (2 + 1 / p)) - 1 / (2 + 1 / p)
+    np.testing.assert_allclose(log_z, expected, rtol=128 * EPS, atol=0)
+
+
+def test_isotropic_fit_slope():
+    """Fails if equal sky errors give a singular derivative at full rank.
+
+    A centered difference with step 1e-5 has truncation of order 1e-10.
+    Allow 1e-7 relative for the differencing and conditioning of the fit.
+    """
+
+    def chi(e):
+        orbit = FrameOrbit.from_unit_plane(e, 0.0, 1.0)
+        t = jnp.array([0.0, 1.0, 3.0, 5.0])
+        x = jnp.array([1.0, 2.0, 3.0, 1.0])
+        y = jnp.array([2.0, 1.0, 3.0, 4.0])
+        return fit_linear_map(orbit, t, x, y, jnp.eye(2))[2]
+
+    h = 1e-5
+    expected = (chi(0.3 + h) - chi(0.3 - h)) / (2 * h)
+    np.testing.assert_allclose(jax.grad(chi)(0.3), expected, rtol=1e-7, atol=0)
+
+
+def test_normalization_survives_extreme_determinants():
+    """Fails if multiplying precisions loses an entire record.
+
+    With zero design, each coordinate contributes its own normal density.
+    Allow 64 rounding units for the log and sum of the diagonal.
+    """
+    for k, width in ((40, 1e-4), (5, 1e40)):
+        precision = jnp.eye(k)[None] / width**2
+        design = jnp.zeros((1, k, 1))
+        expected = -k * np.log(width * np.sqrt(2 * np.pi))
+        for solve in (
+            linear_gaussian_conditional,
+            jax.jit(linear_gaussian_conditional),
+        ):
+            log_z = solve(design, jnp.zeros((1, k)), precision, 1.0)[2]
+            np.testing.assert_allclose(log_z, expected, rtol=64 * EPS, atol=0)

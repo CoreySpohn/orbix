@@ -275,25 +275,32 @@ def linear_gaussian_conditional(
     )
     p = design.shape[-1]
     prior = jnp.diag(jnp.broadcast_to(prior, (p,))) if prior.ndim < 2 else prior
-    target = jnp.where(jnp.any(precision != 0, axis=(-2, -1))[:, None], target, 0.0)
+    present = jnp.any(precision != 0, axis=(-2, -1))
+    target = jnp.where(present[:, None], target, 0.0)
     weighted = jnp.einsum("tkl,tlp->tkp", precision, design)
     information = prior + jnp.einsum("tkp,tkq->pq", design, weighted)
     drive = jnp.einsum("tkp,tk->p", weighted, target)
     chol = jnp.linalg.cholesky(information)
     mean = jax.scipy.linalg.cho_solve((chol, True), drive)
-    determinant = jnp.linalg.det(precision)
-    active = determinant > 0
+    # Never form a product of precisions just to take its logarithm.
+    # A masked record needs a nonsingular placeholder for the derivative.
+    safe = jnp.where(present[:, None, None], precision, jnp.eye(design.shape[-2]))
+    sign, logdet = jnp.linalg.slogdet(safe)
+    active = present & (sign > 0)
     n_active = jnp.sum(active) * design.shape[-2]
-    data = 0.5 * jnp.sum(
-        jnp.where(active, jnp.log(jnp.where(active, determinant, 1.0)), 0.0)
-    ) - 0.5 * jnp.einsum("tk,tkl,tl->", target, precision, target)
+    data = 0.5 * jnp.sum(jnp.where(active, logdet, 0.0))
+    # Evaluate the minimum penalty directly. Subtracting the improvement
+    # from the penalty at zero can erase the entire log evidence.
+    residual = target - design @ mean
+    penalty = jnp.einsum("tk,tkl,tl->", residual, precision, residual)
+    penalty = penalty + mean @ prior @ mean
     prior_logdet = 2 * jnp.sum(jnp.log(jnp.diag(jnp.linalg.cholesky(prior))))
     log_marginal = (
         -0.5 * n_active * jnp.log(2 * jnp.pi)
         + data
         + 0.5 * prior_logdet
         - jnp.sum(jnp.log(jnp.diag(chol)))
-        + 0.5 * drive @ mean
+        - 0.5 * penalty
     )
     return mean, chol, log_marginal
 
@@ -318,8 +325,8 @@ def fit_linear_map(orbit_shape: FrameOrbit, time_d, x, y, cov_or_errors, *, mask
     Returns (sky_block, covariance, chi_square, rank): shapes (2,2), (4,4),
     (), (). sky_block=[[B,G],[A,F]] is in AU, covariance is in AU^2 in
     (A,B,F,G) order, and rank is the integer numerical rank (full rank=4).
-    Whitening uses Cholesky; QR followed by a small SVD solves the normal
-    equations without squaring their condition number. Singular values
+    Whitening uses Cholesky. The SVD pseudoinverse solves the least
+    squares problem without squaring its condition number. Singular values
     <= eps*max(2*T,4)*s_max are discarded. Fewer than two independent
     epochs, repeated phases, or masked rows can yield rank<4: the result
     is minimum norm and covariance is the pseudoinverse information on
@@ -383,12 +390,13 @@ def fit_linear_map(orbit_shape: FrameOrbit, time_d, x, y, cov_or_errors, *, mask
     data = jnp.where(active[:, None], jnp.stack([x, y], -1), 0.0)
     design = solve_triangular(root, design, lower=True).reshape(2 * count, 4)
     data = solve_triangular(root, data[..., None], lower=True).reshape(2 * count)
-    q, r = jnp.linalg.qr(design, mode="reduced")
-    u, singular, vh = linalg.svd(r, full_matrices=False)
-    keep = singular > jnp.finfo(design.dtype).eps * max(2 * count, 4) * singular[0]
-    inverse = jnp.where(keep, 1 / jnp.where(keep, singular, 1.0), 0.0)
-    pinv = (vh.T * inverse) @ u.T
-    constants = pinv @ (q.T @ data)
+    # Isotropic errors give repeated singular values. The pseudoinverse
+    # has a fixed-rank derivative even when the singular vectors do not.
+    rtol = jnp.finfo(design.dtype).eps * max(design.shape)
+    singular = linalg.svd(jax.lax.stop_gradient(design), compute_uv=False)
+    keep = singular > rtol * singular[0]
+    pinv = linalg.pinv(design, rtol=rtol)
+    constants = pinv @ data
     covariance = pinv @ pinv.T
     residual = data - design @ constants
     block = constants[jnp.array([[1, 3], [0, 2]])]
