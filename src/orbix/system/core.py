@@ -14,7 +14,7 @@ import jax.numpy as jnp
 import numpy as np
 from hwoutils.constants import GM_SUN_AU3_PER_D2, arcsec2mas
 from hwoutils.epoch import Epoch
-from hwoutils.leaves import as_float_leaf, canonical, optional
+from hwoutils.leaves import as_float_leaf, canonical, optional, require_index
 from hwoutils.precision import like, promoted_dtype
 from jaxtyping import Array
 
@@ -351,6 +351,7 @@ class Ephemeris(eqx.Module):
 
     def _body(self, values, target):
         axis = self.dist_pc.ndim
+        require_index("a body (the star is 0)", target, values.shape[axis])
         if jnp.ndim(target) > 1:
             indices = jnp.asarray(target).reshape(
                 (*jnp.shape(target), *(1,) * (values.ndim - axis - 1))

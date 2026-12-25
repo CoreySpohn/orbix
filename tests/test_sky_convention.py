@@ -184,6 +184,8 @@ def test_stellar_reflex_signs(mass_ratio):
         reflex, -mass_ratio / (1 + mass_ratio) * relative, atol=2e-15, rtol=rtol
     )
     assert eph.velocity_AU_per_d[1, 0, 2] < 0
+    with pytest.raises(IndexError, match=r"the star is 0\) must be below 2"):
+        eph.offset_arcsec(2)
     assert eph.radial_velocity_m_per_s(0)[0] > 0
 
 

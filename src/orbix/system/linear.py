@@ -5,6 +5,7 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 from hwoutils import linalg
+from hwoutils.leaves import require_index
 from hwoutils.numerics import COARSEST, eps, safe_hypot
 from hwoutils.precision import like, require_float64
 from jax.scipy.linalg import solve_triangular
@@ -102,6 +103,7 @@ def reflect_line_of_sight(orbits: FrameOrbit, planet: int) -> FrameOrbit:
         FrameOrbit with the same batch shape in which the selected planet is reflected
         through the sky plane.
     """
+    require_index("planet", planet, orbits.quat.shape[-2])
     reflected = _reflected_quaternion(orbits.quat[..., planet, :])
     return eqx.tree_at(
         lambda o: o.quat,

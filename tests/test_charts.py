@@ -740,6 +740,8 @@ def test_line_of_sight_sheet(sheet):
     others = np.arange(6) != 2
     np.testing.assert_array_equal(r_ref[others], r[others])
     np.testing.assert_array_equal(line_of_sight_sheet(reflected)[2], -sheet)
+    with pytest.raises(IndexError, match="planet must be below 6"):
+        reflect_line_of_sight(orbit, 6)
 
     precision_pair(line_of_sight_sheet, (orbit,), bound=0)
     precision_pair(
