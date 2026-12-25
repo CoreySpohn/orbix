@@ -317,3 +317,22 @@ def test_vmap_over_depth_batch():
         lambda r1_, v1_, v2_: _implied_tof(r1_, v1_, r2, v2_, MU, 0)
     )(r1_batch, v1_b, v2_b)
     assert jnp.all(jnp.abs(tof_back[valid_b] - tof) <= bounds[valid_b])
+
+
+def test_short_and_nearly_opposite_circular_arcs():
+    """Fails if a short chord or a small sine erases the velocity.
+
+    A unit circle has unit tangential speed. Allow 64 roundings for
+    the time solve and projection on the two radius vectors.
+    """
+    delta = jnp.finfo(jnp.ones(()).dtype).eps
+    t = jnp.array([delta, 1e-5, np.pi - 1e-5])
+    start = jnp.array([1.0, 0.0, 0.0])
+    end = jnp.stack((jnp.cos(t), jnp.sin(t), jnp.zeros_like(t)), axis=1)
+    v1, v2, ok = jax.vmap(lambda r, d: lambert_solve(start, r, d, MU))(end, t)
+    assert ok.all()
+    expected = jnp.stack((-end[:, 1], end[:, 0], end[:, 2]), axis=1)
+    np.testing.assert_allclose(
+        v1, jnp.tile(jnp.array([0.0, 1.0, 0.0]), (3, 1)), atol=64 * delta, rtol=0
+    )
+    np.testing.assert_allclose(v2, expected, atol=64 * delta, rtol=0)

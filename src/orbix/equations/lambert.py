@@ -57,9 +57,10 @@ def _geometry(r1: Array, r2: Array, long_way) -> tuple:
         long_way: Whether the transfer angle exceeds pi.
 
     Returns:
-        Tuple ``(r1n, r2n, c, s, lam)``: the two radii, chord length,
+        Tuple ``(r1n, r2n, c, s, (lam, gap))``: the two radii, chord length,
         semi-perimeter, and the signed Lambert parameter
         ``lam = +/- sqrt((s - c) / s)`` (negative on the long way).
+        Keep ``gap = 1 - lam**2 = c/s`` separately for short chords.
     """
     r1n = jnp.linalg.norm(r1)
     r2n = jnp.linalg.norm(r2)
@@ -69,10 +70,10 @@ def _geometry(r1: Array, r2: Array, long_way) -> tuple:
     half_angle = jnp.linalg.norm(r1 / r1n + r2 / r2n) / 2
     lam_mag = jnp.minimum(jnp.sqrt(r1n * r2n) * half_angle / s, 1)
     lam = jnp.where(long_way, -lam_mag, lam_mag)
-    return r1n, r2n, c, s, lam
+    return r1n, r2n, c, s, (lam, c / s)
 
 
-def _tof_of_x(x, s, lam, mu, N) -> Array:
+def _tof_of_x(x, s, geometry, mu, N) -> Array:
     """Elliptic Lagrange time of flight at ``x = cos(alpha/2)``.
 
     ``alpha = 2 arccos(x)`` spans ``(0, 2 pi)`` as ``x`` spans ``(-1, 1)``,
@@ -80,6 +81,7 @@ def _tof_of_x(x, s, lam, mu, N) -> Array:
     ``beta = 2 arcsin(lam sqrt(1 - x^2))`` carries the transfer-way sign
     through ``lam``.
     """
+    lam, gap = geometry
     z2 = (1 - x) * (1 + x)
 
     def near_parabolic():
@@ -87,8 +89,7 @@ def _tof_of_x(x, s, lam, mu, N) -> Array:
         # Divide its series by z**3 before subtracting the beta contribution.
         # At z**2 <= 1/64, the omitted tail is a few float64 epsilons relative.
         lam2 = lam * lam
-        gap = (1 - lam) * (1 + lam)
-        diff = _parabolic_factor(lam)
+        diff = _parabolic_factor(geometry)
         polynomial = (2 / 3) * diff
         power = z2
         for coefficient in (
@@ -107,19 +108,25 @@ def _tof_of_x(x, s, lam, mu, N) -> Array:
 
     def elliptic():
         a = s / (2 * z2)
-        alpha = 2 * jnp.arccos(x)
-        beta = 2 * jnp.arcsin(lam * jnp.sqrt(z2))
+        # Use the difference of the half angles directly. Subtracting
+        # two times loses the entire flight for a sufficiently short arc.
+        z = jnp.sqrt(z2)
+        y = jnp.sqrt(gap + (lam * x) ** 2)
+        positive = lam * x > 0
+        difference = gap / jnp.where(positive, y + lam * x, 1.0)
+        sine = z * jnp.where(positive, difference, y - lam * x)
+        angle = jnp.arctan2(sine, x * y + lam * z2)
         turns = two_pi * jnp.asarray(N, dtype=x.dtype)
-        return jnp.sqrt(a**3 / mu) * (
-            (alpha - jnp.sin(alpha)) - (beta - jnp.sin(beta)) + turns
-        )
+        return jnp.sqrt(a**3 / mu) * (2 * (angle - sine * (x * y - lam * z2)) + turns)
 
     return jax.lax.cond((N == 0) & (x > 0) & (z2 <= 1 / 64), near_parabolic, elliptic)
 
 
-def _parabolic_factor(lam):
+def _parabolic_factor(geometry):
     """Evaluate 1 - lam**3 without losing the gap near lam=1."""
-    return (1 - lam) * (1 + lam + lam * lam)
+    lam, gap = geometry
+    diff = gap / jnp.where(lam > 0, 1 + lam, 1.0)
+    return jnp.where(lam > 0, diff, 1 - lam) * (1 + lam + lam * lam)
 
 
 def _safe_slope(d):
@@ -133,22 +140,22 @@ def _tangent_solve(linear, rhs):
     return rhs / _safe_slope(linear(jnp.ones_like(rhs)))
 
 
-def _minimum_tof(s, lam, mu, N, edge, iters):
+def _minimum_tof(s, geometry, mu, N, edge, iters):
     """Return the minimum time and its corresponding elliptic bracket endpoint."""
 
     def multirev():
         # The optimum moves with the geometry. Its motion contributes to
         # the second derivative of the minimum even though T_x vanishes.
         x = jax.lax.custom_root(
-            lambda x: jax.grad(_tof_of_x)(x, s, lam, mu, N),
+            lambda x: jax.grad(_tof_of_x)(x, s, geometry, mu, N),
             jnp.zeros_like(edge),
-            lambda _, __: _tof_argmin_x(s, lam, mu, N, edge, iters),
+            lambda _, __: _tof_argmin_x(s, geometry, mu, N, edge, iters),
             _tangent_solve,
         )
-        return _tof_of_x(x, s, lam, mu, N), x
+        return _tof_of_x(x, s, geometry, mu, N), x
 
     def zero_rev():
-        return jnp.sqrt(2 * s / mu) * s * _parabolic_factor(lam) / 3, edge
+        return jnp.sqrt(2 * s / mu) * s * _parabolic_factor(geometry) / 3, edge
 
     return jax.lax.cond(N == 0, zero_rev, multirev)
 
@@ -158,7 +165,7 @@ def _x_edge(s):
     return like(1 - max(_X_EPS, jnp.finfo(s.dtype).eps / 2), s)
 
 
-def _tof_argmin_x(s, lam, mu, N, edge, iters: int) -> Array:
+def _tof_argmin_x(s, geometry, mu, N, edge, iters: int) -> Array:
     """Locate the x minimizing ``T(x)`` via fixed-iteration ternary search.
 
     For ``N >= 1`` the minimum is the interior double-root point.
@@ -169,21 +176,23 @@ def _tof_argmin_x(s, lam, mu, N, edge, iters: int) -> Array:
         third = (hi - lo) / 3.0
         m1 = lo + third
         m2 = hi - third
-        shrink_lo = _tof_of_x(m1, s, lam, mu, N) > _tof_of_x(m2, s, lam, mu, N)
+        shrink_lo = _tof_of_x(m1, s, geometry, mu, N) > _tof_of_x(
+            m2, s, geometry, mu, N
+        )
         return (jnp.where(shrink_lo, m1, lo), jnp.where(shrink_lo, hi, m2))
 
     lo, hi = jax.lax.fori_loop(0, iters, body, (-edge, edge))
     return 0.5 * (lo + hi)
 
 
-def _bisect_x(tof, s, lam, mu, N, lo, hi, iters: int) -> Array:
+def _bisect_x(tof, s, geometry, mu, N, lo, hi, iters: int) -> Array:
     """Bisection root of ``T(x) = tof`` on a monotone bracket ``[lo, hi]``."""
 
     def body(_, bounds):
         lo_i, hi_i = bounds
         mid = 0.5 * (lo_i + hi_i)
-        f_mid = _tof_of_x(mid, s, lam, mu, N) - tof
-        f_lo = _tof_of_x(lo_i, s, lam, mu, N) - tof
+        f_mid = _tof_of_x(mid, s, geometry, mu, N) - tof
+        f_lo = _tof_of_x(lo_i, s, geometry, mu, N) - tof
         same = jnp.sign(f_mid) == jnp.sign(f_lo)
         return (jnp.where(same, mid, lo_i), jnp.where(same, hi_i, mid))
 
@@ -191,32 +200,38 @@ def _bisect_x(tof, s, lam, mu, N, lo, hi, iters: int) -> Array:
     return 0.5 * (lo_f + hi_f)
 
 
-def _newton_polish(x, tof, s, lam, mu, N, edge, steps: int) -> Array:
+def _newton_polish(x, tof, s, geometry, mu, N, edge, steps: int) -> Array:
     """Refine the primal root before implicit differentiation."""
     dtof_dx = jax.grad(_tof_of_x, argnums=0)
     for _ in range(steps):
-        f = _tof_of_x(x, s, lam, mu, N) - tof
-        d = dtof_dx(x, s, lam, mu, N)
+        f = _tof_of_x(x, s, geometry, mu, N) - tof
+        d = dtof_dx(x, s, geometry, mu, N)
         x = jnp.clip(x - f / _safe_slope(d), -edge, edge)
     return x
 
 
-def _terminal_velocities(r1, r2, x, s, lam, mu, long_way, r1n, r2n, c) -> tuple:
-    """Terminal velocities from the converged ``x`` via Lagrange f and g."""
-    one_m_x2 = (1 - x) * (1 + x)
-    a = s / (2.0 * one_m_x2)
-    alpha = 2.0 * jnp.arccos(x)
-    beta = 2.0 * jnp.arcsin(lam * jnp.sqrt(one_m_x2))
-    p = 4.0 * a * (s - r1n) * (s - r2n) / c**2 * jnp.sin((alpha + beta) / 2.0) ** 2
+def _terminal_velocities(r1, r2, x, s, geometry, mu, long_way, r1n, r2n, c) -> tuple:
+    """Resolve radial and transverse speeds without dividing by sin(angle)."""
+    lam, gap = geometry
     u1, u2 = r1 / r1n, r2 / r2n
-    cosdth = jnp.clip(jnp.dot(u1, u2), -1, 1)
-    sin_mag = jnp.linalg.norm(jnp.cross(u1, u2))
-    sindth = jnp.where(long_way, -sin_mag, sin_mag)
-    f = 1.0 - r2n / p * (1.0 - cosdth)
-    g = sindth * r1n * r2n / jnp.sqrt(mu * p)
-    gdot = 1.0 - r1n / p * (1.0 - cosdth)
-    v1 = (r2 - f * r1) / g
-    v2 = (gdot * r2 - r1) / g
+    normal = jnp.cross(u1, u2)
+    normal = jnp.where(long_way, -normal, normal) / jnp.linalg.norm(normal)
+    gamma = jnp.sqrt(mu * (s / 2))
+    rho = (r1n - r2n) / c
+    sigma = jnp.sqrt(r1n * r2n) * jnp.linalg.norm(u1 - u2) / c
+    y = jnp.sqrt(gap + (lam * x) ** 2)
+    difference, total = lam * y - x, lam * y + x
+    transverse = sigma * (y + lam * x)
+    v1 = (
+        gamma
+        / r1n
+        * ((difference - rho * total) * u1 + transverse * jnp.cross(normal, u1))
+    )
+    v2 = (
+        gamma
+        / r2n
+        * (-(difference + rho * total) * u2 + transverse * jnp.cross(normal, u2))
+    )
     return v1, v2
 
 
@@ -264,25 +279,25 @@ def lambert_solve(
     """
     dtype = promoted_dtype(r1, r2, tof, mu)
     r1, r2, tof, mu = (jnp.asarray(value, dtype=dtype) for value in (r1, r2, tof, mu))
-    r1n, r2n, c, s, lam = _geometry(r1, r2, long_way)
+    r1n, r2n, c, s, geometry = _geometry(r1, r2, long_way)
 
     edge = _x_edge(s)
-    tof_min, x_min = _minimum_tof(s, lam, mu, N, edge, ternary_iters)
+    tof_min, x_min = _minimum_tof(s, geometry, mu, N, edge, ternary_iters)
 
     def solve(_, __):
         lo = jnp.where(high_branch, x_min, -edge)
         hi = jnp.where(high_branch, edge, x_min)
-        seed = _bisect_x(tof, s, lam, mu, N, lo, hi, bisect_iters)
-        return _newton_polish(seed, tof, s, lam, mu, N, edge, polish_steps)
+        seed = _bisect_x(tof, s, geometry, mu, N, lo, hi, bisect_iters)
+        return _newton_polish(seed, tof, s, geometry, mu, N, edge, polish_steps)
 
     x = jax.lax.custom_root(
-        lambda x: _tof_of_x(x, s, lam, mu, N) - tof,
+        lambda x: _tof_of_x(x, s, geometry, mu, N) - tof,
         jnp.zeros_like(edge),
         solve,
         _tangent_solve,
     )
 
-    v1, v2 = _terminal_velocities(r1, r2, x, s, lam, mu, long_way, r1n, r2n, c)
+    v1, v2 = _terminal_velocities(r1, r2, x, s, geometry, mu, long_way, r1n, r2n, c)
     is_multirev = jnp.asarray(N) >= 1
     reaches_minimum = jnp.where(is_multirev, tof >= tof_min, tof > tof_min)
     valid = reaches_minimum & (is_multirev | ~jnp.asarray(high_branch))
@@ -318,6 +333,6 @@ def lambert_tof_min(
     """
     dtype = promoted_dtype(r1, r2, mu)
     r1, r2, mu = (jnp.asarray(value, dtype=dtype) for value in (r1, r2, mu))
-    _, _, _, s, lam = _geometry(r1, r2, long_way)
-    minimum, _ = _minimum_tof(s, lam, mu, N, _x_edge(s), ternary_iters)
+    _, _, _, s, geometry = _geometry(r1, r2, long_way)
+    minimum, _ = _minimum_tof(s, geometry, mu, N, _x_edge(s), ternary_iters)
     return minimum
