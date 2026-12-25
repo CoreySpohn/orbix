@@ -487,8 +487,8 @@ others can. At a fixed eccentricity vector and rate, the east and north offsets 
 matrix times the four Thiele-Innes constants $(A, B, F, G)$. These are the classical
 constants, with $A$ and $F$ the north components and $B$ and $G$ the east components, here
 measured from the stored orbit's reference axis $f$ and not from periapsis. Here $G$ is a
-Thiele-Innes constant and not the gravitational constant. Their notation follows
-Green (1985), *Spherical Astronomy*, ch. 17. `ThieleInnesChart` carries them as
+Thiele-Innes constant and not the gravitational constant. Green (1985), *Spherical
+Astronomy*, section 19.3, derives them. `ThieleInnesChart` carries them as
 coordinates, and `sky_design` gives the matrix.
 The orbital rate enters as the logarithm of the mean motion, `ln_n_rad_per_d`, which keeps it positive.
 The printout lists all the coordinate names.
