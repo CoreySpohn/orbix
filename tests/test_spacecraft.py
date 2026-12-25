@@ -153,8 +153,10 @@ def test_is_observable_at_matches_scalar_calls(keepout_spacecraft):
     Truth: scalar per-element calls of the epoch-relative API; boolean equality
     is exact (no tolerance).
     The split epoch and nonzero/negative day offsets detect lost epoch parts.
+    One target lies beyond the largest angle to the Sun.
     """
-    obs = keepout_spacecraft
+    wide = keepout_spacecraft
+    obs = eqx.tree_at(lambda o: o.sun_keepout_max_deg, wide, jnp.asarray(110.0))
     ra = jnp.array([[0.0], [100.0]])
     dec = jnp.array([0.0, 17.0, 63.0])
     time = jnp.array([-30.25, 95.125, 400.75])
@@ -178,6 +180,7 @@ def test_is_observable_at_matches_scalar_calls(keepout_spacecraft):
         ]
     )
     np.testing.assert_array_equal(obs.is_observable_at(ra, dec, _EPOCH, time), expected)
+    assert np.any(wide.is_observable_at(ra, dec, _EPOCH, time) & ~expected)
     np.testing.assert_array_equal(
         jax.jit(
             lambda r, d, epoch, t: obs.is_observable_at(r, d, epoch, t),

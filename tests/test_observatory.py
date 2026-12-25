@@ -62,28 +62,29 @@ class TestSolarSystemEphemerides:
         """The J2000 mean obliquity is 23.439 deg."""
         assert jnp.isclose(OBLIQUITY_J2000_DEG, 23.439279, atol=1e-4)
 
-    def test_earth_distance_j2000(self):
-        """Earth should be ~1 AU from Sun at J2000."""
-        r = earth_position_ecliptic(_J2000, 0.0)
-        dist = jnp.linalg.norm(r)
-        assert jnp.isclose(dist, 1.0, atol=0.02)
+    @pytest.mark.parametrize(
+        ("body", "expected", "atol"),
+        [
+            ("Mercury", (-0.068285, 0.303504, 0.031067), 2.5e-4),
+            ("Venus", (-0.085839, 0.714011, 0.014770), 2.5e-4),
+            ("Earth", (-0.173873, 0.967835, -0.000065), 2.5e-4),
+            ("Mars", (1.278617, -0.521281, -0.042269), 2.5e-4),
+            ("Jupiter", (-4.018025, -3.638732, 0.104937), 3e-3),
+            ("Saturn", (5.502246, 7.269691, -0.345731), 4e-2),
+        ],
+    )
+    def test_planets_stand_where_the_reference_ephemeris_has_them(
+        self, body, expected, atol
+    ):
+        """A digit of an element that is wrong moves a planet by more than this.
 
-    def test_earth_in_ecliptic_plane(self):
-        """Earth z-component in ecliptic should be ~0."""
-        r = earth_position_ecliptic(_J2000, 0.0)
-        assert jnp.abs(r[2]) < 1e-3
-
-    def test_mars_distance(self):
-        """Mars should be 1.3-1.7 AU from Sun."""
-        r = planet_position_ecliptic("Mars", _J2000, 0.0)
-        dist = jnp.linalg.norm(r)
-        assert 1.3 < float(dist) < 1.7
-
-    def test_jupiter_distance(self):
-        """Jupiter should be ~5.2 AU from Sun."""
-        r = planet_position_ecliptic("Jupiter", _J2000, 0.0)
-        dist = jnp.linalg.norm(r)
-        assert 4.9 < float(dist) < 5.5
+        Truth: astropy get_body_barycentric (builtin ephemeris) on 1 January 2030,
+        from the Sun, turned into the ecliptic of J2000; the Earth is its barycenter
+        with the Moon. Tolerance [AU]: the elements leave out what the planets do to
+        each other, 2e-4 AU for the inner ones, 2e-3 for Jupiter and 0.03 for Saturn.
+        """
+        found = planet_position_ecliptic(body, Epoch(2462502.5), 0.0)
+        np.testing.assert_allclose(found, expected, rtol=0, atol=atol)
 
     @example(
         vectors=np.array([[1.0, 0.5, 0.3]] * 4),
@@ -320,27 +321,40 @@ class TestObservatoryGeometryInvariants:
 class TestKeepout:
     """Test keepout zone checks."""
 
-    def test_sun_keepout_blocks_sunward_pointing(self):
-        """A target lying along the Sun direction from the observatory is blocked."""
-        # Observatory at ~(1.01, 0, 0) AU, Sun at origin.
-        obs_pos = jnp.array([1.01, 0.0, 0.0])
-        # Target at RA=180 deg, Dec=0: looking back toward the Sun.
-        blocked = is_observable(obs_pos, 180.0, 0.0, _J2000, 0.0)
-        assert not bool(blocked)
+    def test_each_limit_blocks_its_own_side(self):
+        """Four limits, and four targets of which each breaks one.
 
-    def test_anti_solar_pointing_is_observable(self):
-        """A target opposite the Sun direction from the observatory is observable."""
-        obs_pos = jnp.array([1.01, 0.0, 0.0])
-        # Target at RA=0, Dec=0: anti-solar direction.
-        ok = is_observable(obs_pos, 0.0, 0.0, _J2000, 0.0)
-        assert bool(ok)
+        The observer stands beside the Earth, so the Sun and the Earth are 90 deg
+        apart. Fails if a limit is ignored, or belongs to the other body.
+        """
+        earth = earth_position_ecliptic(_J2000, 0.0)
+        side = jnp.array([-earth[1], earth[0], 0.0])
+        observer = earth + 0.01 * side
+        # Toward the Sun, away from it, toward the Earth and away from it.
+        x, y, z = eclip2equat(jnp.stack([-earth, earth, -side, side])).T
+        ra_deg = jnp.degrees(jnp.arctan2(y, x))
+        dec_deg = jnp.degrees(jnp.arctan2(z, jnp.hypot(x, y)))
+        names = (
+            "ko_sun_min_deg",
+            "ko_sun_max_deg",
+            "ko_earth_min_deg",
+            "ko_earth_max_deg",
+        )
+        limits = jnp.tile(jnp.array([0.0, 180.0, 0.0, 180.0]), (4, 1))
+        limits = jnp.where(jnp.eye(4), jnp.array([45.0, 135.0, 45.0, 135.0]), limits)
 
-    def test_keepout_jit(self):
-        """Keepout should be JIT-compilable."""
-        obs_pos = jnp.array([1.01, 0.0, 0.0])
-        f = jax.jit(lambda: is_observable(obs_pos, 57.0, 29.0, _J2000, 0.0))
-        result = f()
-        assert isinstance(result, jax.Array)
+        def seen(ra, dec, row):
+            given = dict(zip(names, row, strict=True))
+            return is_observable(observer, ra, dec, _J2000, 0.0, **given)
+
+        targets = jax.vmap(seen, in_axes=(0, 0, None))
+        blocked = ~jax.jit(jax.vmap(targets, in_axes=(None, None, 0)))(
+            ra_deg, dec_deg, limits
+        )
+        np.testing.assert_array_equal(blocked, np.eye(4))
+        # 45 deg from the Sun is the limit where none is given.
+        assert not is_observable(observer, ra_deg[0], dec_deg[0], _J2000, 0.0)
+        assert is_observable(observer, ra_deg[1], dec_deg[1], _J2000, 0.0)
 
 
 def _old_angular_sep_deg(v1, v2):
