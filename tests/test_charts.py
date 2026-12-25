@@ -128,6 +128,8 @@ def test_cartesian_orbit_round_trip(scale_AU):
         epoch_d=17.0,
     )
     chart = CartesianChart(scale_AU=scale_AU)
+    with pytest.raises(ValueError, match="scale_AU"):
+        CartesianChart(scale_AU=-scale_AU)
     x = chart.from_orbit(orbit)
     recovered, original, rebuilt = _round_trip(chart, x)
     np.testing.assert_allclose(recovered, x, atol=1e-12, rtol=1e-12)

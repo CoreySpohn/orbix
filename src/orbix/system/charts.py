@@ -21,6 +21,7 @@ import equinox as eqx
 import jax
 import jax.numpy as jnp
 from hwoutils.constants import two_pi
+from hwoutils.leaves import require_range
 from hwoutils.numerics import COARSEST, eps, safe_sqrt
 from jax.nn import log_sigmoid, sigmoid
 from jax.scipy.special import gammainc, log_ndtr, ndtr, ndtri
@@ -875,6 +876,10 @@ class CartesianChart(AbstractChart):
     coordinate_names: ClassVar[tuple[str, ...]] = ("px", "py", "pz", "wx", "wy", "wz")
     periods: ClassVar[tuple[float | None, ...]] = (None,) * 6
     scale_AU: float = eqx.field(static=True, default=1.0)
+
+    def __check_init__(self):
+        """Refuse a length that is not one: a negative one mirrors every place."""
+        require_range("scale_AU", self.scale_AU, 0.0, open_low=True)
 
     def to_orbit(self, x, *, mu_AU3_per_d2, epoch_d=0.0) -> FrameOrbit:
         """Build a nonradial bound orbit from its Cartesian epoch state.
