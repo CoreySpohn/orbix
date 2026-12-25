@@ -18,6 +18,7 @@ from orbix.observatory import (
     sun_position_barycentric_AU,
 )
 from orbix.observatory.solar_system import earth_position_ecliptic
+from orbix.testing import FixedObserver
 
 # Barycentric ICRS positions [AU] of the Sun and the Earth at three TDB Julian
 # dates spanning one Jupiter period (2025-01-01, 2030-12-06, 2036-11-09), from
@@ -120,12 +121,28 @@ def test_precomputed_observer_interpolates_across_epochs():
     assert np.all(np.isnan(np.asarray(table.position_AU(query_epoch, 40.0))))
     moved = dataclasses.replace(table, epoch=query_epoch)
     assert moved.span_d(query_epoch) == (0.0, 40.0)
-    with pytest.raises(ValueError, match="increasing"):
-        PrecomputedObserver(
-            times_d=nodes[::-1], positions_AU=table.positions_AU, epoch=table_epoch
-        )
+    for times in (nodes[::-1], nodes.at[7].set(6.0)):
+        with pytest.raises(ValueError, match="increasing"):
+            PrecomputedObserver(times, table.positions_AU, epoch=table_epoch)
+    with pytest.raises(ValueError, match="at least 4"):
+        PrecomputedObserver(nodes[:3], table.positions_AU[:3], epoch=table_epoch)
     with pytest.raises(ValueError, match="shape"):
         PrecomputedObserver(nodes, table.positions_AU[:, :2], epoch=table_epoch)
+
+
+class _TenDays(FixedObserver):
+    """An observer that only states the ends of its trajectory."""
+
+    def span_d(self, epoch):
+        return (0.0, 10.0)
+
+
+def test_a_stated_span_covers_only_times_that_all_lie_in_it():
+    """Fails if one covered time is enough, or one end of the span is not read."""
+    observer = _TenDays(jnp.zeros(3))
+    assert observer.covers(Epoch(2462502.5), jnp.array([0.0, 10.0]))
+    for times in ([5.0, 10.5], [-0.5, 5.0]):
+        assert not observer.covers(Epoch(2462502.5), jnp.array(times))
 
 
 def test_precomputed_observer_covers_exactly_where_the_lookup_is_finite():
