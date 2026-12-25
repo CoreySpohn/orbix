@@ -8,6 +8,8 @@ import jax.numpy as jnp
 from hwoutils.constants import AU2m, d2s, pc2AU, rad2arcsec
 from hwoutils.precision import promoted_dtype
 
+from orbix.system.rotation import vectors
+
 
 def offset_arcsec(r_AU, dist_pc):
     """Return east (Delta alpha cos delta) and north offsets in arcseconds.
@@ -21,7 +23,7 @@ def offset_arcsec(r_AU, dist_pc):
         r_AU.
     """
     dtype = promoted_dtype(r_AU, dist_pc)
-    r = jnp.asarray(r_AU, dtype=dtype)
+    r = vectors(r_AU, dtype)
     distance = jnp.asarray(dist_pc, dtype=dtype)
     distance = distance.reshape(distance.shape + (1,) * (r.ndim - 1 - distance.ndim))
     factor = rad2arcsec / (pc2AU * distance)
@@ -52,7 +54,7 @@ def position_angle_deg(r_AU):
         Position angle east of north in degrees, in [0, 360). It has no meaning where
         the projected separation is zero.
     """
-    r = jnp.asarray(r_AU)
+    r = vectors(r_AU)
     angle = jnp.rad2deg(jnp.arctan2(r[..., 0], r[..., 1])) % 360
     return jnp.where(angle == 360, jnp.zeros_like(angle), angle)
 
@@ -69,7 +71,7 @@ def phase_angle_rad(r_AU):
     Returns:
         Phase angle in radians in [0, pi].
     """
-    r = jnp.asarray(r_AU)
+    r = vectors(r_AU)
     return jnp.arctan2(jnp.hypot(r[..., 0], r[..., 1]), r[..., 2])
 
 
@@ -82,7 +84,7 @@ def radial_velocity_m_per_s(v_AU_per_d):
     Returns:
         Line-of-sight velocity in m/s, positive when receding.
     """
-    return jnp.asarray(v_AU_per_d)[..., 2] * (AU2m / d2s)
+    return vectors(v_AU_per_d)[..., 2] * (AU2m / d2s)
 
 
 def distance_AU(r_AU):
@@ -94,4 +96,4 @@ def distance_AU(r_AU):
     Returns:
         Three-dimensional distance in AU.
     """
-    return jnp.linalg.norm(jnp.asarray(r_AU), axis=-1)
+    return jnp.linalg.norm(vectors(r_AU), axis=-1)

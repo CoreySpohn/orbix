@@ -217,6 +217,15 @@ def test_two_planets_against_nbody():
     )
 
 
+def test_components_on_another_axis_are_refused():
+    """Fails if a row for each component is read as one vector for each row."""
+    rows = jnp.arange(12.0).reshape(3, 4)
+    assert observables.distance_AU(rows.T).shape == (4,)
+    for read in (observables.distance_AU, observables.phase_angle_rad):
+        with pytest.raises(ValueError, match="last axis"):
+            read(rows)
+
+
 def test_host_time_observables_and_solver_trace():
     """Fails if JD precision, paired rows, solve reuse or observable references drift.
 

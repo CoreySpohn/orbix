@@ -14,6 +14,31 @@ def _cross(left, right):
     return jax.lax.optimization_barrier(first) - jax.lax.optimization_barrier(second)
 
 
+def vectors(values, dtype=None):
+    """Take vectors with their three components on the last axis.
+
+    Of an array of another layout, such as one row for each component, JAX would read
+    other numbers in silence.
+
+    Args:
+        values: Vectors, last axis (east, north, away).
+        dtype: Dtype of the result; that of the values when None.
+
+    Returns:
+        The vectors as an array.
+
+    Raises:
+        ValueError: If the last axis does not have three entries.
+    """
+    values = jnp.asarray(values, dtype=dtype)
+    if values.shape[-1:] != (3,):
+        raise ValueError(
+            "expected vectors with (east, north, away) on the last axis, got shape "
+            f"{values.shape}"
+        )
+    return values
+
+
 def from_axis_angle(axis, angle_rad):
     """Return a scalar-first unit quaternion about a supplied unit axis.
 
@@ -37,7 +62,7 @@ def from_axis_angle(axis, angle_rad):
         half = np.asarray(angle_rad, dtype=np.float64) / 2
         with jax.ensure_compile_time_eval():
             sine, cosine = canonical((np.sin(half), np.cos(half)), precision=dtype)
-    imaginary = sine[..., None] * jnp.asarray(axis, dtype=dtype)
+    imaginary = sine[..., None] * vectors(axis, dtype)
     real = jnp.broadcast_to(cosine[..., None], (*imaginary.shape[:-1], 1))
     return jnp.concatenate([real, imaginary], axis=-1)
 
@@ -56,7 +81,7 @@ def rotate(quat, vector):
         of length 3.
     """
     dtype = jnp.result_type(quat, *jax.tree.leaves(vector), 0.0)
-    vector = jnp.asarray(vector, dtype=dtype)
+    vector = vectors(vector, dtype)
     imaginary = quat[..., 1:]
     twice_cross = 2 * _cross(imaginary, vector)
     first = jax.lax.optimization_barrier(quat[..., :1] * twice_cross)
