@@ -136,11 +136,15 @@ def test_a_zero_precision_record_is_inactive():
     """
     design, target, precision, cov, *_ = _records()
     active = np.array([True, True, False, True, True, True])
+    # A record of the north alone has no place in the first terms of the evidence.
+    north = precision.at[2].set(jnp.diag(jnp.array([0.0, 1e-12])))
+    *_, almost = linear_gaussian_conditional(design, target, north, 2.0)
     target = target.at[2].set(jnp.nan)
     precision = precision.at[2].set(0.0)
     mean, chol, log_marginal = linear_gaussian_conditional(
         design, target, precision, 2.0
     )
+    np.testing.assert_allclose(almost, log_marginal, rtol=1e-9)
     ref_mean, information, ref_marginal = _direct(
         design, target, cov, 2.0 * np.eye(4), active
     )
