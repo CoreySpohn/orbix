@@ -64,6 +64,8 @@ def body_angle_deg(
 ) -> float:
     """Angle between a solar system body and a target as seen from the observatory.
 
+    It is for one target and one time. Map it over more with ``jax.vmap``.
+
     Args:
         obs_pos_eclip: Spacecraft heliocentric ecliptic position (AU).
         body_pos_eclip: Body heliocentric ecliptic position (AU).
@@ -79,6 +81,12 @@ def body_angle_deg(
     target = target_ecliptic_direction(
         jnp.asarray(ra_deg, dtype=dtype), jnp.asarray(dec_deg, dtype=dtype)
     )
+    # Three targets would else be taken for the three components of one direction.
+    if body_dir.shape != (3,) or target.shape != (3,):
+        raise ValueError(
+            "an angle is that of one target at one time, with positions of shape (3,): "
+            "use jax.vmap for more"
+        )
     return _angular_sep_deg(body_dir, target)
 
 

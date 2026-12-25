@@ -198,9 +198,14 @@ class TestL2HaloObserver:
         assert 0.4 < obs.period_yr < 0.6
 
     def test_solar_elongation_range(self, obs):
-        """Solar elongation is in [0, 180] deg."""
+        """Solar elongation is in [0, 180] deg.
+
+        Fails also if the components of three targets are mixed into one direction.
+        """
         angle = obs.solar_elongation_deg(0.0, 30.0, _J2000, 0.0)
         assert 0.0 <= float(angle) <= 180.0
+        with pytest.raises(ValueError, match="one target"):
+            obs.solar_elongation_deg(jnp.zeros(3), jnp.full(3, 30.0), _J2000, 0.0)
 
     def test_jit_position(self, obs):
         """Position should work with eqx.filter_jit."""
