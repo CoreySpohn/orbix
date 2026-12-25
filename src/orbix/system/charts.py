@@ -33,7 +33,7 @@ from orbix.system.linear import (
     sky_block_geometry,
     sky_block_to_frame,
 )
-from orbix.system.rotation import rotate
+from orbix.system.rotation import _cross, rotate
 
 
 def _coordinates(x, size):
@@ -915,21 +915,22 @@ class CartesianChart(AbstractChart):
         )
 
     def exclude(self, x) -> tuple[Array, Array]:
-        """Exclude the origin, where the escape speed is infinite.
+        """Exclude zero position and radial motion, which have no orbit plane.
 
         Args:
             x: Chart coordinates, shape B + (n_coords,).
 
         Returns:
-            Tuple (x_safe, excluded): the coordinates with a zero position replaced by a
-            unit vector, and a boolean array of shape B marking those points.
+            Tuple (x_safe, excluded): regular coordinates and a boolean array of
+            shape B marking the replacements.
         """
         x = _coordinates(x, self.n_coords)
-        excluded = jnp.all(x[..., :3] == 0, axis=-1)
-        unit = jnp.array([1.0, 0.0, 0.0])
-        return x.at[..., :3].set(
-            jnp.where(excluded[..., None], unit, x[..., :3])
-        ), excluded
+        # The velocity map only changes length. Test before normalizing so
+        # rounding cannot give a parallel pair a spurious plane.
+        angular = _cross(x[..., :3], x[..., 3:])
+        excluded = jnp.all(angular == 0, axis=-1)
+        regular = jnp.array([1, 0, 0, 0, 0.5, 0], dtype=x.dtype)
+        return jnp.where(excluded[..., None], regular, x), excluded
 
     def log_volume(self, x) -> Array:
         """Return -3 log(norm(p)) - 4 log(1+norm(w)^2), independent of mu and scale.

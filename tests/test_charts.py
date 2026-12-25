@@ -808,3 +808,21 @@ def test_sheet_pivot_near_a_tie(compiled):
         ]
     )
     assert read(FrameOrbit(1.0, 1.0, 0.0, 0.0, quat, 0.0)) == -1
+
+
+def test_cartesian_excludes_radial_states():
+    """Fails if an undefined orbital plane reaches the density or its slope."""
+    chart = CartesianChart()
+    x = jnp.array(
+        [
+            [1.0, 0, 0, 0, 0, 0],
+            [1.0, 2, 0, 1, 2, 0],
+            [0.0, 0, 0, 0, 0, 0],
+            [1.0, 2, 0, 2, -1, 0],
+        ]
+    )
+    safe, excluded = chart.exclude(x)
+    np.testing.assert_array_equal(excluded, [True, True, True, False])
+    np.testing.assert_array_equal(safe[-1], x[-1])
+    orbit = chart.to_orbit(safe, mu_AU3_per_d2=1.0)
+    assert jnp.all((orbit.e > 0) & (orbit.e < 1))
