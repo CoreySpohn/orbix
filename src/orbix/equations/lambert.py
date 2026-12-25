@@ -62,6 +62,11 @@ def _geometry(r1: Array, r2: Array, long_way) -> tuple:
         ``lam = +/- sqrt((s - c) / s)`` (negative on the long way).
         Keep ``gap = 1 - lam**2 = c/s`` separately for short chords.
     """
+    if r1.shape != (3,) or r2.shape != (3,):
+        raise ValueError(
+            f"r1 and r2 must have shape (3,), got {r1.shape} and {r2.shape}: use "
+            "jax.vmap for several transfers"
+        )
     r1n = jnp.linalg.norm(r1)
     r2n = jnp.linalg.norm(r2)
     c = jnp.linalg.norm(r2 - r1)

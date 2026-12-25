@@ -216,10 +216,15 @@ def test_high_branch_requires_multirev():
 
 
 def test_tof_min_increases_with_rev_count():
-    """The minimum achievable TOF grows with the revolution count N."""
+    """The minimum achievable TOF grows with the revolution count N.
+
+    Fails also if two transfers at once are read as one with six components.
+    """
     r1, _, r2, _, _, long_way = _two_epoch_fixture(dM=1.6)
     tmins = jnp.array([lambert_tof_min(r1, r2, MU, N, long_way) for N in range(5)])
     assert bool(jnp.all(jnp.diff(tmins) > 0.0))
+    with pytest.raises(ValueError, match=r"shape \(3,\)"):
+        lambert_tof_min(jnp.stack((r1, r1)), jnp.stack((r2, r2)), MU)
 
 
 def test_valid_flag_matches_tof_min_boundary():
