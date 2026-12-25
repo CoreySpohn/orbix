@@ -585,7 +585,7 @@ class System(eqx.Module):
         mass_dtype = promoted_dtype(star.mass_Msun, planets.mass_Msun, device_states)
         star_mass = jnp.asarray(star.mass_Msun, dtype=mass_dtype)
         planet_mass = jnp.asarray(planets.mass_Msun, dtype=mass_dtype)
-        epoch_dtype = promoted_dtype(epoch_d, mass_dtype)
+        epoch_dtype = promoted_dtype(epoch_d, star_mass)
         if any(isinstance(x, jax.Array) for x in jax.tree.leaves(epoch_d)):
             epoch = jnp.asarray(epoch_d, dtype=epoch_dtype)
         else:

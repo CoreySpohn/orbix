@@ -334,12 +334,9 @@ class FrameOrbit(eqx.Module):
         )
         r, v = jnp.broadcast_to(r, (*shape, 3)), jnp.broadcast_to(v, (*shape, 3))
         dtype = promoted_dtype(r, v, mu_AU3_per_d2)
-        mu, epoch = (
-            jnp.broadcast_to(jnp.asarray(mu_AU3_per_d2, dtype=dtype), shape),
-            jnp.broadcast_to(
-                jnp.asarray(epoch_d, dtype=promoted_dtype(epoch_d, dtype)), shape
-            ),
-        )
+        mu = jnp.broadcast_to(jnp.asarray(mu_AU3_per_d2, dtype=dtype), shape)
+        epoch = jnp.asarray(epoch_d, dtype=promoted_dtype(epoch_d, mu))
+        epoch = jnp.broadcast_to(epoch, shape)
         radius = jnp.linalg.norm(r, axis=-1)
         h = jnp.cross(r, v)
         normal = h / jnp.linalg.norm(h, axis=-1, keepdims=True)
