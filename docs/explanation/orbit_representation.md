@@ -465,7 +465,7 @@ ax.set_xlabel("Position along $f$ [AU]")
 ax.set_ylabel("Position along $g$ [AU]")
 ```
 
-The purple arrow runs from the star to periapsis, and its components along $f$ and $g$ are
+The purple arrow runs from the star toward periapsis, and its components along $f$ and $g$ are
 the stored numbers `ex` and `ey`. Periapsis is at distance $a(1 - e)$ from the star and apoapsis
 at $a(1 + e)$, and the center of the ellipse lies a distance $ae$ from the star on the opposite side
 from periapsis. The arrow is drawn at length $ae$ so that it shares the axes with the orbit.
