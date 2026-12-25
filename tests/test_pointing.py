@@ -44,17 +44,15 @@ def test_ecliptic_pole_latitude(sign):
     assert float(beta) == pytest.approx(sign * 90.0, abs=1e-4)
 
 
-def test_target_at_sun_has_zero_elongation():
-    """A target at the Sun has zero longitude difference; opposite gives 180."""
+def test_longitude_counts_from_the_sun_to_the_target():
+    """A target at the Sun is at zero, one that the Sun will reach later is ahead."""
     t = 5000.0
     lon = float(sun_ecliptic_longitude_deg(EPOCH, t))
-    ra, dec = _ecliptic_to_radec(lon, 0.0)
-    beta, dlon = ecliptic_pointing(ra, dec, EPOCH, t)
-    assert float(beta) == pytest.approx(0.0, abs=1e-4)
-    assert float(dlon) == pytest.approx(0.0, abs=1e-4)
-    ra, dec = _ecliptic_to_radec(lon + 180.0, 0.0)
-    _, dlon = ecliptic_pointing(ra, dec, EPOCH, t)
-    assert abs(float(dlon)) == pytest.approx(180.0, abs=1e-4)
+    for ahead in (0.0, 90.0, 179.0, -90.0):
+        ra, dec = _ecliptic_to_radec(lon + ahead, 0.0)
+        beta, dlon = ecliptic_pointing(ra, dec, EPOCH, t)
+        assert float(beta) == pytest.approx(0.0, abs=1e-4)
+        assert float(dlon) == pytest.approx(ahead, abs=1e-4)
 
 
 @pytest.mark.parametrize(

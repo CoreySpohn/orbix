@@ -106,7 +106,7 @@ ax.legend(frameon=False, loc="lower right");
 
 A target at moderate ecliptic latitude sweeps through a large range of elongations in a
 year, and spends part of it inside the shaded keepout. A target at the ecliptic pole is always
-the same angle from the Sun, so it is never excluded.
+about 90 degrees from the Sun, so it is never excluded.
 
 ## Ask whether a target is visible
 

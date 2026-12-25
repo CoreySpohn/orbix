@@ -207,7 +207,8 @@ All three solvers are strategies for the value of the root, with one interface:
 - `Markley` is a closed-form starting guess followed by one high-order correction, with no
   lookup table and no loop.
 - `Halley` runs a fixed number of Halley iterations, `steps=6` by default.
-- `Grid` interpolates a precomputed table in $(M, e)$ with `n_e` by `n_M` nodes.
+- `Grid` interpolates a precomputed table in $(M, e)$, with `n_M` nodes in a turn and `n_e`
+  in eccentricity.
 
 We run in double precision, enabled at the top of the page with
 `jax.config.update("jax_enable_x64", True)`, because the residuals below are far under the
@@ -269,7 +270,7 @@ Each step removes many orders of magnitude, and by the fourth only rounding is l
 last residual to go is at periapsis, $\lambda = 0$, where the curve of $E$ against $M$ is steepest.
 
 `Grid` is a lookup, so its error is set by the table spacing and does not reach rounding
-error at any eccentricity. It is not monotonic in $e$, because how the table nodes line up
+error at any eccentricity above zero. It is not monotonic in $e$, because how the table nodes line up
 with the sampled $e$ changes the interpolation error. `Halley`'s docstring gives the limit of its default step
 count.
 
@@ -286,8 +287,8 @@ $$
 $$
 
 evaluated at the solver's own value of $F$. The solver is closed over and never
-differentiated. The denominator stays near $1 - e$, which is positive for every bound orbit, so the rule is
-regular at circular orbits as well.
+differentiated. The denominator is $1 - e\cos E$. It is never below $1 - e$, which is positive for every
+bound orbit, so the rule is regular everywhere, at circular orbits as well.
 
 ```{admonition} Where the rule comes from
 :class: dropdown
@@ -344,7 +345,7 @@ differentiating the table.
 ## Single-precision inputs
 
 For single-precision inputs the residual is limited by the rounding of the
-inputs and outputs, whichever solver runs. The cell below solves the same equation at
+inputs and outputs, except that the table of `Grid` errs ten times more at $e = 0.95$. The cell below solves the same equation at
 `float32` with each solver and measures the residual in double precision.
 
 ```{code-cell} ipython3

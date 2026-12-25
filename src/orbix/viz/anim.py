@@ -53,10 +53,9 @@ def _auto_camera(tracks, n_frames, roll_deg, tilt_deg=55.0, sweep_deg=40.0):
     """A sweep that turns the orbit without changing how big it is drawn.
 
     Sweeping raw azimuth from wherever the axes happened to be pointing
-    changes the projected area of a fixed orbit -- from matplotlib's default
-    camera this orbit's drawn area swings by a factor of six, which a reader
-    reads as a change in the orbit. It is the same failure as an axis that
-    rescales between frames, with a rotation matrix in front of it.
+    changes the projected area of a fixed orbit, which a reader reads as a
+    change in the orbit. It is the same failure as an axis that rescales
+    between frames, with a rotation matrix in front of it.
 
     A camera on a cone about the orbit normal cannot do that: the projected
     area of a planar ellipse is ``pi * a * b * cos(tilt)``, so holding the
@@ -216,8 +215,9 @@ def animate_orbit(
             deliberate: holding the tilt fixed holds the projected area
             ``pi * a * b * cos(tilt)`` fixed, where a plain azimuth sweep
             about z at held elevation changes the tilt and so swings the
-            drawn size -- by 5.7x on the three-planet system in the docs,
-            which a reader misreads as the orbit growing. ``None`` holds
+            drawn size, which a reader misreads as the orbit growing.
+            Several orbits share one cone, about the normal of the plane
+            that fits them best. ``None`` holds
             the camera still. A dict maps any of ``"azim"``, ``"elev"``, ``"roll"``
             to a ``(start_deg, stop_deg)`` pair interpolated linearly
             across the frames, for full control. The head's depth cue

@@ -18,6 +18,7 @@ from orbix.observatory import (
     sun_position_barycentric_AU,
 )
 from orbix.observatory.solar_system import earth_position_ecliptic
+from orbix.testing import FixedObserver
 
 # Barycentric ICRS positions [AU] of the Sun and the Earth at three TDB Julian
 # dates spanning one Jupiter period (2025-01-01, 2030-12-06, 2036-11-09), from
@@ -37,7 +38,7 @@ _EARTH_AU = (
 # 2000-2040 (400 dates) is 2.5e-5 AU: the Vallado elements plus the omitted
 # terrestrial planets. The Sun moves by up to 0.01 AU about the barycentre.
 _SUN_TOL_AU = 4e-5
-# The Vallado Earth is the Earth-Moon barycentre (up to 4.7e-5 AU from the
+# The Vallado Earth is the Earth-Moon barycentre (up to 3.3e-5 AU from the
 # geocentre); its largest error against the reference over 2000-2040 is 1.7e-4 AU.
 _EARTH_TOL_AU = 2.5e-4
 
@@ -120,10 +121,11 @@ def test_precomputed_observer_interpolates_across_epochs():
     assert np.all(np.isnan(np.asarray(table.position_AU(query_epoch, 40.0))))
     moved = dataclasses.replace(table, epoch=query_epoch)
     assert moved.span_d(query_epoch) == (0.0, 40.0)
-    with pytest.raises(ValueError, match="increasing"):
-        PrecomputedObserver(
-            times_d=nodes[::-1], positions_AU=table.positions_AU, epoch=table_epoch
-        )
+    for times in (nodes[::-1], nodes.at[7].set(6.0)):
+        with pytest.raises(ValueError, match="increasing"):
+            PrecomputedObserver(times, table.positions_AU, epoch=table_epoch)
+    with pytest.raises(ValueError, match="at least 4"):
+        PrecomputedObserver(nodes[:3], table.positions_AU[:3], epoch=table_epoch)
     with pytest.raises(ValueError, match="shape"):
         PrecomputedObserver(nodes, table.positions_AU[:, :2], epoch=table_epoch)
     with pytest.raises(ValueError, match="positions_AU must be finite"):
@@ -135,6 +137,23 @@ def test_modified_julian_date_is_not_a_julian_date():
     with pytest.raises(ValueError, match="modified Julian date"):
         GeocentricObserver().position_AU(Epoch(60000.0), 0.0)
     assert np.isfinite(GeocentricObserver().position_AU(Epoch(2400000.5, 6e4), 0.0))[0]
+
+
+class _TenDays(FixedObserver):
+    """An observer that only states the ends of its trajectory."""
+
+    def span_d(self, epoch):
+        return (0.0, 10.0)
+
+
+def test_a_stated_span_covers_only_times_that_all_lie_in_it():
+    """Fails if one covered time is enough, or one end of the span is not read."""
+    with pytest.raises(ValueError, match=r"must have shape \(3,\)"):
+        _TenDays(jnp.zeros((2, 3)))
+    observer = _TenDays(jnp.zeros(3))
+    assert observer.covers(Epoch(2462502.5), jnp.array([0.0, 10.0]))
+    for times in ([5.0, 10.5], [-0.5, 5.0]):
+        assert not observer.covers(Epoch(2462502.5), jnp.array(times))
 
 
 def test_precomputed_observer_covers_exactly_where_the_lookup_is_finite():

@@ -2,8 +2,7 @@
 
 Determines whether a target star is observable based on angular separation
 from bright solar system bodies.  Port of the keepout logic from
-``EXOSIMS.Prototypes.Observatory.keepout``, simplified to Sun + Earth (the
-Moon is dropped as negligible against the L2 geometry; see ``is_observable``).
+``EXOSIMS.Prototypes.Observatory.keepout``, simplified to Sun + Earth.
 """
 
 from __future__ import annotations
@@ -101,7 +100,9 @@ def is_observable(
     ko_earth_min_deg: float = 0.0,
     ko_earth_max_deg: float = 180.0,
 ) -> Array:
-    """Check if a target is observable (outside all keepout zones).
+    """Check if a target is observable (outside the Sun and Earth keepout zones).
+
+    The Moon is not checked. From an L2 halo it is up to 20 degrees from the Earth.
 
     Args:
         obs_pos_eclip: Spacecraft heliocentric ecliptic position (AU), shape ``(3,)``.
@@ -130,7 +131,4 @@ def is_observable(
         earth_angle_deg <= ko_earth_max_deg
     )
 
-    # The Moon is ~0.0026 AU from Earth -- negligible against the L2
-    # geometry, so the Earth check stands in for it. Add explicit lunar
-    # keepout only with a lunar ephemeris and its own angle limits.
     return sun_ok & earth_ok

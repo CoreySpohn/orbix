@@ -268,11 +268,8 @@ $e = 0$ are not exotic: any prior with mass at small eccentricity visits them ne
 ## Inclination has poles too
 
 A face-on orbit has no line of nodes, so $\Omega$ and $\omega$ mean nothing separately, and
-$\mathrm{atanh}(\cos i)$ is infinite at $i = 0$. Here is a face-on orbit named by three
-charts.
-
-The inclination coordinate has the same wall. Here is $\mathrm{atanh}(\cos i)$ near a face-on
-orbit.
+$\mathrm{atanh}(\cos i)$ is infinite at $i = 0$. Here is that coordinate
+near a face-on orbit.
 
 ```{code-cell} ipython3
 i_near = np.linspace(0.02, np.pi / 2, 400)
@@ -426,7 +423,7 @@ print(f"log volume at length {length_two:.2f}: {float(chart.log_volume(doubled)[
 
 The second number is far lower, so the density pulls the length back toward one. Here is the
 log volume as the length of $v$ changes, with the two lengths above marked. The peak sits just
-below one, at about 0.96, because the volume term also carries a power of the length.
+below one, at about 0.97, because the volume term also carries a power of the length.
 
 ```{code-cell} ipython3
 scales = np.linspace(0.3, 3.0, 100)
@@ -490,8 +487,8 @@ others can. At a fixed eccentricity vector and rate, the east and north offsets 
 matrix times the four Thiele-Innes constants $(A, B, F, G)$. These are the classical
 constants, with $A$ and $F$ the north components and $B$ and $G$ the east components, here
 measured from the stored orbit's reference axis $f$ and not from periapsis. Here $G$ is a
-Thiele-Innes constant and not the gravitational constant. Their notation follows
-Green (1985), *Spherical Astronomy*, ch. 17. `ThieleInnesChart` carries them as
+Thiele-Innes constant and not the gravitational constant. Green (1985), *Spherical
+Astronomy*, section 19.3, derives them. `ThieleInnesChart` carries them as
 coordinates, and `sky_design` gives the matrix.
 The orbital rate enters as the logarithm of the mean motion, `ln_n_rad_per_d`, which keeps it positive.
 The printout lists all the coordinate names.

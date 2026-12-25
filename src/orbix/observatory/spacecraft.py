@@ -2,9 +2,6 @@
 
 Bundles an observer (:class:`orbix.observatory.AbstractObserver`) with
 platform-level operational scalars (settling time, keepout limits).
-
-Follows equinox-best-practices Style A: pure field declarations with
-defaults, no custom __init__.
 """
 
 import equinox as eqx
@@ -63,9 +60,8 @@ class Spacecraft(eqx.Module):
 
     Composes an observer trajectory (for example
     :class:`orbix.observatory.L2HaloObserver`) with operational
-    scalars (settling time, keepout limits). All scalar fields have sensible
-    defaults so a bare ``Spacecraft(orbit=orbit)`` constructs a reasonable
-    HWO-like platform.
+    scalars (settling time, keepout limits). The default limits of the solar
+    elongation, 0 and 180 degrees, keep nothing out: set those of your telescope.
 
     Attributes:
         orbit: Observer trajectory of the telescope.

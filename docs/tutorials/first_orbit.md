@@ -184,7 +184,7 @@ for ax in axes[:, 0]:
 
 The {doc}`../explanation/conventions` page draws each angle and defines the sign of each. In
 this tutorial we use the first three, $a$, $e$ and $i$. We set $\Omega$ and $\omega$ to
-zero, which only turns the ellipse on the sky, and $M_0$ to zero, which starts the planet at
+zero, which only turns the orbit, and $M_0$ to zero, which starts the planet at
 periapsis. With $e = 0.0167$, periapsis is too slight to see.
 
 ## Where is the planet over a year?
@@ -236,7 +236,7 @@ print(f"planet: {planet_swing_AU:.3f} AU from the center of mass")
 print(f"star:   {star_swing_AU:.1e} AU, which is {star_swing_AU / dist_pc * 1e6:.2f} microarcsec at 10 pc")
 ```
 
-The star's wobble is the planet's scaled by the mass ratio, a few millionths of an AU and far
+The star's wobble is the planet's scaled by the mass ratio, a few millionths of an AU and
 below a microarcsecond at 10 pc. That is why the observables below take the star as their
 reference by default: they report the planet relative to the star, which is what a telescope
 measures. The wobble would matter for a heavy planet, and for astrometry of the star itself.
@@ -402,8 +402,8 @@ length $r$.
 ### The phase angle through the year
 
 On a circular orbit of inclination $i$, the ratio $z/r$ reaches at most $\sin i$, so
-$\beta$ stays between $90^\circ - i$ and $90^\circ + i$. These are bounds on the angle, not values it
-takes. Here is the angle through the year with the bounds drawn.
+$\beta$ stays between $90^\circ - i$ and $90^\circ + i$. Here is the angle through the year with
+the bounds drawn.
 
 ```{code-cell} ipython3
 phase_deg = jnp.rad2deg(ephemeris.phase_angle_rad(1))

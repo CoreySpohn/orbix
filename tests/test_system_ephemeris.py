@@ -646,6 +646,18 @@ def test_cartesian_chain_against_nbody(request):
     assert np.all(residual[:, 1:] < 0.3)
 
 
+def test_a_system_with_one_part_of_another_shape_is_refused():
+    """Two stars with two planets each. Fails if one part is not compared."""
+    two, three = (
+        jax.tree.map(lambda x, n=n: jnp.stack([x] * n), _system()) for n in (2, 3)
+    )
+    names = "star", "planets", "orbits", "frame"
+    for odd in names:
+        parts = {name: getattr(three if name == odd else two, name) for name in names}
+        with pytest.raises(ValueError, match="System requires"):
+            System(**parts)
+
+
 def test_ephemeris_rejects_distance_history_and_uses_scalar_distance():
     """Truth: one AU at one pc subtends one arcsec; 2e-15 allows conversion.
 

@@ -15,6 +15,8 @@ from orbix.system import (
     EccentricityVectorChart,
     FrameChart,
     FrameOrbit,
+    ThieleInnesChart,
+    disk_to_plane,
     line_of_sight_sheet,
     reflect_line_of_sight,
     sky_block_to_frame,
@@ -492,8 +494,6 @@ def test_thiele_innes_round_trip(sheet):
     allows x64 rank-one completion and quaternion roundoff. The circular
     member pins the eccentricity disk origin without a periapsis angle.
     """
-    from orbix.system import ThieleInnesChart
-
     chart = ThieleInnesChart(sheet=sheet)
     x = jnp.asarray(np.random.default_rng(0).normal(size=(2, 3, 7)))
     x = x.at[0, 0, 1:3].set(0.0)
@@ -540,8 +540,6 @@ def test_thiele_innes_volume(sheet):
     Five seed-0 generic points allow 2e-11 absolute for inverse/determinant
     conditioning, as in the existing chart-volume tests; constants included.
     """
-    from orbix.system import ThieleInnesChart
-
     chart = ThieleInnesChart(sheet=sheet)
     target = ClassicalChart()
 
@@ -606,6 +604,14 @@ def test_fit_linear_map_rank_and_masks():
         one[1], inverse @ inverse.T, rtol=128 * np.finfo(float).eps, atol=0
     )
     np.testing.assert_allclose(one[0] @ coords, xy[0], atol=floor, rtol=0)
+    # Dates within a thousandth of a turn still hold all four constants, only weakly.
+    arc = time / 1000
+    xy_arc = orbit.at(arc)[0][:, :2]
+    weak = fit(orbit, arc, xy_arc[:, 0], xy_arc[:, 1], errors)
+    assert weak[3] == 4
+    np.testing.assert_allclose(
+        weak[0], orbit.plane_basis()[:2], atol=1e4 * floor, rtol=0
+    )
     none = fit(orbit, time, xy[:, 0], xy[:, 1], errors, mask=jnp.zeros(8, dtype=bool))
     for value in none:
         np.testing.assert_array_equal(value, np.zeros_like(value))
@@ -656,7 +662,7 @@ def test_disk_map_round_trip():
     and a division. The radius at u=1000 differs analytically from one by
     less than 1/(2 |u|^2), plus six roundings at unit scale.
     """
-    from orbix.system import disk_to_plane, plane_to_disk
+    from orbix.system import plane_to_disk
 
     u = jnp.asarray(np.random.default_rng(0).normal(size=(5, 2)) * 3.0)
     u = u.at[0].set(0.0)
@@ -674,7 +680,7 @@ def test_periapsis_chart_shape():
     An orbit built from the shape passes through periapsis at tp: the chart
     orbit's mean anomaly at the epoch is n*(epoch - tp), and e is recovered.
     """
-    from orbix.system import ThieleInnesChart, disk_to_plane, periapsis_chart_shape
+    from orbix.system import periapsis_chart_shape
 
     T, e, tp, epoch = 400.0, 0.3, 120.0, 50.0
     ln_n, ex, ey = periapsis_chart_shape(T, e, tp, epoch)
@@ -712,12 +718,7 @@ def test_line_of_sight_sheet(sheet):
     float32 reflected track must match its float64 reference to this bound and
     the discrete sheet must match exactly.
     """
-    from orbix.system import (
-        ThieleInnesChart,
-        frame_to_sky_block,
-        line_of_sight_sheet,
-        reflect_line_of_sight,
-    )
+    from orbix.system import frame_to_sky_block
 
     x = jnp.asarray(np.random.default_rng(0).normal(size=(6, 7)))
     chart = ThieleInnesChart(sheet=sheet)
@@ -814,8 +815,12 @@ def test_sheet_pivot_near_a_tie(compiled):
     assert read(FrameOrbit(1.0, 1.0, 0.0, 0.0, quat, 0.0)) == -1
 
 
-def test_cartesian_excludes_radial_states():
-    """Fails if an undefined orbital plane reaches the density or its slope."""
+def test_coordinates_without_an_orbit_are_excluded():
+    """Fails if an undefined orbital plane reaches the density or its slope.
+
+    One vanishing component is no reason: every orbit in a coordinate plane, or with
+    its node to the north, has one.
+    """
     chart = CartesianChart()
     x = jnp.array(
         [
@@ -830,3 +835,75 @@ def test_cartesian_excludes_radial_states():
     np.testing.assert_array_equal(safe[-1], x[-1])
     orbit = chart.to_orbit(safe, mu_AU3_per_d2=1.0)
     assert jnp.all((orbit.e > 0) & (orbit.e < 1))
+    constants = jnp.array([[0.0, 1.0, 1.0, 0.0], [0.0, 0.0, 0.0, 0.0]])
+    x = jnp.concatenate([jnp.zeros((2, 3)), constants], axis=-1)
+    safe, excluded = ThieleInnesChart().exclude(x)
+    np.testing.assert_array_equal(excluded, [False, True])
+    np.testing.assert_array_equal(safe[0], x[0])
+    with pytest.raises(ValueError, match="sheet"):
+        ThieleInnesChart(sheet=0)
+
+
+@pytest.mark.parametrize("gauge_sd", [0.1, 1.0, None])
+def test_the_gauge_is_a_density_that_its_draws_follow(gauge_sd):
+    """The length of the quaternion is free, and has a law of its own.
+
+    Truth: the density of the chart along the length, summed over the sphere of
+    directions (2 pi^2 r^3) by the trapezoid rule on 40000 steps. Fails if the
+    density does not sum to one, so that an evidence is off by a constant, or if the
+    draws follow another law. 500 random lengths: 0.13 is over four standard errors
+    of their mean, and the next chi law lies 0.28 away.
+    """
+    chart = FrameChart(gauge_sd=gauge_sd)
+    orbit = chart.to_orbit(jnp.zeros(7).at[3].set(1.0), mu_AU3_per_d2=1.0)
+    radius = np.linspace(1e-6, 12.0, 40001)
+    x = jnp.zeros((radius.size, 7)).at[:, 3].set(radius)
+    density = 2 * np.pi**2 * radius**3 * np.exp(chart.log_volume(x))
+    steps = np.diff(radius) * (density[1:] + density[:-1]) / 2
+    below = np.concatenate([[0.0], np.cumsum(steps)])
+    assert below[-1] == pytest.approx(1.0, abs=1e-6)
+    share = np.array([0.001, 0.2, 0.5, 0.9])
+    c = jnp.stack([jnp.asarray(share), jnp.array([0.2, 0.7, 0.2, 0.7])], axis=-1)
+    signed = jax.vmap(chart.unit_coordinates, (0, None))(c, orbit)[:, 3]
+    np.testing.assert_array_equal(np.sign(signed), [1, -1, 1, -1])
+    got = np.interp(abs(signed), radius, below)
+    np.testing.assert_allclose(got, share, rtol=0, atol=1e-6)
+    keys = jax.random.split(jax.random.key(0), 500)
+    drawn = jax.vmap(chart.sample_coordinates, (0, None))(keys, orbit)[:, 3]
+    assert abs(np.mean(np.sign(drawn))) < 0.2
+    mean = np.sum(steps * (radius[1:] + radius[:-1]) / 2)
+    assert abs(np.mean(np.abs(drawn)) - mean) < 0.13
+
+
+@pytest.mark.parametrize(
+    "chart", [ClassicalChart(), EccentricityVectorChart(), ThieleInnesChart()]
+)
+def test_bounds_on_size_and_eccentricity(chart):
+    """Free coordinates map into the bounds and back, and state the volume of the map.
+
+    Truth: the automatic Jacobian. Fails if a bound or its volume is left out, or if
+    a value beyond a bound is moved to it without the NaN that is promised.
+    """
+    disk = chart.eccentricity_coordinate == "disk"
+    support = {"ln_size": (-1.0, 2.0), "e": (0.0 if disk else 0.1, 0.6)}
+    y = jnp.asarray(np.random.default_rng(0).normal(size=(5, chart.n_coords)))
+
+    def inside(y):
+        return chart.constrain(y, support)
+
+    x, log_jac = jax.vmap(inside)(y)
+    slopes = jax.vmap(jax.jacfwd(lambda y: inside(y)[0]))(y)
+    np.testing.assert_allclose(log_jac, np.linalg.slogdet(slopes)[1], atol=1e-11)
+    e = chart.to_orbit(x, mu_AU3_per_d2=1.0).e
+    assert np.all((e > support["e"][0]) & (e < 0.6) & (x[:, 0] > -1) & (x[:, 0] < 2))
+    np.testing.assert_allclose(chart.unconstrain(x, support), y, atol=1e-10)
+
+    def start(size, e):
+        shape = disk_to_plane(jnp.array([e, 0.0])) if disk else jnp.log(e / (1 - e))
+        point = x[0].at[0].set(size)
+        point = point.at[1 : 3 if disk else 2].set(shape)
+        return chart.unconstrain(point, support)
+
+    assert np.isfinite(start(2.0, 0.6)).all() and np.isfinite(start(-1.0, 0.3)).all()
+    for size, e in ((2.001, 0.3), (-1.001, 0.3), (0.0, 0.601)):
+        assert np.isnan(start(size, e)).all()

@@ -465,7 +465,7 @@ ax.set_xlabel("Position along $f$ [AU]")
 ax.set_ylabel("Position along $g$ [AU]")
 ```
 
-The purple arrow runs from the star to periapsis, and its components along $f$ and $g$ are
+The purple arrow runs from the star toward periapsis, and its components along $f$ and $g$ are
 the stored numbers `ex` and `ey`. Periapsis is at distance $a(1 - e)$ from the star and apoapsis
 at $a(1 + e)$, and the center of the ellipse lies a distance $ae$ from the star on the opposite side
 from periapsis. The arrow is drawn at length $ae$ so that it shares the axes with the orbit.
@@ -548,7 +548,7 @@ $$
 $$
 
 where $t_0$ is `epoch_d`. The equation says that after one period $\lambda$ has advanced a
-full turn, and that the planet is at the mean position of the figure above when $\lambda = 0$.
+full turn, and that the mean position is the one of the figure above when $\lambda = 0$.
 The eccentric longitude $F$ follows from Kepler's equation of the {doc}`kepler_solvers` page,
 which `orbix.kepler.kepler` solves for $\sin F$ and $\cos F$. We take $t = 250$ d.
 
@@ -775,8 +775,8 @@ and a quaternion were chosen, in the places where the classical angles fail.
 ### Why a vector for the eccentricity
 
 Step 4 stored the eccentricity as a vector. Let's see why that is better than the pair
-$(e, \omega)$, the length and the angle of periapsis. On a circular orbit, $e = 0$, and every $\omega$ gives the same orbit, because
-a circle has no periapsis to point at.
+$(e, \omega)$, the length and the angle of periapsis. On a circular orbit, $e = 0$, and only the sum $\omega + M_0$
+places the planet, because a circle has no periapsis to point at.
 
 ```{code-cell} ipython3
 for w in (0.5, 2.0):
@@ -897,7 +897,7 @@ for name, key, given in (("W", "W_rad", "W_deg"), ("w", "w_rad", "w_deg"), ("M0"
 print(f"e   given {elements['e']:6.4f}       read back {float(back['e']):6.4f}")
 ```
 
-An angle of zero may come back as $2\pi$ or $-0$, since the angles are only defined modulo
+An angle of zero may come back just below $2\pi$, since the angles are only defined modulo
 a turn.
 
 `from_cartesian` and `to_cartesian` do the same for a position and velocity at the epoch,

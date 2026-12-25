@@ -332,6 +332,7 @@ def test_plot_orbit_shows_the_nodes_that_exist():
 
 def test_plot_orbit_marks_smoke_and_errors():
     """Marks draw on the orbit door and raise clearly everywhere else."""
+    from orbix.system import Body, SkyFrame, System
     from orbix.viz import plot_orbit
 
     result = plot_orbit(
@@ -342,8 +343,12 @@ def test_plot_orbit_marks_smoke_and_errors():
     assert len(result.artists["scatter"]) == 4
     assert len(result.artists["lines"]) == 2
 
-    with pytest.raises(ValueError, match="elements"):
-        plot_orbit(np.zeros((10, 3)), marks={"periapsis"})
+    # Beside a planet with a mass the path of another one is no ellipse.
+    pair = System(Body(1.0), Body([0.0, 0.01]), _orbit(2), SkyFrame(10.0))
+    for pathless in (dict(orbit_or_xyz=np.zeros((10, 3))),
+                     dict(orbit_or_xyz=pair, time_d=TIME_D)):  # fmt: skip
+        with pytest.raises(ValueError, match="elements"):
+            plot_orbit(**pathless, marks={"periapsis"})
     with pytest.raises(ValueError, match="unknown marks"):
         plot_orbit(_orbit(), time_d=TIME_D, marks={"apoapsis"})
 

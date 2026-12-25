@@ -100,6 +100,19 @@ def test_n0_short_way_recovers_velocities():
     )
 
 
+def test_a_fast_transfer_past_the_star_recovers_its_velocities():
+    """Fails if the series at the parabola is used far from it.
+
+    The transfer passes periapsis on an orbit of eccentricity 0.8. The terms that the
+    series leaves out are 1e-7 of the time there.
+    """
+    transfer = _two_epoch_fixture(dM=0.1514, e=0.8, M1=-0.0757)
+    r1, v1, r2, v2, tof, long_way = transfer
+    *found, valid = lambert_solve(r1, r2, tof, MU, 0, long_way)
+    assert bool(valid)
+    np.testing.assert_allclose(found, [v1, v2], rtol=0, atol=1e-11)
+
+
 def test_n0_long_way_recovers_velocities():
     """A single-rev long-way (sweep > pi) transfer recovers both velocities.
 
