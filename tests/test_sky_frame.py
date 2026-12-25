@@ -68,10 +68,12 @@ def test_proper_motion_pair_and_shape():
     assert SkyFrame(10.0).pm_east_mas_per_yr is None
     with pytest.raises(ValueError, match="together"):
         SkyFrame(10.0, pm_east_mas_per_yr=1.0)
-    with pytest.raises(ValueError, match="shape of dist_pc"):
-        SkyFrame(
-            jnp.ones(3), pm_east_mas_per_yr=jnp.ones(2), pm_north_mas_per_yr=jnp.ones(2)
+    for east, north in ((2, 3), (3, 2)):
+        motion = dict(
+            pm_east_mas_per_yr=jnp.ones(east), pm_north_mas_per_yr=jnp.ones(north)
         )
+        with pytest.raises(ValueError, match="shape of dist_pc"):
+            SkyFrame(jnp.ones(3), **motion)
 
 
 def test_parallax_mas_is_inverse_distance():

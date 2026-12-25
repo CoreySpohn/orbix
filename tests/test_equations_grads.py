@@ -186,6 +186,22 @@ def test_near_parabolic_semimajor_axis(precision):
 
     a = solve(r, v, 1.0 + 64 * eps(precision))[0]
     assert jnp.isfinite(a) and a > 0.0
+    # The eccentricity is exactly one here, and a parabola has no mean anomaly.
+    escape = solve(jnp.array([1.0, 0.0, 0.0]), jnp.array([0.0, 2.0, 0.0]), 2.0)
+    assert escape[1] == 1.0 and jnp.isnan(escape[5])
+
+
+def test_a_small_inclination_keeps_its_node():
+    """Fails if a plane tilted by 1e-4 rad counts as the plane of the sky.
+
+    The node of the tilt is known to about 1e-16 / 1e-4.
+    """
+    orbit = FrameOrbit.from_classical(1.0, 0.3, 1e-4, 2.0, 0.5, 1.0, mu_AU3_per_d2=1.0)
+    _, _, inclination, node, periapsis, _ = state_vector_to_keplerian(
+        *orbit.to_cartesian(), 1.0
+    )
+    np.testing.assert_allclose(inclination, 1e-4, rtol=1e-9)
+    np.testing.assert_allclose([node, periapsis], [2.0, 0.5], rtol=1e-9)
 
 
 def test_elements_state_round_trip_degenerate_grid():
