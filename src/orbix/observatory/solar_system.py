@@ -7,6 +7,9 @@ positions and the Sun's longitude take a static ``Epoch`` and ``time_d``, days
 from that epoch.  The element polynomials are re-expanded about the epoch on the
 host in float64, so traced code only ever sees times of the order of the
 observation span and float32 keeps its resolution.
+The elements are mean ones, without the pull of the planets on each other: Uranus
+and Neptune stand 0.3 AU from the ephemeris of Simon et al. (1994) between 2000 and
+2040, Saturn up to 0.03 AU, Jupiter 0.008 AU and the Earth less than 0.0002 AU.
 This module holds the one equatorial-to-ecliptic rotation, a fixed J2000
 rotation, shared by the keepout, observatory and pointing geometry.
 
