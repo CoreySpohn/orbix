@@ -34,6 +34,7 @@ from jaxtyping import Array, ArrayLike
 from orbix.kepler import kepler
 
 _DAYS_PER_CENTURY = years_to_days(100.0)
+_FAR = 5.0  # tol: physical, centuries from J2000 beyond which a date is a mistake
 
 
 # ---------------------------------------------------------------------------
@@ -245,8 +246,16 @@ def _epoch_coefficients(body: str, epoch: Epoch) -> np.ndarray:
 
     Returns:
         Read-only float64 array of shape ``(6, NCOEFF)``, rows a, e, I, O, w, lM.
+
+    Raises:
+        ValueError: If the epoch lies in no year that a telescope sees.
     """
     t0 = epoch.days_between(Epoch(J2000_JD, scale=epoch.scale)) / _DAYS_PER_CENTURY
+    if abs(t0) > _FAR:
+        raise ValueError(
+            f"{epoch} lies {abs(t0):.0f} centuries from the year 2000. A scene needs "
+            "its epoch, Epoch(jd), or Epoch(2400000.5, mjd) of a modified Julian date"
+        )
     raw = _EPHEM[body]
     shifted = np.zeros_like(raw)
     for k in range(_NCOEFF):

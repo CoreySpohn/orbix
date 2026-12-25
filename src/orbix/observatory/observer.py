@@ -26,7 +26,7 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 from hwoutils.epoch import Epoch
-from hwoutils.leaves import as_float_leaf, is_concrete, is_traced
+from hwoutils.leaves import as_float_leaf, is_concrete, is_traced, require_range
 from hwoutils.precision import like
 from jaxtyping import Array, ArrayLike
 
@@ -226,8 +226,8 @@ class PrecomputedObserver(AbstractObserver):
 
         Raises:
             ValueError: If ``times_d`` is not one-dimensional with at least 4
-                samples, ``positions_AU`` is not ``(n, 3)``, or concrete times do
-                not increase.
+                samples, ``positions_AU`` is not ``(n, 3)`` and finite, or concrete
+                times do not increase.
         """
         if self.times_d.ndim != 1 or self.times_d.shape[0] < 4:
             raise ValueError("times_d must be one-dimensional with at least 4 samples")
@@ -238,6 +238,7 @@ class PrecomputedObserver(AbstractObserver):
             )
         if not is_traced(self.times_d) and not np.all(np.diff(self.times_d) > 0):
             raise ValueError("times_d must be strictly increasing")
+        require_range("positions_AU", self.positions_AU)
 
     def _table_time(self, epoch: Epoch, time_d: ArrayLike) -> Array:
         """Table time of ``time_d`` days from ``epoch``, the epoch shift on the host."""

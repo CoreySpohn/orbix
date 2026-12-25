@@ -64,6 +64,14 @@ def test_spacecraft_unqualified_keepout_names_refused(old):
     assert not hasattr(sc, old)
 
 
+def test_impossible_keepouts_are_refused():
+    """Fails if turned or undefined limits hide every star without a word."""
+    orbit = L2HaloObserver.from_default()
+    for low, high in ((150.0, 45.0), (float("nan"), 180.0), (0.0, 1800.0)):
+        with pytest.raises(ValueError, match="sun_keepout"):
+            Spacecraft(orbit, sun_keepout_min_deg=low, sun_keepout_max_deg=high)
+
+
 def test_spacecraft_custom_fields():
     """Scalar fields accept overrides via keyword arguments."""
     orbit = L2HaloObserver.from_default()

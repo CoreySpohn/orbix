@@ -11,7 +11,7 @@ import equinox as eqx
 import jax
 import jax.numpy as jnp
 from hwoutils.epoch import Epoch
-from hwoutils.leaves import as_float_leaf, is_concrete, is_traced
+from hwoutils.leaves import as_float_leaf, is_concrete, is_traced, require_range
 from hwoutils.precision import like, promoted_dtype
 from jaxtyping import Array, ArrayLike
 
@@ -78,6 +78,20 @@ class Spacecraft(eqx.Module):
     settling_time_d: Array = eqx.field(default=1.0, converter=as_float_leaf)
     sun_keepout_min_deg: Array = eqx.field(default=0.0, converter=as_float_leaf)
     sun_keepout_max_deg: Array = eqx.field(default=180.0, converter=as_float_leaf)
+
+    def __check_init__(self):
+        """Refuse limits between which no star is ever visible.
+
+        Raises:
+            ValueError: If a limit lies outside of 0 to 180 degrees, the least
+                exceeds the greatest, or the settling time is negative.
+        """
+        low, high = self.sun_keepout_min_deg, self.sun_keepout_max_deg
+        require_range("sun_keepout_min_deg", low, 0.0, 180.0)
+        require_range("sun_keepout_max_deg", high, 0.0, 180.0)
+        require_range("settling_time_d", self.settling_time_d, 0.0)
+        if is_concrete((low, high)) and jnp.any(low > high):
+            raise ValueError("sun_keepout_min_deg exceeds sun_keepout_max_deg")
 
     def _orbit_leaves(self) -> list:
         """Floating leaves of the orbit, which set the working precision."""

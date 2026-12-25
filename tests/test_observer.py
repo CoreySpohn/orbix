@@ -126,6 +126,15 @@ def test_precomputed_observer_interpolates_across_epochs():
         )
     with pytest.raises(ValueError, match="shape"):
         PrecomputedObserver(nodes, table.positions_AU[:, :2], epoch=table_epoch)
+    with pytest.raises(ValueError, match="positions_AU must be finite"):
+        PrecomputedObserver(nodes, table.positions_AU * jnp.nan, epoch=table_epoch)
+
+
+def test_modified_julian_date_is_not_a_julian_date():
+    """Fails if an epoch 2300 years ago gives the Earth a place without a word."""
+    with pytest.raises(ValueError, match="modified Julian date"):
+        GeocentricObserver().position_AU(Epoch(60000.0), 0.0)
+    assert np.isfinite(GeocentricObserver().position_AU(Epoch(2400000.5, 6e4), 0.0))[0]
 
 
 def test_precomputed_observer_covers_exactly_where_the_lookup_is_finite():
