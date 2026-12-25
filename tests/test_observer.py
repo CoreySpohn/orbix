@@ -139,6 +139,8 @@ class _TenDays(FixedObserver):
 
 def test_a_stated_span_covers_only_times_that_all_lie_in_it():
     """Fails if one covered time is enough, or one end of the span is not read."""
+    with pytest.raises(ValueError, match=r"must have shape \(3,\)"):
+        _TenDays(jnp.zeros((2, 3)))
     observer = _TenDays(jnp.zeros(3))
     assert observer.covers(Epoch(2462502.5), jnp.array([0.0, 10.0]))
     for times in ([5.0, 10.5], [-0.5, 5.0]):

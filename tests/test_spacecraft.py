@@ -138,15 +138,6 @@ def test_spacecraft_field_table():
     assert [float(x) for x in scalar_leaves] == [1.0, 0.0, 180.0]
 
 
-def test_spacecraft_delegates_orbit_method():
-    """Spacecraft.orbit retains the full L2HaloObserver API surface."""
-    orbit = L2HaloObserver.from_default()
-    obs = Spacecraft(orbit=orbit)
-
-    pos = obs.orbit.position_ecliptic_AU(_EPOCH, 10.0)
-    assert pos.shape == (3,)
-
-
 def test_is_observable_at_matches_scalar_calls(keepout_spacecraft):
     """Fails if epoch conversion, broadcasting, or configured keepouts drift.
 

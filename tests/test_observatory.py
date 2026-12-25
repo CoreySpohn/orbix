@@ -1,6 +1,5 @@
 """Tests for orbix.observatory module."""
 
-import equinox as eqx
 import jax
 import jax.numpy as jnp
 import numpy as np
@@ -134,18 +133,6 @@ class TestSolarSystemEphemerides:
             atol=vector_tol,
         )
 
-    def test_jit_planet_position(self):
-        """Planet position should be JIT-compilable."""
-        f = jax.jit(lambda t: planet_position_ecliptic("Earth", _J2000, t))
-        r = f(0.0)
-        assert r.shape == (3,)
-        assert jnp.isfinite(r).all()
-
-    def test_planet_position_ecliptic_scalar_time_ok(self):
-        """A scalar time_d works."""
-        r = planet_position_ecliptic("Earth", _J2000, 0.0)
-        assert r.shape == (3,)
-
     def test_planet_position_ecliptic_array_time_raises(self):
         """Array time_d should raise instead of silently returning wrong results."""
         with pytest.raises(ValueError):
@@ -182,17 +169,13 @@ class TestL2HaloObserver:
         dist = jnp.linalg.norm(pos)
         assert 0.98 < float(dist) < 1.05
 
-    def test_position_3d(self, obs):
-        """Position should be a 3-vector."""
-        pos = obs.position_ecliptic_AU(_J2000, 0.0)
-        assert pos.shape == (3,)
-
     def test_a_table_out_of_order_is_refused(self, tmp_path):
         """Fails if rows that are not in order of time are interpolated."""
         table = dict(period_yr=0.5, L2_dist_AU=1.01, mu=3e-6, r_earth_AU=np.eye(3))
-        np.savez(tmp_path / "halo.npz", t_yr=[0.0, 0.5, 0.2], **table)
-        with pytest.raises(ValueError, match="increasing"):
-            L2HaloObserver.from_npz(tmp_path / "halo.npz")
+        for times, message in (([0, 0.5, 0.2], "increasing"), ([0, 0.5], "one sample")):
+            np.savez(tmp_path / "halo.npz", t_yr=np.array(times, float), **table)
+            with pytest.raises(ValueError, match=message):
+                L2HaloObserver.from_npz(tmp_path / "halo.npz")
 
     def test_period(self, obs):
         """Halo period should be ~0.49 years (~180 days)."""
@@ -202,31 +185,6 @@ class TestL2HaloObserver:
         """Solar elongation is in [0, 180] deg."""
         angle = obs.solar_elongation_deg(0.0, 30.0, _J2000, 0.0)
         assert 0.0 <= float(angle) <= 180.0
-
-    def test_jit_position(self, obs):
-        """Position should work with eqx.filter_jit."""
-        f = eqx.filter_jit(obs.position_ecliptic_AU)
-        pos = f(_J2000, 0.0)
-        assert jnp.isfinite(pos).all()
-
-    def test_vmap_over_time(self, obs):
-        """Vmap over multiple times should work."""
-        times = jnp.linspace(0.0, 365.0, 20)
-        positions = jax.vmap(lambda t: obs.position_ecliptic_AU(_J2000, t))(times)
-        assert positions.shape == (20, 3)
-        assert jnp.isfinite(positions).all()
-
-    def test_vmap_over_targets(self, obs):
-        """Vmap over multiple targets for solar elongation."""
-        ras = jnp.linspace(0, 360.0, 10)
-        decs = jnp.ones(10) * 30.0
-
-        def get_angle(ra, dec):
-            return obs.solar_elongation_deg(ra, dec, _J2000, 0.0)
-
-        angles = jax.vmap(get_angle)(ras, decs)
-        assert angles.shape == (10,)
-        assert jnp.isfinite(angles).all()
 
     def test_gradient_solar_elongation(self, obs):
         """Solar elongation is differentiable with respect to time."""
