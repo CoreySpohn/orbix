@@ -28,6 +28,7 @@ import numpy as np
 from hwoutils.constants import J2000_JD, deg2arcsec, two_pi
 from hwoutils.conversions import years_to_days
 from hwoutils.epoch import Epoch
+from hwoutils.leaves import require_range
 from hwoutils.precision import like, promoted_dtype
 from jaxtyping import Array, ArrayLike
 
@@ -98,7 +99,13 @@ def equatorial_to_ecliptic_deg(ra_deg: ArrayLike, dec_deg: ArrayLike) -> tuple:
     Returns:
         ``(longitude_deg, latitude_deg)`` with longitude in [0, 360) and
         latitude in [-90, 90].
+
+    Raises:
+        ValueError: If a known right ascension is not finite, or a declination lies
+            beyond a pole.
     """
+    require_range("ra_deg", ra_deg)
+    require_range("dec_deg", dec_deg, -90.0, 90.0)
     dtype = promoted_dtype(ra_deg, dec_deg)
     ra, dec = jnp.broadcast_arrays(
         jnp.radians(jnp.asarray(ra_deg, dtype=dtype)),

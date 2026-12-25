@@ -207,6 +207,12 @@ class TestL2HaloObserver:
         with pytest.raises(ValueError, match="one target"):
             obs.solar_elongation_deg(jnp.zeros(3), jnp.full(3, 30.0), _J2000, 0.0)
 
+    @pytest.mark.parametrize(("ra", "dec"), [(jnp.nan, 30.0), (0.0, 95.0)])
+    def test_a_target_nowhere_on_the_sky_is_refused(self, obs, ra, dec):
+        """Fails if NaN is never visible, or 95 degrees north the other side at 85."""
+        with pytest.raises(ValueError, match="_deg must be finite and in"):
+            obs.solar_elongation_deg(ra, dec, _J2000, 0.0)
+
     def test_jit_position(self, obs):
         """Position should work with eqx.filter_jit."""
         f = eqx.filter_jit(obs.position_ecliptic_AU)
