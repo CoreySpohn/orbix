@@ -448,8 +448,9 @@ def test_per_path_arguments_must_match_the_track_count():
     tracks = np.concatenate([_circle(4), _circle(4, radius=0.5)])
     with pytest.raises(ValueError, match="source_ids has 3"):
         prepare_sky_track(tracks, time_d=np.arange(4.0), source_ids=("a", "b", "c"))
-    with pytest.raises(ValueError, match="weights has 1"):
-        prepare_sky_track(tracks, time_d=np.arange(4.0), weights=[1.0])
+    for count in (1, 3):
+        with pytest.raises(ValueError, match=f"weights has {count}"):
+            prepare_sky_track(tracks, time_d=np.arange(4.0), weights=[1.0] * count)
     with pytest.raises(ValueError, match="weight"):
         prepare_sky_track(tracks, time_d=np.arange(4.0), weights=[1.0, -1.0])
 

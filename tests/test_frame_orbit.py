@@ -227,8 +227,12 @@ def test_long_baseline(precision):
 
 def test_shape_validation():
     """Fails if inconsistent state batches are accepted; exact structural checks."""
-    with pytest.raises(ValueError, match="batch shape"):
-        FrameOrbit(jnp.ones(2), 1.0, 0.0, 0.0, jnp.ones(4), 0.0)
+    good = [jnp.ones(2), jnp.ones(2), jnp.zeros(2), jnp.zeros(2)]
+    good += [jnp.ones((2, 4)), jnp.zeros(2)]
+    for scalar in (1, 2, 3, 5):
+        fields = [x[0] if i == scalar else x for i, x in enumerate(good)]
+        with pytest.raises(ValueError, match="batch shape"):
+            FrameOrbit(*fields)
     with pytest.raises(ValueError, match="quat"):
         FrameOrbit(1.0, 1.0, 0.0, 0.0, jnp.ones(3), 0.0)
     with pytest.raises(ValueError, match="Cartesian"):
