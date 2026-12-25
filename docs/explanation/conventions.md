@@ -630,8 +630,8 @@ observer = L2HaloObserver.from_default()
 print("distance from the Sun [AU]:", float(jnp.linalg.norm(observer.position_ecliptic_AU(frame.epoch, time_d=91.0))))
 ```
 
-The distance is slightly more than one AU, as it should be for a spacecraft at the second
-Lagrange point. {doc}`../how-to/observatory` uses both frames.
+The distance is slightly more than one AU, because the second Lagrange point is 0.01 AU
+farther from the Sun than the Earth is. {doc}`../how-to/observatory` uses both frames.
 
 ## Phase angle and separation
 

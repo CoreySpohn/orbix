@@ -3,8 +3,7 @@
 Given two position vectors and the time of flight between them, solve for
 the terminal velocities of the connecting Keplerian orbit. This is the
 classical Lambert *boundary-value* problem (Lancaster & Blanchard 1969;
-Battin 1999, ch. 7; Izzo 2015), distinct from the Lambertian scattering
-phase function in ``orbix.equations.phase``.
+Battin 1999, ch. 7; Izzo 2015).
 
 The transfer is parameterized by ``x = cos(alpha/2)`` on the open interval
 ``(-1, 1)``, where ``alpha`` is the Lagrange angle: the semi-major axis is

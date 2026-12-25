@@ -207,7 +207,8 @@ All three solvers are strategies for the value of the root, with one interface:
 - `Markley` is a closed-form starting guess followed by one high-order correction, with no
   lookup table and no loop.
 - `Halley` runs a fixed number of Halley iterations, `steps=6` by default.
-- `Grid` interpolates a precomputed table in $(M, e)$ with `n_e` by `n_M` nodes.
+- `Grid` interpolates a precomputed table in $(M, e)$, with `n_M` nodes in a turn and `n_e`
+  in eccentricity.
 
 We run in double precision, enabled at the top of the page with
 `jax.config.update("jax_enable_x64", True)`, because the residuals below are far under the
@@ -286,8 +287,8 @@ $$
 $$
 
 evaluated at the solver's own value of $F$. The solver is closed over and never
-differentiated. The denominator stays near $1 - e$, which is positive for every bound orbit, so the rule is
-regular at circular orbits as well.
+differentiated. The denominator is $1 - e\cos E$. It is never below $1 - e$, which is positive for every
+bound orbit, so the rule is regular everywhere, at circular orbits as well.
 
 ```{admonition} Where the rule comes from
 :class: dropdown

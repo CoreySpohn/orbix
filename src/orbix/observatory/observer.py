@@ -171,8 +171,8 @@ class GeocentricObserver(AbstractObserver):
     """An observer at the Earth of the Vallado ephemeris.
 
     The explicit choice for ground-based or Earth-orbit data. The Vallado elements
-    describe the Earth-Moon barycentre, up to 4.7e-5 AU from the geocentre (about
-    5 microarcsec of parallax at 10 pc). They are heliocentric; the barycentric
+    describe the Earth-Moon barycentre, up to 3.3e-5 AU from the geocentre (about
+    3 microarcsec of parallax at 10 pc). They are heliocentric; the barycentric
     offset of the Sun (:func:`orbix.observatory.sun_position_barycentric_AU`) is added.
     No time-scale conversion is made: a UTC time read as TDB is about 69 s off,
     about 1.4e-5 AU along the orbit.

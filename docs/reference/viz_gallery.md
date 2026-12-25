@@ -194,10 +194,8 @@ east to the left and north up, matching the sky panel.
 `plot_orbit` draws star-centric orbits in AU, one colour per body from a shared
 `SourceStyles`. `marks` adds the exact periapsis as a diamond in each planet's colour. Set the
 camera before calling, because the depth cue on a still is baked from the camera at call time,
-which is why the 3D axes are made by hand. The default 3D view sits 79 degrees off an orbit
-normal like this one and squashes an ellipse to a fifth of its width, while `elev=42, azim=-130`
-is open enough to read. The how-to {doc}`../how-to/plot_orbits` draws this figure beside the
-same system on the sky.
+which is why the 3D axes are made by hand. The how-to {doc}`../how-to/plot_orbits` draws this
+figure beside the same system on the sky.
 
 ```{code-cell} ipython3
 import matplotlib.pyplot as plt
@@ -242,7 +240,7 @@ heads alone.
 `rotate` controls the camera sweep. A dict of `(start_deg, stop_deg)` pairs gives manual
 control, and any axis left out is held, so the call below sweeps azimuth alone with the
 elevation pinned. `rotate="auto"` instead travels a cone about the orbit normal at fixed
-tilt, which holds the drawn size exactly but moves azimuth and elevation together, and
+tilt, which holds the drawn size of one orbit exactly but moves azimuth and elevation together, and
 `None` holds the camera still.
 
 The sweep window matters: a window that changes the tilt to the orbit normal changes the drawn
@@ -360,8 +358,8 @@ alias families each get a color. That panel passes `profile=None` to keep the ca
 and the other panels pass a profile with one color. East increases to the left in every
 panel, because the view fixes the direction.
 
-Next, `plot_orbit` on the same system. With no `style` it draws a dashed gray path with
-markers in the text color, and `style=` gives a source its own solid color instead:
+Next, `plot_orbit` on the same system. The path is dashed, and solid where it is nearer to
+the camera. It has the text color, or that of a source through `style=`:
 
 ```{code-cell} ipython3
 fig, axes = plt.subplots(
@@ -372,7 +370,7 @@ fig, axes = plt.subplots(
     subplot_kw={"projection": "3d"},
 )
 orbit_variants = [
-    ("star-chart default", {}),
+    ("default", {}),
     ("style=", {"style": styles["planet b"]}),
     (
         "marks={'periapsis', 'nodes'}",

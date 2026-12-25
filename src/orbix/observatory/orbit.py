@@ -106,7 +106,7 @@ class L2HaloObserver(AbstractObserver):
     _mu: float = eqx.field(static=True)  # mass ratio
     # reference equinox, a date on whatever scale the query epoch carries
     _equinox: Epoch = eqx.field(static=True)
-    _halo_start_yr: float = eqx.field(static=True)  # halo offset at day zero (yr)
+    _halo_start_yr: float = eqx.field(static=True)  # halo offset at the equinox (yr)
 
     @classmethod
     def from_default(
@@ -118,7 +118,7 @@ class L2HaloObserver(AbstractObserver):
 
         Args:
             equinox_mjd: Reference equinox epoch in MJD.
-            halo_start_day: Offset into halo orbit at mission start (days).
+            halo_start_day: Offset into the halo orbit at the equinox (days).
 
         Returns:
             Configured L2HaloObserver instance.
@@ -137,7 +137,7 @@ class L2HaloObserver(AbstractObserver):
         Args:
             npz_path: Path to .npz file with halo orbit data.
             equinox_mjd: Reference equinox epoch in MJD.
-            halo_start_day: Offset into halo orbit at mission start (days).
+            halo_start_day: Offset into the halo orbit at the equinox (days).
 
         Returns:
             Configured L2HaloObserver instance.

@@ -322,10 +322,9 @@ def plot_orbit(
             None uses the input object's default.
         ax: A ``projection="3d"`` axes to draw into. None creates one.
         style: A color, or a ``SourceStyles`` entry (which also sets the
-            track marker), applied to every track: solid path and markers
-            in that color. None gives the star-chart default -- markers in
-            the mode's text color (white dots on a dark background) over
-            a transparent dashed gray path.
+            track marker), applied to every track. None takes the mode's
+            text color; with ``depth="markers"`` it gives the star-chart
+            look, markers in that color over a transparent dashed gray path.
         marks: Optional set drawn from ``{"periapsis", "nodes"}``. Requires
             a Kepler ellipse: a frame orbit, a single-planet
             system, or a system with all planets massless. Bare xyz and

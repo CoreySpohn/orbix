@@ -37,7 +37,7 @@ _EARTH_AU = (
 # 2000-2040 (400 dates) is 2.5e-5 AU: the Vallado elements plus the omitted
 # terrestrial planets. The Sun moves by up to 0.01 AU about the barycentre.
 _SUN_TOL_AU = 4e-5
-# The Vallado Earth is the Earth-Moon barycentre (up to 4.7e-5 AU from the
+# The Vallado Earth is the Earth-Moon barycentre (up to 3.3e-5 AU from the
 # geocentre); its largest error against the reference over 2000-2040 is 1.7e-4 AU.
 _EARTH_TOL_AU = 2.5e-4
 

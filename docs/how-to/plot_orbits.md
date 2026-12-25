@@ -198,8 +198,8 @@ The 3D axes show the (east, north, away) components of the {doc}`../explanation/
 directly. Looking along the line of sight from the observer, which is `elev=-90, azim=90`,
 shows east to the left and north up, matching the sky panel.
 
-`plot_orbit` draws the star-centric orbit in AU. With no `style` it draws a dashed gray path
-with markers in the text color. Passing `style=` gives that source its own color instead.
+`plot_orbit` draws the star-centric orbit in AU, dashed, with the half nearer to the camera
+solid. It takes the text color, or that of a source through `style=`.
 Set the camera before calling it, because the depth cue on a still is baked from the camera
 at call time. `marks` adds the exact periapsis (a diamond) and the line of nodes (triangles
 where each orbit pierces the sky plane).
@@ -210,8 +210,8 @@ reaching about 0.3 arcsec on the right. The 3D camera here looks nearly along th
 `elev=-70, azim=90`, tipped 20 degrees off it so that the near half of each orbit can still be told
 from the far half. East is then to the left and north up, as in the sky panel, and each ellipse
 on the left can be matched to the one on the right. The away axis points almost at the viewer, so
-its ticks are left off. The default view sits 79 degrees off an
-orbit normal like this one, which squashes an ellipse to a fifth of its width.
+its ticks are left off. The default view of Matplotlib sits 63 degrees off the normals of these
+orbits, which squashes each ellipse to under half its width.
 
 ```{code-cell} ipython3
 import matplotlib.pyplot as plt
@@ -276,7 +276,7 @@ axsky.legend(
 
 `animate_orbit` returns a lazy `eyepiece.render.Animation`. Nothing renders until you ask for
 a sink, and one animation can go to several sinks in one pass
-(`.save("orbit.mp4", "orbit.gif")`). The 3D defaults draw dashed gray paths, a moving dot
+(`.save("orbit.mp4", "orbit.gif")`). The 3D defaults draw dim paths, a moving dot
 per orbit that swells on the near side of its trajectory, and a slow sweep in azimuth with
 the elevation held. `rotate` takes a dict of `(start_deg, stop_deg)` pairs and holds any
 axis you leave out, so the call below sweeps azimuth alone. `rotate="auto"` instead
@@ -286,7 +286,7 @@ Place the sweep with care. The projected area of a planar ellipse goes as the co
 angle between the line of sight and the orbit normal, so an azimuth window that changes that
 angle changes the drawn size, and the orbits look like they inflate instead of turning. We
 measure it for the middle planet over the 40 degree window used below, at elevation 46, once
-centered on the azimuth where the camera is closest to the normal and once a quarter turn away.
+centered on the azimuth where that angle is largest and once a quarter turn away.
 
 ```{code-cell} ipython3
 f_axis, g_axis = np.asarray(one_planet[1].plane_basis())[0].T

@@ -124,7 +124,8 @@ class Grid(AbstractKeplerSolver):
 
     Attributes:
         n_e: Number of eccentricity nodes in the lookup table; static under JIT.
-        n_M: Number of mean-anomaly nodes in the lookup table; static under JIT.
+        n_M: Number of mean-anomaly nodes in a full turn, of which the table holds
+            half; static under JIT.
     """
 
     n_e: int = eqx.field(static=True, default=512)

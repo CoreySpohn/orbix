@@ -268,11 +268,8 @@ $e = 0$ are not exotic: any prior with mass at small eccentricity visits them ne
 ## Inclination has poles too
 
 A face-on orbit has no line of nodes, so $\Omega$ and $\omega$ mean nothing separately, and
-$\mathrm{atanh}(\cos i)$ is infinite at $i = 0$. Here is a face-on orbit named by three
-charts.
-
-The inclination coordinate has the same wall. Here is $\mathrm{atanh}(\cos i)$ near a face-on
-orbit.
+$\mathrm{atanh}(\cos i)$ is infinite at $i = 0$. Here is that coordinate
+near a face-on orbit.
 
 ```{code-cell} ipython3
 i_near = np.linspace(0.02, np.pi / 2, 400)
@@ -426,7 +423,7 @@ print(f"log volume at length {length_two:.2f}: {float(chart.log_volume(doubled)[
 
 The second number is far lower, so the density pulls the length back toward one. Here is the
 log volume as the length of $v$ changes, with the two lengths above marked. The peak sits just
-below one, at about 0.96, because the volume term also carries a power of the length.
+below one, at about 0.97, because the volume term also carries a power of the length.
 
 ```{code-cell} ipython3
 scales = np.linspace(0.3, 3.0, 100)
