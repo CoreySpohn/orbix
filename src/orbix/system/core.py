@@ -549,7 +549,8 @@ class System(eqx.Module):
         require_range("a_AU", a_AU, 0.0, open_low=True)
         require_range("the mass within an orbit", mu, 0.0, open_low=True)
         require_range("e", e, 0.0, 1.0, open_high=True)
-        require_range("i_rad", i_rad, -_HALF_A_TURN, _HALF_A_TURN)
+        name = "i_rad, in radians (np.radians(60) for 60 degrees),"
+        require_range(name, i_rad, -_HALF_A_TURN, _HALF_A_TURN)
         for name, angle in dict(W=W_rad, w=w_rad, M0=M0_rad).items():
             require_range(f"{name}_rad", angle)
         require_range("epoch_d", epoch_d)

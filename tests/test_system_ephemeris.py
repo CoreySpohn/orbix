@@ -547,7 +547,7 @@ def test_what_is_no_orbit_or_no_place_is_refused(name, bad):
         return System.from_classical(Body(1.0), Body(jnp.zeros(1)), frame, **given)
 
     build()
-    with pytest.raises(ValueError, match=f"{name} must be finite and in"):
+    with pytest.raises(ValueError, match=f"{name}.* must be finite and in"):
         build(**{name: bad})
 
 
