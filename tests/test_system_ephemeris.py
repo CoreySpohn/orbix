@@ -502,7 +502,8 @@ def test_system_from_cartesian_rejects_wrong_shapes(field, shape):
     [
         ("a_AU", -1.0),
         ("e", 1.0),
-        ("i_rad", jnp.nan),
+        ("i_rad", 60.0),  # in degrees
+        ("M0_rad", jnp.nan),
         ("dist_pc", -10.0),
         ("dec_deg", 91.0),
     ],
