@@ -506,6 +506,8 @@ def parallax_factor_AU(
         leading axes of ``observer_AU``.
     """
     observer = jnp.asarray(observer_AU)
+    if observer.shape[-1:] != (3,):
+        raise ValueError(f"observer_AU must have shape (..., 3), got {observer.shape}")
     ra, dec = (jnp.radians(jnp.asarray(angle)) for angle in (ra_deg, dec_deg))
     ra, dec = jnp.broadcast_arrays(ra, dec)
     x, y, z = observer[..., 0], observer[..., 1], observer[..., 2]
