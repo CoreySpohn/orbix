@@ -17,6 +17,7 @@ from hwoutils.epoch import Epoch
 from hwoutils.leaves import (
     as_float_leaf,
     canonical,
+    is_concrete,
     optional,
     require_index,
     require_range,
@@ -584,7 +585,8 @@ class System(eqx.Module):
             System reproducing the snapshot relative to the star at epoch_d.
 
         Raises:
-            ValueError: Mass, Cartesian or epoch shapes do not match B and K.
+            ValueError: Mass, Cartesian or epoch shapes do not match B and K, or a
+                known state is not that of a closed orbit.
         """
         batch = star.mass_Msun.shape
         if planets.mass_Msun.ndim < 1 or planets.mass_Msun.shape[:-1] != batch:
@@ -616,12 +618,19 @@ class System(eqx.Module):
                 "epoch_d must be a scalar or have exactly the batch shape B"
             )
         epoch = jnp.broadcast_to(epoch[..., None], planets.mass_Msun.shape)
+        r = barycentric_to_jacobi(position_AU, star_mass, planet_mass)
+        v = barycentric_to_jacobi(velocity_AU_per_d, star_mass, planet_mass)
         orbits = FrameOrbit.from_cartesian(
-            barycentric_to_jacobi(position_AU, star_mass, planet_mass),
-            barycentric_to_jacobi(velocity_AU_per_d, star_mass, planet_mass),
-            mu_AU3_per_d2=enclosed_mu(star_mass, planet_mass),
-            epoch_d=epoch,
+            r, v, mu_AU3_per_d2=enclosed_mu(star_mass, planet_mass), epoch_d=epoch
         )
+        if is_concrete((r, v, orbits)):
+            known = np.isfinite(r).all(-1) & np.isfinite(v).all(-1)
+            lost = known & ~np.isfinite(orbits.quat).all(-1)
+            if lost.any():
+                raise ValueError(
+                    f"the planets at {np.argwhere(lost).tolist()} are on no closed "
+                    "orbit with this distance (AU), speed (AU/day) and mass (Msun)"
+                )
         return cls(star, planets, orbits, frame)
 
     def solve(self, time_d, *, solver=DEFAULT_SOLVER):

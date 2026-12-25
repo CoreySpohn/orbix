@@ -506,6 +506,25 @@ def test_system_from_cartesian_rejects_wrong_shapes(field, shape):
         System.from_cartesian(Body(1.0), Body([0.001, 0.001]), SkyFrame(10.0), **states)
 
 
+def test_a_state_on_no_closed_orbit_is_refused():
+    """Fails if speeds in AU per year, which no orbit has here, give a sky of NaN."""
+    place = jnp.array([[0.0, 0.0, 0.0], [1.0, 0.0, 0.0]])
+    speed = jnp.array([[0.0, 0.0, 0.0], [0.0, 0.0172, 0.0]])
+
+    def build(scale):
+        return System.from_cartesian(
+            Body(1.0),
+            Body([0.0]),
+            SkyFrame(10.0),
+            position_AU=place,
+            velocity_AU_per_d=scale * speed,
+        )
+
+    np.testing.assert_allclose(build(1.0).orbits.a_AU, 1.0, rtol=1e-3)
+    with pytest.raises(ValueError, match="closed orbit"):
+        build(365.25)
+
+
 @pytest.mark.parametrize(
     ("name", "bad"),
     [
