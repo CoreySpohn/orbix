@@ -113,7 +113,7 @@ def _tof_of_x(x, s, geometry, mu, N) -> Array:
         z = jnp.sqrt(z2)
         y = jnp.sqrt(gap + (lam * x) ** 2)
         positive = lam * x > 0
-        difference = gap / jnp.where(positive, y + lam * x, 1.0)
+        difference = gap / jnp.where(positive, y + lam * x, 1)
         sine = z * jnp.where(positive, difference, y - lam * x)
         angle = jnp.arctan2(sine, x * y + lam * z2)
         turns = two_pi * jnp.asarray(N, dtype=x.dtype)
@@ -125,7 +125,7 @@ def _tof_of_x(x, s, geometry, mu, N) -> Array:
 def _parabolic_factor(geometry):
     """Evaluate 1 - lam**3 without losing the gap near lam=1."""
     lam, gap = geometry
-    diff = gap / jnp.where(lam > 0, 1 + lam, 1.0)
+    diff = gap / jnp.where(lam > 0, 1 + lam, 1)
     return jnp.where(lam > 0, diff, 1 - lam) * (1 + lam + lam * lam)
 
 
