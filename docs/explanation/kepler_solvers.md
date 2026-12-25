@@ -270,7 +270,7 @@ Each step removes many orders of magnitude, and by the fourth only rounding is l
 last residual to go is at periapsis, $\lambda = 0$, where the curve of $E$ against $M$ is steepest.
 
 `Grid` is a lookup, so its error is set by the table spacing and does not reach rounding
-error at any eccentricity. It is not monotonic in $e$, because how the table nodes line up
+error at any eccentricity above zero. It is not monotonic in $e$, because how the table nodes line up
 with the sampled $e$ changes the interpolation error. `Halley`'s docstring gives the limit of its default step
 count.
 
@@ -345,7 +345,7 @@ differentiating the table.
 ## Single-precision inputs
 
 For single-precision inputs the residual is limited by the rounding of the
-inputs and outputs, whichever solver runs. The cell below solves the same equation at
+inputs and outputs, except that the table of `Grid` errs ten times more at $e = 0.95$. The cell below solves the same equation at
 `float32` with each solver and measures the residual in double precision.
 
 ```{code-cell} ipython3
