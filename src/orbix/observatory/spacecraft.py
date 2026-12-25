@@ -7,6 +7,7 @@ platform-level operational scalars (settling time, keepout limits).
 import equinox as eqx
 import jax
 import jax.numpy as jnp
+import numpy as np
 from hwoutils.epoch import Epoch
 from hwoutils.leaves import as_float_leaf, is_concrete, is_traced, require_range
 from hwoutils.precision import like, promoted_dtype
@@ -86,7 +87,7 @@ class Spacecraft(eqx.Module):
         require_range("sun_keepout_min_deg", low, 0.0, 180.0)
         require_range("sun_keepout_max_deg", high, 0.0, 180.0)
         require_range("settling_time_d", self.settling_time_d, 0.0)
-        if is_concrete((low, high)) and jnp.any(low > high):
+        if is_concrete((low, high)) and np.any(np.greater(low, high)):
             raise ValueError("sun_keepout_min_deg exceeds sun_keepout_max_deg")
 
     def _orbit_leaves(self) -> list:
