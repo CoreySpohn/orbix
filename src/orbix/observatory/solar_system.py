@@ -23,13 +23,12 @@ from __future__ import annotations
 from functools import lru_cache
 from math import comb
 
-import jax
 import jax.numpy as jnp
 import numpy as np
-from hwoutils.constants import J2000_JD, two_pi
+from hwoutils.constants import J2000_JD, deg2arcsec, two_pi
 from hwoutils.conversions import years_to_days
 from hwoutils.epoch import Epoch
-from hwoutils.precision import like
+from hwoutils.precision import like, promoted_dtype
 from jaxtyping import Array, ArrayLike
 
 from orbix.kepler import kepler
@@ -41,7 +40,7 @@ _DAYS_PER_CENTURY = years_to_days(100.0)
 # Obliquity of the ecliptic
 # ---------------------------------------------------------------------------
 
-OBLIQUITY_J2000_DEG = 84381.406 / 3600.0
+OBLIQUITY_J2000_DEG = 84381.406 / deg2arcsec
 """IAU 2006 mean obliquity of the ecliptic at J2000 [deg]."""
 
 
@@ -54,12 +53,6 @@ def _rot1(theta: float) -> jnp.ndarray:
     """Rotation matrix about axis 1 (x)."""
     c, s = jnp.cos(theta), jnp.sin(theta)
     return jnp.array([[1.0, 0.0, 0.0], [0.0, c, s], [0.0, -s, c]])
-
-
-def _rot3(theta: float) -> jnp.ndarray:
-    """Rotation matrix about axis 3 (z)."""
-    c, s = jnp.cos(theta), jnp.sin(theta)
-    return jnp.array([[c, s, 0.0], [-s, c, 0.0], [0.0, 0.0, 1.0]])
 
 
 def equat2eclip(r_equat: ArrayLike) -> Array:
@@ -105,7 +98,7 @@ def equatorial_to_ecliptic_deg(ra_deg: ArrayLike, dec_deg: ArrayLike) -> tuple:
         ``(longitude_deg, latitude_deg)`` with longitude in [0, 360) and
         latitude in [-90, 90].
     """
-    dtype = jnp.result_type(*jax.tree.leaves((ra_deg, dec_deg)), 0.0)
+    dtype = promoted_dtype(ra_deg, dec_deg)
     ra, dec = jnp.broadcast_arrays(
         jnp.radians(jnp.asarray(ra_deg, dtype=dtype)),
         jnp.radians(jnp.asarray(dec_deg, dtype=dtype)),

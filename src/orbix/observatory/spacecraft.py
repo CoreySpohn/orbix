@@ -12,7 +12,7 @@ import jax
 import jax.numpy as jnp
 from hwoutils.epoch import Epoch
 from hwoutils.leaves import as_float_leaf, is_concrete, is_traced
-from hwoutils.precision import like
+from hwoutils.precision import like, promoted_dtype
 from jaxtyping import Array, ArrayLike
 
 from orbix.observatory.keepout import is_observable
@@ -90,7 +90,7 @@ class Spacecraft(eqx.Module):
     def _is_observable_rel(self, ra_deg, dec_deg, epoch, time_d) -> Array:
         """Broadcast inputs and map the scalar keepout geometry over them."""
         values = (ra_deg, dec_deg, time_d)
-        dtype = jnp.result_type(*self._orbit_leaves(), *jax.tree.leaves(values), 0.0)
+        dtype = promoted_dtype(*self._orbit_leaves(), values)
         ra, dec, time = jnp.broadcast_arrays(
             *(jnp.asarray(value, dtype=dtype) for value in values)
         )

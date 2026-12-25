@@ -10,10 +10,10 @@ from __future__ import annotations
 
 import jax.numpy as jnp
 from hwoutils.epoch import Epoch
+from hwoutils.numerics import safe_norm
 from hwoutils.precision import like
 from jaxtyping import Array, ArrayLike
 
-from orbix.equations.orbit import _safe_norm
 from orbix.observatory.solar_system import (
     earth_position_ecliptic,
     equatorial_to_ecliptic_deg,
@@ -37,7 +37,7 @@ def _angular_sep_deg(v1: jnp.ndarray, v2: jnp.ndarray) -> jnp.ndarray:
     """
     u1 = _unit_vector(v1)
     u2 = _unit_vector(v2)
-    return jnp.degrees(jnp.arctan2(_safe_norm(jnp.cross(u1, u2)), jnp.dot(u1, u2)))
+    return jnp.degrees(jnp.arctan2(safe_norm(jnp.cross(u1, u2)), jnp.dot(u1, u2)))
 
 
 def target_ecliptic_direction(ra_deg: float, dec_deg: float) -> jnp.ndarray:

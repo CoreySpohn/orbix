@@ -11,47 +11,20 @@ checked only when a plot function is first touched.
 ``eyepiece.mpl`` draws what they return.
 """
 
-import importlib
+from hwoutils.lazy import lazy_names
+
+SKY_AXIS_LABELS = ("RA offset [arcsec]", "Dec offset [arcsec]")
 
 _LAZY = {
-    "animate_orbit": "orbix.viz.anim",
-    "depth_scale": "orbix.viz.anim",
-    "depth_size": "orbix.viz.anim",
-    "plot_orbit": "orbix.viz.orbit",
-    "plot_sky_track": "orbix.viz.orbit",
-    "prepare_sky_track": "orbix.viz._prepare",
-    "prepare_sky_view": "orbix.viz._prepare",
-    "size_by_radius": "orbix.viz.orbit",
+    "animate_orbit": "anim",
+    "depth_scale": "anim",
+    "depth_size": "anim",
+    "plot_orbit": "orbit",
+    "plot_sky_track": "orbit",
+    "prepare_sky_track": "_prepare",
+    "prepare_sky_view": "_prepare",
+    "size_by_radius": "orbit",
 }
 
-__all__ = sorted(_LAZY)
-
-
-def __getattr__(name):
-    """Resolve a lazy re-export, checking the eyepiece requirement first.
-
-    Args:
-        name: Attribute being looked up on ``orbix.viz``.
-
-    Returns:
-        The requested plot function.
-
-    Raises:
-        AttributeError: If ``name`` is not one of the lazy re-exports.
-    """
-    if name in _LAZY:
-        from orbix.viz import _require
-
-        _require.eyepiece()
-        module = importlib.import_module(_LAZY[name])
-        return getattr(module, name)
-    raise AttributeError(f"module 'orbix.viz' has no attribute {name!r}")
-
-
-def __dir__():
-    """List the lazy re-exports alongside the module's real attributes.
-
-    Returns:
-        Sorted attribute names, including the lazily provided functions.
-    """
-    return sorted(set(globals()) | set(__all__))
+__all__ = sorted([*_LAZY, "SKY_AXIS_LABELS"])
+__getattr__, __dir__ = lazy_names(__name__, _LAZY, needs="eyepiece")

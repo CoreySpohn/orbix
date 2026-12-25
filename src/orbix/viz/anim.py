@@ -19,11 +19,12 @@ first epoch, an int keeps a trailing window of that many frames, and
 ``"none"`` moves the head marker alone.
 """
 
+import eyepiece as ep
 import numpy as np
+from eyepiece import mpl
 
 from orbix.system import FrameOrbit, System
 from orbix.viz._prepare import prepare_sky_track
-from orbix.viz._require import eyepiece
 from orbix.viz.orbit import (
     _orbit_look,
     _per_track,
@@ -260,7 +261,6 @@ def animate_orbit(
             documented values, an argument belongs to the other kind, or
             a labeled ``time_d`` does not match the track length.
     """
-    ep = eyepiece()
     if kind not in ("sky", "3d"):
         raise ValueError(f'kind must be "sky" or "3d", got {kind!r}')
     if history != "all" and history != "none" and not isinstance(history, int):
@@ -373,16 +373,16 @@ def animate_orbit(
     # The animation always wants the star-chart pairing: a dim dashed
     # ghost path with the depth cue carried by the moving head marker,
     # which is exactly what _orbit_look builds for "markers".
-    head_color, path_kw = _orbit_look(style, ep, "markers")
+    head_color, path_kw = _orbit_look(style, "markers")
     trail_color = path_kw.get("color", head_color)
     trail_ls = path_kw.get("linestyle", "-")
     trail_alpha = 0.75 if style is None else 1.0
     head_kw = {}
     if style is None:
-        import matplotlib as mpl
+        import matplotlib
 
         head_kw = {
-            "markeredgecolor": mpl.rcParams["axes.facecolor"],
+            "markeredgecolor": matplotlib.rcParams["axes.facecolor"],
             "markeredgewidth": 0.8,
         }
 
@@ -498,9 +498,6 @@ def _animate_sky(
     profile,
 ):
     """Prepare the sky tracks once and play them through ``eyepiece.mpl``."""
-    eyepiece()
-    from eyepiece import mpl
-
     if time_d is None:
         raise TypeError(
             "a sky animation needs time_d: the sample times drive its clock"

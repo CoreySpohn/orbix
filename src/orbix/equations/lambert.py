@@ -37,7 +37,7 @@ from __future__ import annotations
 import jax
 import jax.numpy as jnp
 from hwoutils.constants import two_pi
-from hwoutils.precision import like
+from hwoutils.precision import like, promoted_dtype
 from jaxtyping import Array
 
 # Interior clip for the x domain: keeps arccos/arcsin gradients finite and
@@ -262,7 +262,7 @@ def lambert_solve(
               0 or pi leaves the plane of the orbit open. It is not flagged, and
               the velocities then mean nothing.
     """
-    dtype = jnp.result_type(*jax.tree.leaves((r1, r2, tof, mu)), 0.0)
+    dtype = promoted_dtype(r1, r2, tof, mu)
     r1, r2, tof, mu = (jnp.asarray(value, dtype=dtype) for value in (r1, r2, tof, mu))
     r1n, r2n, c, s, lam = _geometry(r1, r2, long_way)
 
@@ -316,7 +316,7 @@ def lambert_tof_min(
     Returns:
         The minimum time of flight (same units as ``mu``).
     """
-    dtype = jnp.result_type(*jax.tree.leaves((r1, r2, mu)), 0.0)
+    dtype = promoted_dtype(r1, r2, mu)
     r1, r2, mu = (jnp.asarray(value, dtype=dtype) for value in (r1, r2, mu))
     _, _, _, s, lam = _geometry(r1, r2, long_way)
     minimum, _ = _minimum_tof(s, lam, mu, N, _x_edge(s), ternary_iters)

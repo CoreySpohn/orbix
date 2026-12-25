@@ -5,19 +5,14 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 from hwoutils.leaves import as_float_leaf, canonical
+from hwoutils.numerics import split_host
+from hwoutils.precision import promoted_dtype
 from jaxtyping import Array
 
 from orbix.equations.orbit import _whole_turn, mean_motion
-from orbix.kepler import Markley, kepler
+from orbix.kepler import DEFAULT_SOLVER, kepler
 from orbix.system.observables import offset_arcsec
 from orbix.system.rotation import from_basis, rotate
-
-_DEFAULT_SOLVER = Markley()
-
-
-def _element_dtype(*values):
-    """Select the element dtype before staging array-like inputs."""
-    return jnp.result_type(*jax.tree.leaves(values), 0.0)
 
 
 def _apply_basis(basis, coordinates):
@@ -93,7 +88,7 @@ class FrameOrbit(eqx.Module):
         Returns:
             FrameOrbit with the batch shape of the broadcast inputs.
         """
-        dtype = _element_dtype(
+        dtype = promoted_dtype(
             a_AU, e, i_rad, W_rad, w_rad, M0_rad, mu_AU3_per_d2, epoch_d
         )
         inc, node, peri, mean = (
@@ -176,7 +171,7 @@ class FrameOrbit(eqx.Module):
             mu_AU3_per_d2,
             epoch_d,
         )
-        dtype = _element_dtype(*elements)
+        dtype = promoted_dtype(*elements)
         a, e, ci, si, cO, sO, cw, sw, cm, sm, mu, epoch = jnp.broadcast_arrays(
             *(jnp.asarray(value, dtype=dtype) for value in elements)
         )
@@ -217,7 +212,7 @@ class FrameOrbit(eqx.Module):
         Returns:
             FrameOrbit whose epoch is tp_d and whose mean anomaly there is zero.
         """
-        dtype = _element_dtype(a_AU, e, cos_i, W_rad, cos_w, sin_w, tp_d, mu_AU3_per_d2)
+        dtype = promoted_dtype(a_AU, e, cos_i, W_rad, cos_w, sin_w, tp_d, mu_AU3_per_d2)
         cos_i = jnp.asarray(cos_i, dtype=dtype)
         node = jnp.asarray(W_rad, dtype=dtype)
         return cls.from_classical_trig(
@@ -252,7 +247,7 @@ class FrameOrbit(eqx.Module):
             FrameOrbit with a semi-major axis of 1 AU, periapsis on the f axis, and the
             broadcast batch shape of the inputs.
         """
-        dtype = _element_dtype(e, tp_d, n_rad_per_d)
+        dtype = promoted_dtype(e, tp_d, n_rad_per_d)
         e, tp, n = jnp.broadcast_arrays(
             *(jnp.asarray(value, dtype=dtype) for value in (e, tp_d, n_rad_per_d))
         )
@@ -338,13 +333,10 @@ class FrameOrbit(eqx.Module):
             r.shape[:-1], v.shape[:-1], jnp.shape(mu_AU3_per_d2), jnp.shape(epoch_d)
         )
         r, v = jnp.broadcast_to(r, (*shape, 3)), jnp.broadcast_to(v, (*shape, 3))
-        dtype = _element_dtype(r, v, mu_AU3_per_d2)
-        mu, epoch = (
-            jnp.broadcast_to(jnp.asarray(mu_AU3_per_d2, dtype=dtype), shape),
-            jnp.broadcast_to(
-                jnp.asarray(epoch_d, dtype=_element_dtype(epoch_d, dtype)), shape
-            ),
-        )
+        dtype = promoted_dtype(r, v, mu_AU3_per_d2)
+        mu = jnp.broadcast_to(jnp.asarray(mu_AU3_per_d2, dtype=dtype), shape)
+        epoch = jnp.asarray(epoch_d, dtype=promoted_dtype(epoch_d, mu))
+        epoch = jnp.broadcast_to(epoch, shape)
         radius = jnp.linalg.norm(r, axis=-1)
         h = jnp.cross(r, v)
         normal = h / jnp.linalg.norm(h, axis=-1, keepdims=True)
@@ -383,7 +375,7 @@ class FrameOrbit(eqx.Module):
         """
         return self.at_each(self.epoch_d)
 
-    def at(self, time_d, *, solver=_DEFAULT_SOLVER):
+    def at(self, time_d, *, solver=DEFAULT_SOLVER):
         """Evaluate the outer product: B + time_shape + (3,), AU and AU/day.
 
         Host times are re-referenced before narrowing to the propagation dtype.
@@ -403,7 +395,7 @@ class FrameOrbit(eqx.Module):
         basis = self.plane_basis().reshape((*self.a_AU.shape, *(1,) * time.ndim, 3, 2))
         return _apply_basis(basis, xy), _apply_basis(basis, xy_rate)
 
-    def offsets_arcsec(self, time_d, dist_pc, *, solver=_DEFAULT_SOLVER):
+    def offsets_arcsec(self, time_d, dist_pc, *, solver=DEFAULT_SOLVER):
         """Return east and north offsets in arcseconds at time_d (days).
 
         The orbit's batch axes come first, then the time axes; dist_pc
@@ -448,7 +440,7 @@ class FrameOrbit(eqx.Module):
         return self.a_AU[..., None, None] * jnp.stack([f, g], -1)
 
     def plane_coordinates(
-        self, time_d, *, solver=_DEFAULT_SOLVER
+        self, time_d, *, solver=DEFAULT_SOLVER
     ) -> tuple[Array, Array]:
         """Return dimensionless plane position and its rate in 1/day.
 
@@ -480,7 +472,7 @@ class FrameOrbit(eqx.Module):
         return expanded._plane_coordinates_each(time, remainder, solver=solver)
 
     def perifocal_coordinates(
-        self, time_d, *, solver=_DEFAULT_SOLVER
+        self, time_d, *, solver=DEFAULT_SOLVER
     ) -> tuple[Array, Array]:
         """Return dimensionless perifocal position and its rate in 1/day.
 
@@ -520,7 +512,7 @@ class FrameOrbit(eqx.Module):
             for value in (xy, xy_rate)
         )
 
-    def at_each(self, time_d, *, solver=_DEFAULT_SOLVER):
+    def at_each(self, time_d, *, solver=DEFAULT_SOLVER):
         """Evaluate paired times: broadcast(B, time_shape) + (3,), AU and AU/day.
 
         One eccentric-longitude solve supplies both position and analytic
@@ -543,20 +535,16 @@ class FrameOrbit(eqx.Module):
     def _time_parts(self, time_d):
         """Stage a date and its residual separately when the epoch may be traced."""
         if any(isinstance(x, jax.Array) for x in jax.tree.leaves(time_d)):
-            return jnp.asarray(time_d, dtype=_element_dtype(self, time_d)), None
+            return jnp.asarray(time_d, dtype=promoted_dtype(self, time_d)), None
 
-        dtype = _element_dtype(self)
+        dtype = promoted_dtype(self)
         host = np.asarray(time_d, dtype=np.float64)
         with jax.ensure_compile_time_eval():
             time = canonical(host, precision=dtype)
             if dtype == host.dtype:
                 return time, None
-            # Split the host date about its representable neighbor. Subtracting
-            # the orbit epoch from the anchor first keeps the small host residual.
-            anchor = np.asarray(time, dtype=host.dtype)
-            delta = np.zeros_like(host)
-            np.subtract(host, anchor, out=delta, where=np.isfinite(host))
-            return time, canonical(delta, precision=dtype)
+            # Subtracting the orbit epoch from the rounded date first keeps the rest.
+            return time, canonical(split_host(host, dtype)[1], precision=dtype)
 
     def _plane_coordinates_each(self, time, remainder, *, solver):
         """Evaluate dimensionless plane position and rate at paired times."""
