@@ -284,10 +284,10 @@ def test_the_view_has_the_named_marks_in_one_ra_left_frame():
 
 
 def test_observation_error_endpoints_are_data_coordinates():
-    """Observation error bars end at xy -/+ err along each axis."""
+    """Observation error bars end at xy -/+ err along each axis, inside the picture."""
     xy = np.array([[0.5, 0.25], [-0.4, 0.1]])
-    xerr = np.array([0.02, 0.05])
-    yerr = np.array([0.03, 0.01])
+    xerr = np.array([0.02, 5.0])
+    yerr = np.array([4.0, 0.01])
     sequence = prepare_sky_track(
         _circle(4), time_d=np.arange(4.0), observations=(xy, xerr, yerr)
     )
@@ -296,6 +296,9 @@ def test_observation_error_endpoints_are_data_coordinates():
     assert np.shares_memory(points.xy, xy)
     np.testing.assert_array_equal(points.xerr, xerr)
     np.testing.assert_array_equal(points.yerr, yerr)
+    axes = sequence.template.axes
+    assert axes.x_limits[0] < -5.4 and axes.x_limits[1] > 4.6
+    assert axes.y_limits[0] < -3.75 and axes.y_limits[1] > 4.25
 
     from eyepiece import mpl
 
