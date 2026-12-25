@@ -497,6 +497,31 @@ def test_system_from_cartesian_rejects_wrong_shapes(field, shape):
         System.from_cartesian(Body(1.0), Body([0.001, 0.001]), SkyFrame(10.0), **states)
 
 
+@pytest.mark.parametrize(
+    ("name", "bad"),
+    [
+        ("a_AU", -1.0),
+        ("e", 1.0),
+        ("i_rad", jnp.nan),
+        ("dist_pc", -10.0),
+        ("dec_deg", 91.0),
+    ],
+)
+def test_what_is_no_orbit_or_no_place_is_refused(name, bad):
+    """Fails if a sky turned around, or a NaN, stands for a wrong element."""
+    elements = dict(a_AU=1.0, e=0.1, i_rad=0.2, W_rad=0.3, w_rad=0.4, M0_rad=0.5)
+    place = dict(dist_pc=10.0, ra_deg=5.0, dec_deg=20.0)
+
+    def build(**changed):
+        frame = SkyFrame(**{k: changed.get(k, v) for k, v in place.items()})
+        given = {k: jnp.full(1, changed.get(k, v)) for k, v in elements.items()}
+        return System.from_classical(Body(1.0), Body(jnp.zeros(1)), frame, **given)
+
+    build()
+    with pytest.raises(ValueError, match=f"{name} must be finite and in"):
+        build(**{name: bad})
+
+
 def test_cartesian_chain_against_nbody(request):
     """Truth: independent Newtonian RK4 of the three bodies.
 

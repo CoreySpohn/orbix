@@ -14,7 +14,13 @@ import jax.numpy as jnp
 import numpy as np
 from hwoutils.constants import GM_SUN_AU3_PER_D2, arcsec2mas
 from hwoutils.epoch import Epoch
-from hwoutils.leaves import as_float_leaf, canonical, optional, require_index
+from hwoutils.leaves import (
+    as_float_leaf,
+    canonical,
+    optional,
+    require_index,
+    require_range,
+)
 from hwoutils.precision import like, promoted_dtype
 from jaxtyping import Array
 
@@ -189,7 +195,8 @@ class SkyFrame(eqx.Module):
     )
 
     def __check_init__(self):
-        """Require both or neither sky coordinate and proper motion component."""
+        """Require a distance, and both or neither of coordinates that go together."""
+        require_range("dist_pc", self.dist_pc, 0.0, open_low=True)
         if (self.pm_east_mas_per_yr is None) != (self.pm_north_mas_per_yr is None):
             raise ValueError(
                 "pm_east_mas_per_yr and pm_north_mas_per_yr must be given together "
@@ -209,6 +216,8 @@ class SkyFrame(eqx.Module):
         if (self.ra_deg is None) != (self.dec_deg is None):
             raise ValueError("ra_deg and dec_deg must be given together or not at all")
         if self.ra_deg is not None:
+            require_range("ra_deg", self.ra_deg)
+            require_range("dec_deg", self.dec_deg, -90.0, 90.0)
             shape = jnp.shape(self.dist_pc)
             if self.ra_deg.shape != shape or self.dec_deg.shape != shape:
                 raise ValueError(
@@ -527,16 +536,20 @@ class System(eqx.Module):
 
         Returns:
             System whose orbit rates follow from the mass enclosed by each Jacobi orbit.
+
+        Raises:
+            ValueError: If a concrete size or enclosed mass is not above zero, an
+                eccentricity not in [0, 1), or an angle or the epoch not finite.
         """
+        mu = enclosed_mu(star.mass_Msun, planets.mass_Msun)
+        require_range("a_AU", a_AU, 0.0, open_low=True)
+        require_range("the mass within an orbit", mu, 0.0, open_low=True)
+        require_range("e", e, 0.0, 1.0, open_high=True)
+        for name, angle in dict(i=i_rad, W=W_rad, w=w_rad, M0=M0_rad).items():
+            require_range(f"{name}_rad", angle)
+        require_range("epoch_d", epoch_d)
         orbits = FrameOrbit.from_classical(
-            a_AU,
-            e,
-            i_rad,
-            W_rad,
-            w_rad,
-            M0_rad,
-            mu_AU3_per_d2=enclosed_mu(star.mass_Msun, planets.mass_Msun),
-            epoch_d=epoch_d,
+            a_AU, e, i_rad, W_rad, w_rad, M0_rad, mu_AU3_per_d2=mu, epoch_d=epoch_d
         )
         return cls(star, planets, orbits, frame)
 
