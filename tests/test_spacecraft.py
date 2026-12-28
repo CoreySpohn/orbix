@@ -393,3 +393,10 @@ def test_keepout_reads_the_observer_ecliptic_position():
     assert bool(window.all)
     elongation = observer.solar_elongation_deg(0.0, 0.0, _EPOCH, 0.0)
     np.testing.assert_allclose(elongation, 180.0, rtol=0, atol=0.1)
+
+
+def test_a_window_that_ends_before_it_starts_is_refused():
+    """Fails if a reversed window is answered, even for a craft without keepout."""
+    craft = Spacecraft(GeocentricObserver())
+    with pytest.raises(ValueError, match="stop_d"):
+        craft.observability(0.0, 0.0, _EPOCH, 2.0, 1.0, n_samples=2)

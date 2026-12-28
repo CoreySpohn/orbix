@@ -198,7 +198,7 @@ class Spacecraft(eqx.Module):
         (:meth:`orbix.observatory.AbstractObserver.require_covers`), so a
         tabulated orbit cannot turn the days past its table into keepout. Traced
         ends or a traced orbit are the caller's check, made on the host before
-        the trace.
+        the trace, including the order of the endpoints.
 
         Args:
             ra_deg: Target right ascension in degrees, J2000, scalar.
@@ -213,11 +213,13 @@ class Spacecraft(eqx.Module):
             Observability summary for the interval.
 
         Raises:
-            ValueError: If ``n_samples`` is below 2, or a concrete interval end lies
-                outside the orbit's span.
+            ValueError: If ``n_samples`` is below 2, concrete ends are reversed,
+                or a concrete interval end lies outside the orbit's span.
         """
         if n_samples < 2:
             raise ValueError("n_samples must be at least 2")
+        if is_concrete((start_d, stop_d)) and np.any(np.less(stop_d, start_d)):
+            raise ValueError("stop_d must be at least start_d")
         if not (is_traced(start_d) or is_traced(stop_d)) and self._orbit_on_host():
             self.orbit.require_covers(
                 epoch, [start_d, stop_d], "Spacecraft.observability"
