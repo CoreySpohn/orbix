@@ -8,6 +8,7 @@ from hwoutils.constants import J2000_JD
 from hwoutils.epoch import Epoch
 
 from orbix.observatory import ecliptic_pointing, sun_ecliptic_longitude_deg
+from orbix.observatory.keepout import target_ecliptic_direction
 
 EPOCH = Epoch(J2000_JD, scale="tt")
 OBL = 84381.406 / 3600.0
@@ -40,6 +41,8 @@ def _jd(y, m, d):
 def test_ecliptic_pole_latitude(sign):
     """Targets at the ecliptic poles have latitude of plus or minus 90 deg."""
     ra, dec = _ecliptic_to_radec(0.0, sign * 90.0)
+    toward = target_ecliptic_direction(ra, dec)
+    np.testing.assert_allclose(toward, [0.0, 0.0, sign], rtol=0, atol=2e-6)
     beta, _ = ecliptic_pointing(ra, dec, EPOCH, 100.0)
     assert float(beta) == pytest.approx(sign * 90.0, abs=1e-4)
 
