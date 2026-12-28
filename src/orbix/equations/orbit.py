@@ -19,6 +19,7 @@ def period_a(a, mu):
         T: Array
             Orbital period
     """
+    a = jnp.asarray(a, dtype=jnp.result_type(a, mu, 0.0))
     return 2 * jnp.pi * jnp.sqrt(a**3 / mu)
 
 
@@ -48,6 +49,7 @@ def mean_motion(a, mu):
         n: Array
             Mean motion
     """
+    a = jnp.asarray(a, dtype=jnp.result_type(a, mu, 0.0))
     return jnp.sqrt(mu / a**3)
 
 

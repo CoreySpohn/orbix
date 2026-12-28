@@ -781,3 +781,12 @@ def test_jitted_at_and_at_each_keep_the_optimization_barriers():
         (lambda o, t: o.at_each(t), _AT_EACH_TIMES),
     ):
         assert "optimization_barrier" in str(jax.make_jaxpr(call)(orbit, times))
+
+
+def test_integer_semimajor_axis_in_kilometres():
+    """Cube the radius in floating point. Here a^3/mu is 10^6 seconds squared."""
+    a = jnp.asarray(8000, dtype=jnp.int32)
+    np.testing.assert_allclose(
+        jax.jit(eq.period_a)(a, 512000.0), 2000 * np.pi, rtol=1e-6
+    )
+    np.testing.assert_allclose(jax.jit(eq.mean_motion)(a, 512000.0), 0.001, rtol=1e-6)
