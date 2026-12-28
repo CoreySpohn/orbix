@@ -73,6 +73,8 @@ double-precision accuracy.
 of the map. The density of an orbit is in skyscapes (`skyscapes.population.OrbitLaw`), and
 the blocks that free orbits in a fit are in photomancy (`photomancy.orbit`). The
 [fitting how-to](https://photomancy.readthedocs.io/en/latest/how-to/fit_ready_orbits.html) builds them step by step.
+If you have measured places of a planet and want its orbit, or the dates to look again, start with
+[From ten measured offsets to a list of dates](https://photomancy.readthedocs.io/en/latest/examples/offsets_to_dates.html).
 
 ## Observatory geometry
 
