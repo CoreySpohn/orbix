@@ -13,6 +13,7 @@ from hwoutils.numerics import roundoff
 from hwoutils.testing import PeakUlps, stored_reference, ulps
 from jax.test_util import check_grads
 
+from orbix import equations as eq
 from orbix.equations.orbit import thiele_innes_constants
 from orbix.kepler import Halley, Markley
 from orbix.system import FrameOrbit
@@ -508,6 +509,31 @@ def test_size_and_period_accessors(precision):
         np.testing.assert_allclose(
             period, expected_period, rtol=4 * np.finfo(precision).eps, atol=0
         )
+
+
+def test_periods_and_phases_by_hand(precision):
+    """Fails if a relation that a user calls by itself is off: a power, a date, a sign.
+
+    Truth: Kepler's third law in NumPy, for a planet at 0.3 AU of half a solar mass and
+    for Jupiter. A planet that turns by 0.02 rad a day has turned by 0.2 rad ten days
+    after a passage of its periapsis, and ten days after an epoch at 0.3 rad it is at
+    0.5. Each result is a few products, powers and sums.
+    """
+    a, mass_kg = np.array([0.3, 5.2]), np.array([0.5, 1.0]) * Msun2kg
+    period = 2 * np.pi * np.sqrt(a**3 / (G * mass_kg))
+    a, mass_kg, days = (jnp.asarray(x, precision) for x in (a, mass_kg, period))
+    tolerance = dict(rtol=8 * np.finfo(precision).eps, atol=0)
+    np.testing.assert_allclose(eq.period_to_sma(days, mass_kg), a, **tolerance)
+    np.testing.assert_allclose(eq.period_a(a, G * mass_kg), period, **tolerance)
+    rate = eq.mean_motion(a, G * mass_kg)
+    np.testing.assert_allclose(eq.period_n(rate), period, **tolerance)
+    day, rate = jnp.array([100.0, 110.0]), 0.02
+    np.testing.assert_allclose(
+        eq.mean_anomaly_t0(day, rate, 0.3, 100.0), [0.3, 0.5], **tolerance
+    )
+    np.testing.assert_allclose(
+        eq.mean_anomaly_tp(day, rate, 100.0), [0, 0.2], **tolerance
+    )
 
 
 def test_linear_factors_stored_leaf_derivatives():
