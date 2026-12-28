@@ -280,3 +280,15 @@ def test_normalization_survives_extreme_determinants():
         ):
             log_z = solve(design, jnp.zeros((1, k)), precision, 1.0)[2]
             np.testing.assert_allclose(log_z, expected, rtol=64 * EPS, atol=0)
+
+
+@pytest.mark.float64_only(reason="linear_gaussian_conditional requires float64")
+def test_zero_precision_omits_missing_design():
+    """A missing epoch contributes nothing, including its missing design."""
+    design = jnp.array([[[1.0]], [[jnp.nan]]])
+    target = jnp.array([[1.0], [jnp.nan]])
+    precision = jnp.array([[[1.0]], [[0.0]]])
+    mean, chol, logp = linear_gaussian_conditional(design, target, precision, 1.0)
+    np.testing.assert_allclose(mean, [0.5])
+    np.testing.assert_allclose(chol, [[np.sqrt(2.0)]])
+    np.testing.assert_allclose(logp, -0.5 * np.log(4 * np.pi) - 0.25)

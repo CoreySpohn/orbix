@@ -279,6 +279,7 @@ def linear_gaussian_conditional(
     prior = jnp.diag(jnp.broadcast_to(prior, (p,))) if prior.ndim < 2 else prior
     present = jnp.any(precision != 0, axis=(-2, -1))
     target = jnp.where(present[:, None], target, 0.0)
+    design = jnp.where(present[:, None, None], design, 0.0)
     weighted = jnp.einsum("tkl,tlp->tkp", precision, design)
     information = prior + jnp.einsum("tkp,tkq->pq", design, weighted)
     drive = jnp.einsum("tkp,tk->p", weighted, target)
