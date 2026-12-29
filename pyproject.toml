@@ -108,7 +108,7 @@ known_first_party = ["orbix"]
 optional_dependencies_dev_groups = ["docs", "test"]
 
 [tool.ty.environment]
-python-version = "3.11"
+python-version = "3.12"
 
 [tool.ty.src]
 include = ["src/orbix"]
