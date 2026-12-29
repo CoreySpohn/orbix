@@ -426,8 +426,8 @@ which matters when we predict how bright the planet looks.
 
 ## Change the tilt
 
-The tilt is the one element that sets both the shape of the track and the bounds on the phase
-angle. We rebuild the orbit at three inclinations and compare.
+The tilt sets the bounds on the phase
+angle. We hold the other elements fixed and compare the tracks at three inclinations.
 
 ```{code-cell} ipython3
 def at_inclination(i_deg):
@@ -468,7 +468,7 @@ ax.set_xlabel("Time [d]")
 ax.set_ylabel("Phase angle [deg]");
 ```
 
-At 0 degrees the orbit is seen face-on, a circle, and the phase angle stays at 90 degrees
+At 0 degrees the orbit is seen face-on, a nearly circular ellipse, and the phase angle stays at 90 degrees
 throughout. At 90 degrees it is seen edge-on, a line, and the phase angle sweeps its whole range from
 full phase to new phase. The 60 degree orbit of this tutorial sits between them.
 
