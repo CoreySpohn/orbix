@@ -262,8 +262,8 @@ def test_the_view_has_the_named_marks_in_one_ra_left_frame():
     assert isinstance(axes, AxisSpec)
     assert axes.x_reverse is True
     assert axes.aspect == "equal"
-    assert axes.x_label == "RA offset [arcsec]"
-    assert axes.y_label == "Dec offset [arcsec]"
+    assert axes.x_label == "East offset [arcsec]"
+    assert axes.y_label == "North offset [arcsec]"
     # every track sample and every error-bar end lies inside the fixed limits
     rows = np.concatenate(
         [

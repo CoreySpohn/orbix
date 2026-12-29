@@ -4,8 +4,8 @@ Provides an observer that interpolates a pre-computed L2 halo orbit to give
 the telescope position at any time.  Based on the EXOSIMS
 ``ObservatoryL2Halo`` implementation.
 
-The halo orbit data is stored as an ``.npz`` file (converted from the EXOSIMS
-MATLAB data by ``scripts/convert_halo_mat.py``).
+The halo orbit data is an ``.npz`` file, converted from the EXOSIMS MATLAB
+data, that ships with the package in ``orbix/observatory/data``.
 """
 
 from __future__ import annotations
@@ -68,7 +68,7 @@ def _load_default_halo_data() -> dict:
     if not npz_path.exists():
         raise FileNotFoundError(
             f"Halo orbit data not found at {npz_path}. "
-            "Run scripts/convert_halo_mat.py to generate it."
+            "It ships with orbix, so this installation is incomplete: reinstall orbix."
         )
     return dict(np.load(npz_path))
 

@@ -13,7 +13,7 @@ checked only when a plot function is first touched.
 
 from hwoutils.lazy import lazy_names
 
-SKY_AXIS_LABELS = ("RA offset [arcsec]", "Dec offset [arcsec]")
+SKY_AXIS_LABELS = ("East offset [arcsec]", "North offset [arcsec]")
 
 _LAZY = {
     "animate_orbit": "anim",

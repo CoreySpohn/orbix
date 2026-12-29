@@ -115,7 +115,7 @@ def _frame_geometry(orbit):
 def _orbit_arrays(value, times, dist_pc, trig_solver, *, angular=False):
     """Return host tracks and mark geometry, or None for a bare-array input.
 
-    Engine time arguments are float days from the object's epoch. Batch
+    Time arguments are float days on the time axis of the object's epoch_d. Batch
     axes are flattened into K tracks; T is the one-dimensional time grid.
     System tracks are planet positions relative to body zero (the star).
     """
@@ -167,7 +167,7 @@ def _sky_xy(orbit_or_radec, time_d, dist_pc, trig_solver):
         dec = np.atleast_2d(np.asarray(orbit_or_radec[1]))
         if ra.shape != dec.shape or ra.ndim != 2:
             raise ValueError(
-                "an (ra, dec) pair needs two (T,) or two (K, T) arrays, got "
+                "an (east, north) pair needs two (T,) or two (K, T) arrays, got "
                 f"{ra.shape} and {dec.shape}"
             )
         tracks = np.stack([ra, dec], axis=-1)
@@ -176,7 +176,7 @@ def _sky_xy(orbit_or_radec, time_d, dist_pc, trig_solver):
         if tracks.ndim != 3 or tracks.shape[-1] != 2:
             raise ValueError(
                 "expected an orbit, a (K, T, 2) array of arcsec offsets, "
-                f"or an (ra, dec) pair of (T,) or (K, T) arrays; got shape "
+                f"or an (east, north) pair of (T,) or (K, T) arrays; got shape "
                 f"{tracks.shape}"
             )
     if not np.issubdtype(tracks.dtype, np.number):
@@ -401,14 +401,16 @@ def prepare_sky_track(
         orbit_or_radec: A ``FrameOrbit`` with ``dist_pc``, a ``System``
             with its stored distance,
             or bare tracks
-            in arcsec: an array shaped ``(K, T, 2)`` of (RA, Dec) offsets,
-            borrowed as given, or an ``(ra, dec)`` pair of ``(T,)`` or
-            ``(K, T)`` arrays. A tuple or list of two is always read as an
-            ``(ra, dec)`` pair. A row with a nonfinite coordinate is a gap.
-        time_d: Float days from the engine object's epoch, shape ``(T,)``.
+            in arcsec: an array shaped ``(K, T, 2)`` of (east, north)
+            offsets, borrowed as given, or an ``(east, north)`` pair of
+            ``(T,)`` or ``(K, T)`` arrays. A tuple or list of two is always
+            read as an ``(east, north)`` pair. A row with a nonfinite
+            coordinate is a gap.
+        time_d: Float days on the time axis of the orbit's ``epoch_d`` (for a
+            ``System``, days from its ``SkyFrame`` epoch), shape ``(T,)``.
         dist_pc: Distance in parsecs for a frame orbit. A system
             uses its stored distance.
-        trig_solver: Engine solver strategy (Markley, Halley, or Grid).
+        trig_solver: Kepler solver strategy (Markley, Halley, or Grid).
             None uses the input object's default.
         source_ids: The scientific source of each track: None (every track
             is one source, ``"track"``), one name for every track, or K
@@ -420,7 +422,7 @@ def prepare_sky_track(
             with the track.
         observations: Optional ``(xy_arcsec, xerr_arcsec, yerr_arcsec)``
             of observed positions, shaped ``(P, 2)``, ``(P,)``, ``(P,)``,
-            with symmetric one-sigma errors along RA and Dec.
+            with symmetric one-sigma errors along east and north.
         iwa_arcsec: Optional inner-working-angle radius in arcsec, drawn
             as a shaded disk about the star.
         history: None for no trail, ``"all"`` for a trail growing from the
@@ -438,12 +440,13 @@ def prepare_sky_track(
         An ``eyepiece.prepared.Sequence`` over a ``TrackView`` with element
         IDs ``path/<k>`` (full tracks), ``trail/<k>`` (when ``history`` is
         given), ``head/<k>`` (the held sample), ``observations``, ``iwa``,
-        ``star``, and ``clock``. RA increases to the left, with equal x
+        ``star``, and ``clock``. East increases to the left, with equal x
         and y scale. Times are days since the first sample; the first
         sample's input time is the sequence ``epoch``.
 
     Raises:
-        TypeError: If the orbit door is missing a propagation argument.
+        TypeError: If an orbit input is missing a propagation argument
+            (``time_d``, or ``dist_pc`` for a ``FrameOrbit``).
         ValueError: If the tracks, times, per-track arguments,
             observations, IWA radius, history, or clock format are
             malformed, naming the argument. Time, history, and clock-format
@@ -512,8 +515,9 @@ def prepare_sky_view(
 
     Args:
         orbit_or_radec: As for ``prepare_sky_track``.
-        time_d: Float days from the engine object's epoch, shape ``(T,)``.
-            Orbit door only; bare tracks are drawn as given.
+        time_d: Float days on the time axis of the orbit's ``epoch_d`` (for a
+            ``System``, days from its ``SkyFrame`` epoch), shape ``(T,)``.
+            For an orbit input only; bare tracks are drawn as given.
         dist_pc: As for ``prepare_sky_track``.
         trig_solver: As for ``prepare_sky_track``.
         source_ids: As for ``prepare_sky_track``.
@@ -523,10 +527,11 @@ def prepare_sky_view(
 
     Returns:
         A ``TrackView`` with ``path/<k>``, ``observations``, ``iwa``, and
-        ``star`` marks, RA increasing to the left.
+        ``star`` marks, east increasing to the left.
 
     Raises:
-        TypeError: If the orbit door is missing a propagation argument, or
+        TypeError: If an orbit input is missing a propagation argument
+            (``time_d``, or ``dist_pc`` for a ``FrameOrbit``), or
             ``time_d`` is given with bare tracks.
         ValueError: As for ``prepare_sky_track``.
     """
