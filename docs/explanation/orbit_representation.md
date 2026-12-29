@@ -42,7 +42,7 @@ from orbix.system import FrameChart, FrameOrbit, from_axis_angle, rotate
 
 jax.config.update("jax_enable_x64", True)
 hwostyle.use("light")
-mu = G * Msun2kg
+mu = G * Msun2kg  # G is in AU^3 kg^-1 d^-2, so mu is in AU^3/d^2
 
 
 def orbit_from(W_rad, w_rad, i_rad=np.deg2rad(60.0), e=0.0167, M0_rad=0.0, epoch_d=0.0):
@@ -119,6 +119,10 @@ The eccentricity is the one change. The Earth's own value gives an ellipse that 
 reads as a circle, and the eccentricity vector, periapsis and apoapsis below would be too
 small to see. We use a visibly eccentric value, and every step works unchanged at the
 Earth's. The two angles $\omega$ and $M_0$ are set to values we can tell apart in the figures.
+`FrameOrbit.from_classical` takes its angles in radians and checks no values. An inclination
+in degrees, or an eccentricity of 1 or more, is stored without an error.
+`System.from_classical` refuses an eccentricity outside $[0, 1)$ and an inclination beyond
+$\pm\pi$.
 
 ```{code-cell} ipython3
 elements = dict(a_AU=1.0, e=0.3, i_deg=60.0, W_deg=40.0, w_deg=65.0, M0_deg=40.0)
@@ -477,9 +481,9 @@ says where $\varpi$ comes from.
 ### Where did $M_0$ go?
 
 The stored fields have no mean anomaly, and the reason needs one picture. The mean anomaly $M$
-is a steady angle: imagine a point, the **mean position**, that circles the center of the
-orbit at the constant rate $n$ and passes periapsis when $M = 0$. $M$ is the angle of that point
-measured from periapsis. This is the angle that grows steadily with time, as the
+is a steady angle: imagine a point, the **mean position**, that circles the star at the
+constant rate $n$ and passes periapsis when $M = 0$. $M$ is the angle of that point at the star,
+measured from periapsis. This circle is centered on the star, not on the center of the ellipse. This is the angle that grows steadily with time, as the
 {doc}`kepler_solvers` page explains.
 
 Measured from periapsis, the angle depends on where periapsis is, and on a circle that is

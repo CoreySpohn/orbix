@@ -54,11 +54,16 @@ Sun-like star 10 parsecs away with an Earth-like planet at 1 AU.
 - `Body(1.0)` is the star, with a mass in solar masses.
 - `Body([3.0e-6])` is a list of planet masses in solar masses, one entry per planet. Here
   the list holds one planet, with the mass of the Earth.
-- `SkyFrame(10.0)` is the distance in parsecs.
+- `SkyFrame(10.0)` is the distance in parsecs. The frame also holds the epoch, the date
+  that day zero of every orbit time means. Here it keeps its default, Julian date 0, which
+  stands for no real date. Pass `epoch=` as soon as the date of an observation matters.
 - The orbital elements are one value per planet. `a_AU` is the semi-major axis and `e` the
   eccentricity, here the Earth's. `i_rad` is the inclination, the tilt of the orbit against
   the sky plane. The remaining three, `W_rad`, `w_rad` and `M0_rad`, orient the ellipse and
   place the planet on it at `epoch_d`.
+- `epoch_d` is the day, counted from the frame's epoch, at which the mean anomaly equals
+  `M0_rad`. Here it is day zero. The {doc}`../explanation/conventions` page explains the
+  two time origins.
 
 ```{code-cell} ipython3
 system = System.from_classical(
@@ -169,7 +174,7 @@ for ax, (name, value, title) in zip(axes.ravel(), variants):
     changed = orbit_with(**{name: value})
     gray_track(ax, reference)
     t = jnp.linspace(0.0, float(changed.orbits.period_d[0]), 200)
-    result = viz.plot_sky_track(changed, time_d=t, dist_pc=10.0, ax=ax, source_ids=["Earth analog"])
+    result = viz.plot_sky_track(changed, time_d=t, ax=ax, source_ids=["Earth analog"])
     ax.plot(*epoch_position(changed), "o", color=result.parts["path/0"].get_color(), ms=6, mec="black")
     ax.set_xlim(0.2, -0.2)
     ax.set_ylim(-0.2, 0.2)
@@ -265,15 +270,12 @@ north-south direction, and the dashed line joining them is the line of nodes.
 ## Drop the line of sight
 
 A telescope cannot see the away coordinate. It sees only east and north. Dropping the third
-axis turns the circle into a curve on the sky.
+axis turns the circle into a curve on the sky. `plot_sky_track` converts AU to arcsec with the
+distance held in the system's `SkyFrame`.
 
 ```{code-cell} ipython3
 fig, ax_sky = plt.subplots(figsize=(4.8, 4.8), layout="constrained")
-viz.plot_sky_track(
-    system, time_d=time_d, dist_pc=10.0, ax=ax_sky, source_ids=["Earth analog"]
-)
-ax_sky.set_xlabel("East offset [arcsec]")
-ax_sky.set_ylabel("North offset [arcsec]");
+viz.plot_sky_track(system, time_d=time_d, ax=ax_sky, source_ids=["Earth analog"])
 ```
 
 The circle projects to an ellipse. It keeps its full size along the line of nodes, which is
@@ -420,9 +422,10 @@ print(f"phase angle range: {float(phase_deg.min()):.1f} to {float(phase_deg.max(
 print(f"bound for i = 60 deg: {90 - 60} to {90 + 60} deg")
 ```
 
-The phase angle swings once per orbit and touches both bounds. A tilted orbit therefore never
-shows the planet at full phase, $\beta = 0^\circ$, or at new phase, $\beta = 180^\circ$,
-which matters when we predict how bright the planet looks.
+The phase angle swings once per orbit and touches both bounds. An orbit that is not edge-on
+therefore never shows the planet at full phase, $\beta = 0^\circ$, or at new phase,
+$\beta = 180^\circ$, which matters when we predict how bright the planet looks. Only an
+edge-on orbit, $i = 90^\circ$, reaches both.
 
 ## Change the tilt
 
@@ -441,12 +444,12 @@ def at_inclination(i_deg):
 fig, axes = plt.subplots(1, 3, figsize=(9.6, 3.4), layout="constrained", sharey=True)
 for ax, i_deg in zip(axes, (0.0, 60.0, 90.0)):
     tilted = at_inclination(i_deg)
-    viz.plot_sky_track(tilted, time_d=time_d, dist_pc=10.0, ax=ax, source_ids=["Earth analog"])
+    viz.plot_sky_track(tilted, time_d=time_d, ax=ax, source_ids=["Earth analog"])
     ax.set_xlim(0.12, -0.12)
     ax.set_ylim(-0.12, 0.12)
     ax.set_title(f"$i = {i_deg:.0f}^\\circ$")
-    ax.set_xlabel("East offset [arcsec]")
-    ax.set_ylabel("North offset [arcsec]" if i_deg == 0.0 else "")
+    if i_deg > 0.0:
+        ax.set_ylabel("")
 for i_deg in (0.0, 60.0, 90.0):
     beta = jnp.rad2deg(at_inclination(i_deg).solve(time_d).phase_angle_rad(1))
     print(f"i = {i_deg:4.0f} deg: phase angle from {float(beta.min()):5.1f} to {float(beta.max()):5.1f} deg, "

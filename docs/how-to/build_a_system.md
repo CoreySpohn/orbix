@@ -74,22 +74,23 @@ tracks = viz.plot_sky_track(
     source_ids=["Earth analog", "Jupiter analog"],
 )
 fig.legend([tracks.parts["path/0"], tracks.parts["path/1"]], ["Earth analog", "Jupiter analog"],
-           frameon=False, loc="outside upper center", ncol=2)
-ax.set_xlabel("East offset [arcsec]")
-ax.set_ylabel("North offset [arcsec]");
+           frameon=False, loc="outside upper center", ncol=2);
 ```
 
 The ephemeris has the star as body 0 and then the planets in the order given, so Jupiter
-is body 2. Its position arrays are barycentric, and its observable methods, such as
+is body 2. Its position arrays are barycentric. Its position observables, such as
 `offset_arcsec(2)`, take the star as the reference unless you name another body.
+`radial_velocity_m_per_s` takes the barycenter as the reference unless you name a body.
 
 ## What an orbit is relative to
 
 The orbit of planet $j$ is the Jacobi orbit: planet $j$ relative to the center of mass of
-the star and every inner planet, with the gravitational parameter of all of that mass.
+the star and every inner planet. Its gravitational parameter is
+$G(M_\star + m_1 + \dots + m_j)$: the mass of those bodies and of planet $j$ itself.
 The order of the planets therefore matters, and the chain must run inner to outer. The
-observables of the `Ephemeris` still report a planet relative to the star, or to any body
-you name as `reference`, so the Jacobi bookkeeping stays inside the system.
+observables of the `Ephemeris` still report a planet relative to the star (the radial
+velocity relative to the barycenter), or to any body you name as `reference`, so the Jacobi
+bookkeeping stays inside the system.
 
 ## From a Cartesian snapshot
 
@@ -108,7 +109,7 @@ origin_velocity = jnp.array([0.01, -0.02, 0.03])
 input_position = origin_AU + jnp.array(
     [[0.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 5.2, 0.0]]
 )
-# Circular speeds around the mass each planet orbits: the star and the inner planets.
+# Circular speeds from each planet's Jacobi mu: the star, the inner planets and the planet.
 mu_enclosed = enclosed_mu(jnp.array(1.0), planet_masses)
 speeds = jnp.sqrt(mu_enclosed / radius_AU)
 input_velocity = jnp.zeros((3, 3)).at[1:, 0].set(speeds) + origin_velocity
@@ -155,6 +156,11 @@ Julian date to no better than a fraction of a day, so the subtraction happens on
 in double precision before the device sees the times. Give the frame an
 `hwoutils.epoch.Epoch` and convert dates with `SkyFrame.time_d`.
 
+`Epoch(jd)` takes a Julian date in days. `Epoch(jd1, jd2)` takes a Julian date in two parts,
+whose sum is the date. A modified Julian date is `Epoch(2400000.5, mjd)`, and
+`SkyFrame.time_d` takes `jd=` or `mjd=`. orbix applies no time-scale conversion: give the
+epoch and every date in the same time scale.
+
 ```{code-cell} ipython3
 frame = SkyFrame(10.0, epoch=Epoch(2462502.5))  # 2030-01-01
 dates_jd = 2462502.5 + np.array([0.0, 91.31, 182.62])
@@ -180,6 +186,17 @@ track = viz.plot_sky_track(
 ax.plot(east, north, "o", color=track.parts["path/0"].get_color(), mec="black", ms=7)
 for x, y, day in zip(np.asarray(east), np.asarray(north), days):
     ax.annotate(f"day {day:.0f}", (x, y), textcoords="offset points", xytext=(8, 6))
-ax.set_xlabel("East offset [arcsec]")
-ax.set_ylabel("North offset [arcsec]");
 ```
+
+The frame can also hold the sky position of the system. `ra_deg` and `dec_deg` are its right
+ascension and declination in degrees, ICRS (J2000), at the epoch. Give both or neither, each
+with the shape of `dist_pc`. The frame refuses a declination outside -90 to 90 degrees.
+`pm_east_mas_per_yr` and `pm_north_mas_per_yr` are the proper motion of the system barycentre
+in mas per Julian year, the east one including the factor $\cos\delta$. Give both or neither,
+each with the shape of `dist_pc`. A frame with only one of a pair, or with a shape other than
+that of `dist_pc`, raises a ValueError.
+`parallax_mas` is the parallax in mas, 1000 mas divided by `dist_pc`. `parallax_factor(time_d,
+observer)` returns the east and north parallax factors in AU at `time_d` days from the epoch,
+for an `orbix.observatory.AbstractObserver`. A source with a parallax of `plx` mas is displaced
+by `plx` times each factor, in mas. It raises a TypeError for any other observer, and a
+ValueError if the frame has no `ra_deg` and `dec_deg`.

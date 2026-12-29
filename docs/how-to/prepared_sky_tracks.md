@@ -79,7 +79,7 @@ errors, and forty posterior draws scattered around it, each with a weight.
 
 ```{code-cell} ipython3
 DIST_PC = 10.0
-MU = G * Msun2kg
+MU = G * Msun2kg  # G is in AU^3 kg^-1 d^-2, so MU is in AU^3/d^2
 A_AU, ECC, INC_RAD = 1.3, 0.31, 1.05
 BIG_OMEGA_RAD, SMALL_OMEGA_RAD, M0_RAD = 2.3, -0.7, 0.4
 T0_D = 0.0  # float days from the chosen epoch
@@ -150,8 +150,6 @@ view = prepare_sky_view(
 )
 fig, ax = plt.subplots(figsize=(4.2, 4.0), layout="constrained")
 fan_still = mpl.render(view, ax=ax, cast=CAST, profile=PROFILE)
-ax.set_xlabel("East offset [arcsec]")
-ax.set_ylabel("North offset [arcsec]")
 print(len(fan_still.parts), "parts, including", sorted(fan_still.parts)[:4])
 ```
 
@@ -166,7 +164,10 @@ one call.
 the propagated epochs. Its template adds a head per draw (`head/<k>`), which
 holds the propagated position at the current sample, and a clock. `history`
 adds a trail per draw: `"all"` grows from the first sample, and an integer
-keeps a sliding window of that many samples, here about ninety days.
+keeps a sliding window of that many samples, here about ninety days. The
+default, `None`, draws no trail. `prepare_sky_track` raises a ValueError for
+an integer below 1 and for `"none"`, which is the value `animate_orbit` takes
+for no trail.
 
 ```{code-cell} ipython3
 sequence = prepare_sky_track(
@@ -215,8 +216,6 @@ picks = [0, 60, 120]
 fig, axes = plt.subplots(1, 3, figsize=(10.0, 3.6), layout="constrained")
 strip = mpl.render(sequence.strip(picks), axes=axes, cast=CAST, profile=PROFILE)
 for ax in axes:
-    ax.set_xlabel("East offset [arcsec]")
-    ax.set_ylabel("North offset [arcsec]")
     ax.tick_params(labelleft=True)
 for name, artist in strip.parts.items():
     if "head" in name:

@@ -1,7 +1,7 @@
 """Sky-plane and 3D orbit plots: extract, delegate to eyepiece, decorate.
 
 orbix supplies only what eyepiece cannot know: how to turn an orbit into
-tracks (propagation, projection, units), which axis is RA (and that
+tracks (propagation, projection, units), which axis is east (and that
 astronomers draw it increasing to the left), and where periapsis and the
 nodes sit. The sky plane is prepared once (``orbix.viz._prepare``) and
 drawn by ``eyepiece.mpl``; the 3D rendering is eyepiece's ``trail``, so
@@ -11,7 +11,7 @@ Every function that accepts an orbit also accepts bare track arrays, for
 consumers holding precomputed coordinates (a CSV of posterior traces, a
 cached ephemeris) rather than a live orbit. Bare sky tracks
 are arcsec offsets; bare 3D positions are in the caller's units, so no
-axis labels are set on that door.
+axis labels are set for them.
 """
 
 import dataclasses
@@ -74,8 +74,7 @@ def size_by_radius(
 
     The base marker size is the anchor the depth cue swells around, so it
     is the place physical meaning lives. This maps radii onto diameters
-    the same way the original hand-tuned renders mapped mass onto marker
-    size: geometrically between ``ms_range`` across
+    geometrically between ``ms_range`` across
     ``radius_range_Rearth`` (Mercury to Jupiter by default), so a
     super-Earth reads visibly larger than a sub-Earth without Jupiter
     dwarfing everything. Radii outside the range clip to its ends.
@@ -158,19 +157,20 @@ def plot_sky_track(
     ``FrameOrbit.from_classical``, for instance) becomes a fan of K
     tracks faded by ``weights``; a single orbit becomes one track. The
     tracks are prepared once with ``prepare_sky_view`` and drawn with
-    ``eyepiece.mpl.render``, which owns the equal aspect, RA increasing to
+    ``eyepiece.mpl.render``, which owns the equal aspect, east increasing to
     the left, the central star, the shaded inner-working-angle disk, and
     the observation error bars.
 
     Args:
         orbit_or_radec: A ``FrameOrbit`` (requiring ``dist_pc``), a ``System``
             (using its stored distance), or bare arcsec tracks: an
-            array shaped ``(K, T, 2)``, or an ``(ra, dec)`` pair of
+            array shaped ``(K, T, 2)``, or an ``(east, north)`` pair of
             ``(T,)`` or ``(K, T)`` arrays.
-        time_d: Float days from the engine object's epoch, shape ``(T,)``.
+        time_d: Float days on the time axis of the orbit's ``epoch_d`` (for a
+            ``System``, days from its ``SkyFrame`` epoch), shape ``(T,)``.
         dist_pc: Distance in parsecs for a frame orbit. A system
             uses its stored distance.
-        trig_solver: Engine solver strategy (Markley, Halley, or Grid).
+        trig_solver: Kepler solver strategy (Markley, Halley, or Grid).
             None uses the input object's default.
         ax: Axes to draw into. None creates a new figure and axes. An axes
             that already holds data keeps it in view: the new limits grow
@@ -316,9 +316,10 @@ def plot_orbit(
         orbit_or_xyz: A ``FrameOrbit``, a ``System`` (planets relative to its
             star), or bare positions shaped ``(T, 3)``
             or ``(K, T, 3)``. Bare positions are in whatever units the
-            caller made them, so no axis labels are set on that door.
-        time_d: Float days from the engine object's epoch, shape ``(T,)``.
-        trig_solver: Engine solver strategy (Markley, Halley, or Grid).
+            caller made them, so no axis labels are set for them.
+        time_d: Float days on the time axis of the orbit's ``epoch_d`` (for a
+            ``System``, days from its ``SkyFrame`` epoch), shape ``(T,)``.
+        trig_solver: Kepler solver strategy (Markley, Halley, or Grid).
             None uses the input object's default.
         ax: A ``projection="3d"`` axes to draw into. None creates one.
         style: A color, or a ``SourceStyles`` entry (which also sets the
@@ -334,9 +335,9 @@ def plot_orbit(
         depth: Forwarded to ``eyepiece.plot.trail``: how the path shows which
             half faces the camera. ``None`` takes trail's own default,
             the hidden-line convention -- the whole orbit dashed and dim
-            with the near half overdrawn solid. ``"markers"`` restores the
-            older per-point markers, which also restores the star-chart
-            look when no ``style`` is given. ``"none"`` drops the cue.
+            with the near half overdrawn solid. ``"markers"`` draws
+            per-point markers, and with no ``style`` gives the star-chart
+            look described under ``style``. ``"none"`` drops the cue.
         marker_scale: Forwarded to ``trail``: marker AREA in points
             squared (matplotlib's ``scatter(s=)``) at full illumination,
             for the per-point depth cue a still figure needs. Pass ``0.0``

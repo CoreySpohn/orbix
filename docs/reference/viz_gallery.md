@@ -32,7 +32,7 @@ from orbix import viz
 
 hwostyle.use("light")
 
-MU = G * Msun2kg
+MU = G * Msun2kg  # G is in AU^3 kg^-1 d^-2, so MU is in AU^3/d^2
 styles = ep.style.SourceStyles(["planet b", "planet c", "planet d"])
 
 # One eccentric, inclined orbit carries most of this page. Its elements are named
@@ -113,9 +113,8 @@ matplotlib.rcParams["figure.dpi"] = 160
 The sky-plane track in arcseconds, with the star at the origin and an equal aspect. East
 offset increases to the left, as on the sky, and north is up. The direction and the aspect
 are part of the prepared view, not options. `iwa_arcsec` shades the inner working angle a
-coronagraph cannot see into. The function labels its axes "RA offset" and "Dec offset", so
-the figures here relabel them "East offset" and "North offset", the names the
-{doc}`../explanation/conventions` page uses. Do the same in your own figures.
+coronagraph cannot see into. The axes are the east and north offsets of the
+{doc}`../explanation/conventions` page.
 
 ```{code-cell} ipython3
 result = viz.plot_sky_track(
@@ -126,8 +125,6 @@ result = viz.plot_sky_track(
     profile=replace(ep.style.snapshot_profile(), colors=(styles["planet b"]["color"],)),
     iwa_arcsec=0.06,
 )
-result.ax.set_xlabel("East offset [arcsec]")
-result.ax.set_ylabel("North offset [arcsec]");
 ```
 
 The same function draws a `(K,)`-batched orbit as a fan of candidates faded
@@ -177,8 +174,6 @@ result = viz.plot_sky_track(
     iwa_arcsec=0.06,
     observations=epochs,
 )
-result.ax.set_xlabel("East offset [arcsec]")
-result.ax.set_ylabel("North offset [arcsec]");
 ```
 
 Bare arrays work anywhere an orbit does, so tracks loaded from a file draw the same way:
@@ -191,8 +186,8 @@ the frame in AU/day; positive dz/dt means receding. The 3D axes show these compo
 directly. Looking along the line of sight from the observer, `elev=-90, azim=90`, shows
 east to the left and north up, matching the sky panel.
 
-`plot_orbit` draws star-centric orbits in AU, one colour per body from a shared
-`SourceStyles`. `marks` adds the exact periapsis as a diamond in each planet's colour. Set the
+`plot_orbit` draws star-centric orbits in AU, in one style per call. Calling it once per
+planet with a shared `SourceStyles`, as below, gives one colour per body. `marks` adds the exact periapsis as a diamond in each planet's colour. Set the
 camera before calling, because the depth cue on a still is baked from the camera at call time,
 which is why the 3D axes are made by hand. The how-to {doc}`../how-to/plot_orbits` draws this
 figure beside the same system on the sky.
@@ -239,7 +234,7 @@ heads alone.
 
 `rotate` controls the camera sweep. A dict of `(start_deg, stop_deg)` pairs gives manual
 control, and any axis left out is held, so the call below sweeps azimuth alone with the
-elevation pinned. `rotate="auto"` instead travels a cone about the orbit normal at fixed
+elevation pinned. The default, `rotate="auto"`, travels a cone about the orbit normal at fixed
 tilt, which holds the drawn size of one orbit exactly but moves azimuth and elevation together, and
 `None` holds the camera still.
 
@@ -309,9 +304,6 @@ mpl.render(view, ax=axes[0], cast=cast, profile=profile)
 axes[0].set_title("prepare_sky_view", fontsize=10.5)
 mpl.render(sequence.frame(100), ax=axes[1], cast=cast, profile=profile)
 axes[1].set_title("prepare_sky_track, frame 100", fontsize=10.5)
-for ax in axes:
-    ax.set_xlabel("East offset [arcsec]")
-    ax.set_ylabel("North offset [arcsec]")
 ```
 
 ## The same plot, different options
@@ -349,8 +341,6 @@ for ax, (label, kw) in zip(axes.ravel(), variants):
         **{"profile": planet_b_profile, **kw},
     )
     ax.set_title(label, fontsize=10.5)
-    ax.set_xlabel("East offset [arcsec]")
-    ax.set_ylabel("North offset [arcsec]")
 ```
 
 With a cast, `source_ids=` has the renderer color each track by its source, so the three

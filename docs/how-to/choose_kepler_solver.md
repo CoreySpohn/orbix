@@ -57,9 +57,11 @@ matplotlib.rcParams["figure.dpi"] = 140
 
 ## Pass a solver to a propagation call
 
-Every call that solves an orbit accepts `solver=`: `FrameOrbit.at`, `FrameOrbit.offsets_arcsec`,
-`System.solve`, and `orbix.kepler.kepler` itself. Solvers are static, equal configurations
-share a compiled trace, and each has the same call signature.
+These calls accept `solver=`: `FrameOrbit.at`, `at_each`, `offsets_arcsec`,
+`plane_coordinates` and `perifocal_coordinates`, `System.solve`, and `orbix.kepler.kepler`
+itself. The `orbix.viz` functions that propagate an orbit take the same solver as
+`trig_solver=`. Solvers are static, equal configurations share a compiled trace, and each has
+the same call signature.
 
 ```{code-cell} ipython3
 default = system.solve(time_d)

@@ -15,7 +15,9 @@ kernelspec:
 The frame is fixed. The {doc}`conventions` page defined it, and {doc}`orbit_representation`
 showed how a `FrameOrbit` stores an orbit in it without the singular places of the classical
 elements. A fitting code needs one more thing: a vector of real numbers it can move freely,
-with no wall at $e = 1$ and no angle that repeats. A **chart** is a map between such a vector
+with no wall at $e = 1$. An angle among them is a plain real number on which the orbit depends
+periodically, and each chart's `periods` lists the period of every coordinate, in radians, or
+`None` for a coordinate without one. A **chart** is a map between such a vector
 and an orbit in the fixed frame, and every chart below produces the same kind of orbit, in
 the same frame. Only the coordinates differ.
 The name is borrowed from map making, for a reason the section {ref}`why-charts` shows once
@@ -50,7 +52,7 @@ jax.config.update("jax_enable_x64", True)
 hwostyle.use("light")
 
 
-mu = G * Msun2kg
+mu = G * Msun2kg  # G is in AU^3 kg^-1 d^-2, so mu is in AU^3/d^2
 
 
 def orbit_from(e, w, m0):
@@ -140,6 +142,7 @@ The chart takes two plane coordinates $u = (u_x, u_y)$ over the whole real plane
 of allowed vectors by $u / \sqrt{1 + |u|^2}$. The disk is the set of vectors with length below one, which
 are the bound orbits, and this map reaches every point of it from the whole plane, with a length that
 rises smoothly toward one as $|u|$ grows. Any $u$, however large, gives a vector of length below one.
+`plane_to_disk` computes this map, and `disk_to_plane` computes its inverse.
 
 Here is the map on rings and rays. The left panel is the $u$ plane, with rings at four radii
 and rays at twelve angles, and the right panel is where the map puts them. The dot is the
@@ -291,8 +294,8 @@ for chart in (ClassicalChart(), EccentricityVectorChart(), FrameChart()):
 
 The classical and eccentricity-vector charts return `inf` in the inclination coordinate.
 `FrameChart` returns finite numbers, because it stores the orientation as a quaternion
-$v = (v_w, v_x, v_y, v_z)$ and the orbit uses only the direction $v / |v|$. It is the chart
-with no poles.
+$v = (v_w, v_x, v_y, v_z)$ and the orbit uses only the direction $v / |v|$. It has no poles.
+`CartesianChart`, listed below, has none either, because it holds a position and a velocity.
 
 (why-charts)=
 ## Why these are called charts
@@ -345,8 +348,13 @@ below).
 
 So the orbit is not any of these coordinate lists. The orbit is the `FrameOrbit` in the fixed
 frame; a chart is one page of the atlas, a way of writing that orbit down as numbers. Every
-chart reads and writes the same `FrameOrbit`, the way two pages agree on a city both show. Here
-one orbit goes through two charts and back, and the sky positions agree.
+chart except `ThieleInnesChart` reads and writes the same `FrameOrbit`, the way two pages agree
+on a city both show. `ThieleInnesChart`, below, covers one of the two line-of-sight sheets, the
+one its `sheet` selects (+1 by default). An orbit on the other sheet comes back reflected
+through the sky plane, with the same sky track and the opposite away coordinate and radial
+velocity. That chart also takes the rate from its `ln_n_rad_per_d` coordinate and ignores the
+`mu_AU3_per_d2` passed to `to_orbit`. Here one orbit goes through two charts and back, and the
+sky positions agree.
 
 ```{code-cell} ipython3
 for chart in (ClassicalChart(), EccentricityVectorChart()):
@@ -397,6 +405,15 @@ over coordinates by
 $$
 \log p(x) = \log p\bigl(\text{chart.to\_orbit}(x)\bigr) + \text{chart.log\_volume}(x).
 $$
+
+Here $p(\text{orbit})$ is a density against one reference measure that every chart shares:
+the normalized Haar measure of the orientation,
+$\mathrm{d}(\cos i)\,\mathrm{d}\Omega\,\mathrm{d}(M_0 + \omega) / 8\pi^2$, times
+$\mathrm{d}e_x\,\mathrm{d}e_y$, times $\mathrm{d}(\ln a)$. For `ThieleInnesChart` it is that
+measure times $\mathrm{d}(\ln \mu)$.
+A density written over other variables, such as $(a, e, i, \Omega, \omega, M_0)$ or
+$(e, \omega)$, must first be converted to this measure. The formula raises no error if it is
+not.
 
 The quaternion chart below has one coordinate with no counterpart in the orbit, its length, and
 its volume term is what keeps that length near one.
@@ -524,6 +541,22 @@ The sky position computed as a matrix times the constants is the sky position of
 to rounding. A fit can therefore treat those four coordinates exactly, as a linear
 problem, and keep the nonlinear solver for the rest.
 
+Two functions of `orbix.system` solve that linear problem at a fixed shape. Both refuse input
+that is not float64.
+
+- `fit_linear_map(orbit_shape, time_d, x, y, cov_or_errors)` is the least-squares fit. The
+  offsets `x` (east) and `y` (north) are in AU, an offset in arcsec times the distance in pc.
+  It returns the block `[[B, G], [A, F]]` in AU, the covariance of (A, B, F, G) in AU^2, the
+  chi-square and the numerical rank.
+- `linear_gaussian_conditional(design, target, precision, prior_precision)` takes a design
+  such as `sky_design` and a zero-mean Gaussian prior on the constants. It returns the mean
+  and the Cholesky factor of the conditional, and the log marginal likelihood.
+
+`sky_block_to_frame` turns a block back into `a_AU` and `quat` on one line-of-sight sheet,
+and `frame_to_sky_block` does the reverse. `line_of_sight_sheet` gives the sheet of an orbit,
++1 or -1, and `sky_block_geometry` gives the largest singular value of the block and the gap
+between the squares of its two singular values.
+
 ## Which chart for which job
 
 - `ClassicalChart`: the coordinates are the elements one would publish, each mapped to the
@@ -535,7 +568,11 @@ problem, and keep the nonlinear solver for the rest.
   length near one. It has no poles at all, and isotropic orientation is a Gaussian draw.
 - `CartesianChart`: the coordinates are a position and a velocity-like triple at the epoch.
   Use it when the data constrain a state, such as a single astrometric epoch with a velocity.
-- `ThieleInnesChart`: the four Thiele-Innes constants among the coordinates, as above.
+  It has no poles: circular and face-on orbits are regular, and only exactly radial states,
+  which are not bound orbits, are excluded.
+- `ThieleInnesChart`: the four Thiele-Innes constants among the coordinates, as above. It
+  covers one line-of-sight sheet, and it takes the rate from `ln_n_rad_per_d`, not from
+  `mu_AU3_per_d2`.
 
 `CartesianChart` is the one we have not yet used, so we print the coordinates of the same orbit.
 
@@ -551,8 +588,35 @@ The first three are the position of the planet in AU, in the (east, north, away)
 
 A chart is a choice of coordinates, not of prior. The density over coordinates is a
 density over orbits plus the volume the chart adds, so it differs from chart to chart, and
-every chart gives the orbit back. A fit states the density over orbits once, and
+every chart gives the orbit back, `ThieleInnesChart` only on its own sheet. A fit states the
+density over orbits once, and
 [the fitting guide](https://photomancy.readthedocs.io/en/latest/how-to/fit_ready_orbits.html) shows it with a chart around it.
+
+Besides `to_orbit`, `from_orbit` and `log_volume`, every chart has the methods a fit uses.
+
+- `sample_coordinates(key, orbit)` returns the coordinates of an orbit, with every angle
+  coordinate reduced to $[0, 2\pi)$. For `FrameChart` it also draws the length and sign of the
+  quaternion from the gauge law with the JAX key `key`. The other charts do not use the key.
+- `unit_coordinates(c, orbit)` does the same with the gauge taken from values `c` in $(0, 1)$.
+  The trailing axis of `c` has `gauge_unit_size` values: two for `FrameChart` (length and
+  sign), and none for the other charts.
+- `constrain(y, support)` maps unbounded coordinates `y` into the bounds of a prior. It returns
+  the chart coordinates and $\log|\mathrm{d}x/\mathrm{d}y|$. `support` is a dict with two
+  optional keys: `"ln_size"`, the `(low, high)` interval of the first coordinate ($\ln a$, or
+  $\ln n$ for `ThieleInnesChart`), and `"e"`, the interval of the eccentricity. On the charts
+  with $(u_x, u_y)$ only the upper end of `"e"` enters the map, so eccentricities below a
+  positive lower end are still reached. `CartesianChart` has neither coordinate and ignores
+  both keys.
+- `unconstrain(x, support)` is the inverse of `constrain`. A row outside the bounds is NaN.
+- `exclude(x)` replaces coordinates that have no orbit by a regular point, and returns a mask
+  of them: zero position or radial motion for `CartesianChart`, a zero sky block for
+  `ThieleInnesChart`. The other charts exclude nothing.
+- `ThieleInnesChart.implied_mu(x)` returns the gravitational parameter $n^2 a^3$, in
+  AU^3/d^2, that the coordinates imply.
+
+`periapsis_chart_shape(T_d, e, tp_d, epoch_d)` gives $(\ln n, e_x, e_y)$ of the stored orbit
+from a period in days, an eccentricity and a time of periapsis in days. `disk_to_plane` turns
+$(e_x, e_y)$ into the $(u_x, u_y)$ of `ThieleInnesChart`.
 
 ## What to pick
 

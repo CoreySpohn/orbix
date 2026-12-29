@@ -24,6 +24,14 @@ number cannot hold a Julian date to better than the step printed below, while a 
 days from a fixed epoch it keeps a resolution of a few seconds. A target is its right ascension and
 declination in degrees, J2000.
 
+`Epoch(jd)` takes a Julian date in days. `Epoch(2400000.5, mjd)` takes a modified Julian
+date, because the two arguments add up to the Julian date. The Sun, Earth and observatory
+positions raise a ValueError for an epoch more than five centuries from J2000.
+`Epoch(60000.0)`, a modified Julian date passed as a Julian date, is such an epoch.
+No time scale is converted: the positions read every date on the time scale of the epoch.
+A UTC time read as TDB is about 69 s off, which moves the Earth about 1.4e-5 AU along its
+orbit.
+
 ```{code-cell} ipython3
 import hwostyle
 import jax
@@ -55,7 +63,9 @@ print("float32 step at 300 days [s]:", float(np.spacing(np.float32(300.0))) * 86
 ```
 
 The minimum Sun angle is 45 degrees here, a value chosen for the example, and there is no
-limit on the far side, so the maximum is 180 degrees.
+limit on the far side, so the maximum is 180 degrees. A `Spacecraft` built without the two
+keywords has the limits 0 and 180 degrees, which keep nothing out: every target is then
+reported observable at every time. Set the limits of your telescope.
 
 ```{code-cell} ipython3
 :tags: [remove-cell]
@@ -71,6 +81,12 @@ matplotlib.rcParams["figure.dpi"] = 140
 `orbix.observatory.L2HaloObserver` is the halo orbit around L2. Other observers share
 the interface: `GeocentricObserver` is the Earth, and `PrecomputedObserver` is a tabulated
 mission ephemeris.
+
+A `PrecomputedObserver` covers only the days of its table. `is_observable_at` and
+`observability` raise a ValueError for a concrete time outside that span. A traced time or
+a traced observer, as under `jax.jit` or `jax.grad`, is not checked. Outside the table the
+position is NaN and the answer is `False`, which does not mean that the target is in the
+keepout zone. Check such times first on the host with the observer's `covers` method.
 
 The observer takes the same two arguments everywhere, an epoch and days from it.
 `position_ecliptic_AU` returns the heliocentric ecliptic position in AU, the frame of the
@@ -153,8 +169,10 @@ choose `n_samples` so that the spacing is smaller than the shortest window you c
 about. The 73 samples above are one every five days, fine for a keepout that moves over
 weeks. Both functions are pure, so `jax.vmap` over targets to score a whole list.
 
-`orbix.observatory.is_observable` is the lower-level check at one position. It also takes
-Earth keepout limits, which `Spacecraft` leaves open.
+`orbix.observatory.is_observable` is the lower-level check at one position. Its Sun limits
+default to 45 and 180 degrees, unlike the 0 and 180 degrees of `Spacecraft`, so the two give
+different answers for the same target and time unless the limits are passed. It also takes
+Earth keepout limits, 0 and 180 degrees by default, which `Spacecraft` leaves open.
 
 ## The zodiacal light angles
 

@@ -37,7 +37,7 @@ orbit = FrameOrbit.from_classical(
     w_rad=0.0,
     M0_rad=0.0,
     epoch_d=0.0,
-    mu_AU3_per_d2=G * Msun2kg,
+    mu_AU3_per_d2=G * Msun2kg,  # G is in AU^3 kg^-1 d^-2, so mu is in AU^3/d^2
 )
 time_d = jnp.linspace(0.0, 365.25, 5)
 r_AU, v_AU_per_d = orbit.at(time_d)
@@ -54,8 +54,10 @@ multiple bodies and returns a solve-once `Ephemeris` through `solve(time_d)`.
 For a Julian-date schedule, set the reference date on `SkyFrame.epoch` and
 pass `frame.time_d(jd=dates)` to propagation and animation. Supply host dates
 so the subtraction keeps sub-day offsets before the device cast.
-The package root exports only `__version__`; import engine names from
-`orbix.system` and solver names from `orbix.kepler`.
+The package root exports only `__version__`; import orbit, system, chart and
+observable names from `orbix.system`, solver names from `orbix.kepler`, and the closed-form two-body
+equations (period, mean motion, Thiele-Innes constants, state vector to
+elements, Lambert solver) from `orbix.equations`.
 
 Raw orbit rows and `offset_arcsec` follow the frame defined on the documentation's
 [frames and angle conventions](https://orbix.readthedocs.io/en/latest/explanation/conventions.html)

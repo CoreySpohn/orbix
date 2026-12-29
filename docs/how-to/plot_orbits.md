@@ -18,6 +18,14 @@ comes from hwostyle at call time.
 
 Start by activating a style, importing the plotting module, and naming one color per
 planet. `SourceStyles` hands out the colors, so a planet keeps its color in every panel.
+`styles[name]` is the style of one planet: a mapping whose `"color"` entry is its color.
+`plot_orbit` takes such an entry, or a bare color, as `style=`. The sky functions take no
+`style`. They color each track by its source, the name given in `source_ids`, and tracks with
+the same name share a color. The colors are those of `profile`, an
+`eyepiece.style.RenderProfile`, which is a snapshot of the active style when you pass none.
+`cast`, an `eyepiece.style.SourceCast`, assigns them to the names, by default in the order in
+which the names first appear. The sky cells below therefore replace the `colors` of the
+profile with the colors that `styles` holds for the planets, in the order of `source_ids`.
 
 ```{code-cell} ipython3
 import hwostyle
@@ -55,7 +63,7 @@ that draw the sky plane share one preparation step that propagates the orbit onc
 set of tracks.
 
 ```{code-cell} ipython3
-MU = G * Msun2kg
+MU = G * Msun2kg  # G is in AU^3 kg^-1 d^-2, so MU is in AU^3/d^2
 
 # The elements are named because the posterior fan below is built around this orbit.
 A_AU, ECC, INC_RAD = 1.3, 0.31, 1.05
@@ -129,8 +137,6 @@ result = viz.plot_sky_track(
     profile=replace(ep.style.snapshot_profile(), colors=(styles["planet b"]["color"],)),
     iwa_arcsec=0.06,
 )
-result.ax.set_xlabel("East offset [arcsec]")
-result.ax.set_ylabel("North offset [arcsec]");
 ```
 
 The shaded disk is the inner working angle: the smallest angle from the star at which a
@@ -185,8 +191,6 @@ result = viz.plot_sky_track(
     iwa_arcsec=0.06,
     observations=epochs,
 )
-result.ax.set_xlabel("East offset [arcsec]")
-result.ax.set_ylabel("North offset [arcsec]");
 ```
 
 Every function that accepts an orbit also accepts bare arrays, so tracks loaded from a file
@@ -202,9 +206,14 @@ shows east to the left and north up, matching the sky panel.
 solid. It takes the text color, or that of a source through `style=`.
 Set the camera before calling it, because the depth cue on a still is baked from the camera
 at call time. `marks` adds the exact periapsis (a diamond) and the line of nodes (triangles
-where each orbit pierces the sky plane).
+where each orbit pierces the sky plane). It needs a Kepler ellipse: a `FrameOrbit`, a `System`
+with one planet, or a `System` whose planets are all massless. For bare positions, or for a
+`System` with more than one planet of which any has mass, `marks` raises a ValueError. The
+same holds for `marks` in `animate_orbit` with `kind="3d"`.
 
-The next figure draws the three-planet system beside the same system on the sky. Each planet
+The next figure draws the three-planet system beside the same system on the sky. A `System`
+takes its distance from its `SkyFrame`; `dist_pc` is for a `FrameOrbit` and has no effect on a
+`System`. Each planet
 keeps its colour in both panels: the outer yellow ring at 2.35 AU on the left is the yellow ring
 reaching about 0.3 arcsec on the right. The 3D camera here looks nearly along the line of sight,
 `elev=-70, azim=90`, tipped 20 degrees off it so that the near half of each orbit can still be told
@@ -249,7 +258,6 @@ ax3d.set_title("plot_orbit: star-centric, AU", pad=26)
 viz.plot_sky_track(
     system,
     time_d=t_system,
-    dist_pc=10.0,
     ax=axsky,
     source_ids=PLANETS,
     profile=replace(
@@ -260,8 +268,6 @@ viz.plot_sky_track(
     iwa_arcsec=0.06,
 )
 axsky.set_title("plot_sky_track: as seen from Earth")
-axsky.set_xlabel("East offset [arcsec]")
-axsky.set_ylabel("North offset [arcsec]")
 axsky.legend(
     handles=[
         Line2D([], [], color=styles[n]["color"], lw=2.5, label=n) for n in PLANETS
@@ -277,10 +283,10 @@ axsky.legend(
 `animate_orbit` returns a lazy `eyepiece.render.Animation`. Nothing renders until you ask for
 a sink, and one animation can go to several sinks in one pass
 (`.save("orbit.mp4", "orbit.gif")`). The 3D defaults draw dim paths, a moving dot
-per orbit that swells on the near side of its trajectory, and a slow sweep in azimuth with
-the elevation held. `rotate` takes a dict of `(start_deg, stop_deg)` pairs and holds any
-axis you leave out, so the call below sweeps azimuth alone. `rotate="auto"` instead
-travels a cone about the orbit normal, and `None` holds the camera still.
+per orbit that swells on the near side of its trajectory, and a 40 degree sweep around a
+cone at 55 degrees from the orbit normal (`rotate="auto"`), in which azimuth and elevation
+both change. `rotate` also takes a dict of `(start_deg, stop_deg)` pairs and holds any axis
+you leave out, so the call below sweeps azimuth alone. `None` holds the camera still.
 
 Place the sweep with care. The projected area of a planar ellipse goes as the cosine of the
 angle between the line of sight and the orbit normal, so an azimuth window that changes that
@@ -314,11 +320,15 @@ Elevation 46 keeps the camera between about 32 and 56 degrees off the normal for
 enough from face-on that the depth cue still reads.
 
 The `history` argument controls the trail. `"all"` accumulates from the first epoch, an
-integer keeps a trailing window, and `"none"` moves the head markers alone. The base marker
+integer keeps a trailing window, and `"none"` moves the head markers alone
+(`prepare_sky_track` takes `None` for this and refuses `"none"`). The base marker
 size is the anchor the depth cue swells around, and `size_by_radius` maps planet radii in
-Earth radii onto marker diameters. The same call with `kind="sky"` animates the sky-plane
+Earth radii onto marker diameters. With `kind="sky"`, `animate_orbit` animates the sky-plane
 track instead, played in physical time from the prepared sequence described in
-{doc}`prepared_sky_tracks`.
+{doc}`prepared_sky_tracks`. The 3D-only arguments `style`, `base_ms`, `marks` and a `rotate`
+dict raise a ValueError with `kind="sky"`, so the call below needs them removed first. The
+sky-only arguments `source_ids`, `observations`, `iwa_arcsec`, `run_time`, `cast` and
+`profile` raise a ValueError with `kind="3d"`.
 
 ```{code-cell} ipython3
 from IPython.display import HTML

@@ -54,8 +54,10 @@ matplotlib.rcParams["figure.dpi"] = 140
 Put the star at the origin and the observer far away along one line. That line is the
 line of sight, and it is the third axis. The other two axes lie in the plane of the sky,
 the plane through the star at right angles to the line of sight. Every position and every
-velocity in orbix is a triple in the order **(east, north, away)**, with positions in AU
-and velocities in AU per day.
+velocity of an orbit, a system or an ephemeris in orbix is a triple in the order
+**(east, north, away)**, with positions in AU and velocities in AU per day. The observatory
+functions are the exception: they use the equatorial and ecliptic frames named in the
+section on observatory frames below.
 
 ```{code-cell} ipython3
 :tags: [hide-input]
@@ -253,11 +255,9 @@ def sky_track(ax, system, lim=0.12, **kwargs):
     """One planet's sky track from `viz.plot_sky_track`, with east to the left."""
     period = float(system.orbits.period_d[0])
     t = jnp.linspace(0.0, period, 200)
-    viz.plot_sky_track(system, time_d=t, dist_pc=10.0, ax=ax, source_ids=["Earth analog"], **kwargs)
+    viz.plot_sky_track(system, time_d=t, ax=ax, source_ids=["Earth analog"], **kwargs)
     ax.set_xlim(lim, -lim)
     ax.set_ylim(-lim, lim)
-    ax.set_xlabel("East offset [arcsec]")
-    ax.set_ylabel("North offset [arcsec]")
 ```
 
 ```{code-cell} ipython3
