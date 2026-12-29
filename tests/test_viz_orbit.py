@@ -59,8 +59,8 @@ def test_plot_sky_track_single_orbit_contract():
     assert "path/1" not in result.parts
     assert result.ax.get_aspect() == 1.0
     assert result.ax.xaxis_inverted()
-    assert "RA offset" in result.ax.get_xlabel()
-    assert "Dec offset" in result.ax.get_ylabel()
+    assert "East offset" in result.ax.get_xlabel()
+    assert "North offset" in result.ax.get_ylabel()
 
 
 def test_plot_sky_track_fan_with_weights_iwa_observations():
@@ -115,7 +115,7 @@ def test_plot_sky_track_bare_arrays_door():
 
     result = plot_sky_track((ra, dec))
     assert "path/0" in result.parts and "path/1" not in result.parts
-    assert "RA offset" in result.ax.get_xlabel()
+    assert "East offset" in result.ax.get_xlabel()
 
     stacked = np.stack([np.stack([ra, dec], -1), np.stack([0.5 * ra, 0.5 * dec], -1)])
     result = plot_sky_track(stacked)

@@ -67,7 +67,7 @@ test = [
     "packaging>=23.2",
     "blackjax>=1.6.2",
 ]
-# eyepiece>=0.15.0: orbix.viz imports eyepiece.prepared (added in 0.5.0) and
+# eyepiece>=0.16.0: orbix.viz imports eyepiece.prepared (added in 0.5.0) and
 # trail's `depth=` argument, and eyepiece before 0.15.0 renders through the
 # hwostyle colormap that hwostyle 1.7 deprecates, which warnings-as-errors
 # turns into a failure at the declared hwostyle floor.

@@ -31,7 +31,7 @@ FPS = 30
 DPI = 100
 FIG_SIZE = (12.8, 7.2)
 
-MU = G * Msun2kg
+MU = G * Msun2kg  # G is in AU^3 kg^-1 d^-2, so MU is in AU^3/d^2
 ELEMENTS = dict(a_AU=1.0, e=0.3, i_deg=60.0, W_deg=40.0, w_deg=65.0, M0_deg=40.0)
 DIST_PC = 10.0
 

@@ -66,7 +66,8 @@ class Spacecraft(eqx.Module):
 
     Attributes:
         orbit: Observer trajectory of the telescope.
-        settling_time_d: Slew-settling time in days.
+        settling_time_d: Slew-settling time in days, at least 0, default 1.
+            It is stored for the caller; no function in orbix reads it.
         sun_keepout_min_deg: Minimum allowed solar elongation in degrees.
         sun_keepout_max_deg: Maximum allowed solar elongation in degrees.
     """

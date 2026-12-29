@@ -73,6 +73,10 @@ class FrameOrbit(eqx.Module):
         The first two columns of Rz(W) Rx(i) Rz(w+M0) have east/north swapped;
         their cross product supplies the proper right-handed third column.
 
+        Values are not checked. An inclination in degrees, or an e of 1 or
+        more, is used as given and raises no error. System.from_classical
+        refuses e outside [0, 1) and an inclination beyond pi in magnitude.
+
         Args:
             a_AU: Semi-major axis in AU.
             e: Eccentricity, dimensionless.
@@ -196,6 +200,7 @@ class FrameOrbit(eqx.Module):
         Inclination enters as cos_i with sin_i = sqrt(1 - cos_i**2), and the
         argument of periapsis as (cos_w, sin_w); only the node W_rad is an
         angle. Equivalent to from_classical_trig with M0 = 0 and epoch tp_d.
+        Values are not checked.
 
         Args:
             a_AU: Semi-major axis in AU.
@@ -279,8 +284,10 @@ class FrameOrbit(eqx.Module):
     def to_classical(self):
         """Return a_AU, e, i_rad, W_rad, w_rad, M0_rad as a dictionary.
 
-        This human-readable view is undefined at e=0 or i=0, pi. It is
-        not the differentiable interchange path; use to_cartesian instead.
+        At e=0 or i=0, pi the split into angles is not unique. This
+        human-readable view then returns finite angles of one of the
+        equivalent splits. It is not the differentiable interchange path;
+        use to_cartesian instead.
         Angles are returned modulo 2*pi, except inclination in [0, pi].
 
         Returns:
@@ -423,7 +430,7 @@ class FrameOrbit(eqx.Module):
         to these nonsingular axes.
 
         Let R(phi) = [[cos(phi), -sin(phi)], [sin(phi), cos(phi)]] and
-        phi = atan2(ey, ex), the argument of periapsis measured from f.
+        phi = atan2(ey, ex), the longitude of periapsis measured from f.
         Where periapsis is defined, plane_basis()[..., :2, :] @ R(phi)
         equals [[B, G], [A, F]] for the classical Thiele-Innes constants.
         The classical argument w is measured from the ascending node:

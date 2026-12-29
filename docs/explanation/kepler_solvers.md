@@ -51,7 +51,7 @@ To place the planet we need its real position, and the route goes through a help
 circle of radius $a$ around the center of the ellipse, the **auxiliary circle**. Drop a line from
 the planet, perpendicular to the major axis, up to the circle. The angle at the center to that point on the
 circle is the **eccentric anomaly** $E$. It is not the angle the planet makes at the star, which is the
-true anomaly $f$. The figure shows both for an orbit with $e = 0.6$.
+true anomaly $\nu$. The figure shows both for an orbit with $e = 0.6$.
 
 ```{code-cell} ipython3
 e_pic, E_pic = 0.6, 1.1
@@ -78,7 +78,7 @@ ax.plot(0.3 * np.cos(arc), 0.3 * np.sin(arc), color="C1")
 ax.text(0.34 * np.cos(E_pic / 2), 0.34 * np.sin(E_pic / 2) - 0.03, "$E$", color="C1")
 arc_f = np.linspace(0.0, f_pic, 40)
 ax.plot(focus_x + 0.5 * np.cos(arc_f), 0.5 * np.sin(arc_f), color="C2")
-ax.text(focus_x + 0.56 * np.cos(f_pic / 2), 0.56 * np.sin(f_pic / 2), "$f$", color="C2")
+ax.text(focus_x + 0.56 * np.cos(f_pic / 2), 0.56 * np.sin(f_pic / 2), r"$\nu$", color="C2")
 ax.text(-0.08, -0.12, "center", ha="right", color="0.3")
 ax.text(focus_x + 0.03, -0.12, "star", color="0.3")
 ax.text(planet_xy[0] - 0.05, planet_xy[1] - 0.04, "planet", color="C0", ha="right")
@@ -345,8 +345,10 @@ differentiating the table.
 ## Single-precision inputs
 
 For single-precision inputs the residual is limited by the rounding of the
-inputs and outputs, except that the table of `Grid` errs ten times more at $e = 0.95$. The cell below solves the same equation at
-`float32` with each solver and measures the residual in double precision.
+inputs and outputs. `Grid` is the exception at high eccentricity: at $e = 0.95$ its residual is
+about 3e-6 rad, against 4e-7 rad for the other two solvers. That is the error of its table, and
+double precision does not lower it. The cell below solves the equation at `float32` for
+$e = 0.5$ with each solver and measures the residual in double precision.
 
 ```{code-cell} ipython3
 lam32 = lam.astype(jnp.float32)
@@ -376,8 +378,10 @@ for ax in axes[:, 0]:
 
 ## Phases far from the epoch
 
-A planet observed years after the epoch has a mean longitude of thousands of radians.
-A `float32` holds a number of that size only to a rounding step, and the rounding is an
+A planet with a short period has a mean longitude of thousands of radians a few years after
+the epoch. The mean longitude grows by $2\pi$ in each period, so it passes 1000 rad after about
+160 periods: about 16 months for a period of three days, and about 160 years for a period of
+one year. A `float32` holds a number of that size only to a rounding step, and the rounding is an
 error in the planet's angle. We store one such longitude in `float32` as it is, and again
 after reducing it to a signed angle first.
 
@@ -409,8 +413,10 @@ ax.set_ylabel("float32 step [rad]");
 ```
 
 The reduced angle is stored far more accurately, so for a phase far from the epoch, supply a
-reduced longitude. An array given in double precision is reduced to a signed angle before it is
-narrowed to single precision, so a long-baseline phase loses nothing to the narrowing.
+reduced longitude. A Python or NumPy longitude in double precision is reduced to a signed angle
+on the host before it is narrowed to single precision, so a long-baseline phase given that way
+loses nothing to the narrowing. A JAX array, or any value traced under `jax.jit`, is not reduced,
+so there supply a reduced longitude.
 
 ## Where this leads
 

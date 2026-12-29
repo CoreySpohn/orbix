@@ -64,7 +64,8 @@ def enclosed_mu(star_mass_Msun, planet_mass_Msun):
 
     Returns:
         Gravitational parameter GM of the mass enclosed by each Jacobi orbit, in
-        AU^3/day^2, shape B + (K,).
+        AU^3/day^2, shape B + (K,). For planet j it is G(M_star + m_1 + ... + m_j):
+        the star, the inner planets and planet j itself.
     """
     star, masses = _mass_arrays(star_mass_Msun, planet_mass_Msun)
     _, cumulative = _ordered_sum(jnp.moveaxis(masses, -1, 0))
@@ -178,6 +179,7 @@ class SkyFrame(eqx.Module):
     Attributes:
         dist_pc: Distance to the system in parsecs.
         epoch: Static reference epoch of the sky position and of the time offsets.
+            The default is Julian date 0, which stands for no real date.
         ra_deg: Right ascension in degrees, ICRS J2000, shape of dist_pc, or None.
         dec_deg: Declination in degrees, ICRS J2000, shape of dist_pc, or None.
         pm_east_mas_per_yr: Proper motion along east including the cos(dec)
@@ -542,8 +544,8 @@ class System(eqx.Module):
 
         Raises:
             ValueError: If a concrete size or enclosed mass is not above zero, an
-                eccentricity not in [0, 1), an inclination beyond pi (degrees?), or
-                another angle or the epoch not finite.
+                eccentricity not in [0, 1), an inclination outside [-3.1416, 3.1416]
+                radians (pi, rounded up), or another angle or the epoch not finite.
         """
         mu = enclosed_mu(star.mass_Msun, planets.mass_Msun)
         require_range("a_AU", a_AU, 0.0, open_low=True)

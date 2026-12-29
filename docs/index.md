@@ -35,7 +35,7 @@ system = System.from_classical(
     a_AU=[1.0], e=[0.0167], i_rad=[np.deg2rad(60.0)],
     W_rad=[0.0], w_rad=[0.0], M0_rad=[0.0],
 )
-ephemeris = system.solve(jnp.linspace(0.0, 365.25, 5))  # days from the epoch
+ephemeris = system.solve(jnp.linspace(0.0, 365.25, 5))  # days from the frame's epoch
 east_arcsec, north_arcsec = ephemeris.offset_arcsec(1)  # body 0 is the star
 print("east [arcsec]: ", np.asarray(east_arcsec).round(3))
 print("north [arcsec]:", np.asarray(north_arcsec).round(3))
@@ -60,7 +60,7 @@ functions in `orbix.viz`, which are built on [eyepiece](https://eyepiece.readthe
   {doc}`prepare sky tracks <how-to/prepared_sky_tracks>`,
   {doc}`observatory geometry <how-to/observatory>` and
   {doc}`choose a Kepler solver <how-to/choose_kepler_solver>`.
-- To understand it: {doc}`explanation/conventions` (the frame every position is in),
+- To understand it: {doc}`explanation/conventions` (the frame every orbit position is in),
   {doc}`explanation/orbit_representation`, {doc}`explanation/charts` and
   {doc}`explanation/kepler_solvers`.
 - To put light on the orbits: {doc}`explanation/with_skyscapes`.

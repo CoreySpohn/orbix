@@ -257,7 +257,8 @@ def lambert_solve(
     Args:
         r1: Position at the first epoch, shape ``(3,)``.
         r2: Position at the second epoch, shape ``(3,)``.
-        tof: Time of flight between the epochs (same units as ``mu``).
+        tof: Time of flight between the epochs, in the time unit of ``mu``
+            (days for ``mu`` in AU^3/day^2).
         mu: Gravitational parameter ``G * M``.
         N: Complete revolutions on the arc (int, traceable).
         long_way: Transfer angle above pi (flips the orbit normal).
@@ -333,7 +334,8 @@ def lambert_tof_min(
         ternary_iters: Fixed ternary-search iterations (static).
 
     Returns:
-        The minimum time of flight (same units as ``mu``).
+        The minimum time of flight, in the time unit of ``mu`` (days for
+        ``mu`` in AU^3/day^2).
     """
     dtype = promoted_dtype(r1, r2, mu)
     r1, r2, mu = (jnp.asarray(value, dtype=dtype) for value in (r1, r2, mu))

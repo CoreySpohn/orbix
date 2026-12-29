@@ -13,10 +13,9 @@ Orbit tracks use right-handed (east, north, away) coordinates in AU.
 The camera and depth cues operate in that same frame; an observer at -z
 sees east left and north up with elev=-90, azim=90, roll=0.
 
-The ``history`` vocabulary carries over from the key-strategy idea in
-earlier orbit-animation code: ``"all"`` accumulates the trail from the
-first epoch, an int keeps a trailing window of that many frames, and
-``"none"`` moves the head marker alone.
+The ``history`` argument takes ``"all"``, which accumulates the trail from
+the first epoch, an int, which keeps a trailing window of that many frames,
+or ``"none"``, which moves the head marker alone.
 """
 
 import eyepiece as ep
@@ -102,10 +101,9 @@ def _auto_camera(tracks, n_frames, roll_deg, tilt_deg=55.0, sweep_deg=40.0):
 def depth_size(depth):
     """Map a [0, 1] depth factor onto a marker-diameter multiplier.
 
-    The tuning is inherited from the original hand-tuned orbit renders:
-    the marker's scatter AREA grew additively by at most half its base
-    on the near side, which in diameter terms is ``sqrt(1 + 0.5 * d)``
-    -- a swell that peaks at about 22 percent. The far side is the
+    The marker's scatter AREA grows additively by at most half its base
+    on the near side, which in diameter terms is ``sqrt(1 + 0.5 * d)``,
+    a swell that peaks at about 22 percent. The far side is the
     anchor at exactly the base size, so the resting size stays free to
     encode physical meaning such as a planet radius; depth reads as a
     brief near-side swell, not a shrink.
@@ -192,16 +190,17 @@ def animate_orbit(
     Args:
         orbit_or_tracks: A ``FrameOrbit`` or ``System``, or bare tracks: for
             ``kind="sky"`` the arcsec forms ``prepare_sky_track`` accepts
-            (``(K, T, 2)`` or an ``(ra, dec)`` pair); for ``kind="3d"``
+            (``(K, T, 2)`` or an ``(east, north)`` pair); for ``kind="3d"``
             ``(T, 3)`` / ``(K, T, 3)`` positions.
-        time_d: Float days from the engine object's epoch, shape ``(T,)``. Required for
+        time_d: Float days on the time axis of the orbit's ``epoch_d`` (for a
+            ``System``, days from its ``SkyFrame`` epoch), shape ``(T,)``. Required for
             ``kind="sky"``, where the samples' physical times drive the
-            playback clock, and on the 3D orbit door; on the 3D bare-track
-            door it is optional and used only for the elapsed-time label
-            (length must match the track).
+            playback clock, and for an orbit input with ``kind="3d"``; for bare
+            tracks with ``kind="3d"`` it is optional and used only for the
+            elapsed-time label (length must match the track).
         dist_pc: Distance in parsecs for frame sky orbits.
             A system uses its stored distance.
-        trig_solver: Engine solver strategy (Markley, Halley, or Grid).
+        trig_solver: Kepler solver strategy (Markley, Halley, or Grid).
             None uses the input object's default.
         kind: ``"sky"`` (sky-plane arcsec: ``prepare_sky_track`` played by
             ``eyepiece.mpl.animate``) or ``"3d"`` (star-centric AU, via
@@ -238,7 +237,8 @@ def animate_orbit(
             encode planet radii.
         weights: Optional per-track weights (length K), fading the ghost
             fan and the animated trails.
-        marks: Optional ``{"periapsis", "nodes"}`` (3d orbit door only).
+        marks: Optional ``{"periapsis", "nodes"}`` (``kind="3d"`` with an orbit
+            input only).
         source_ids: ``kind="sky"`` only: the source of each track, as for
             ``prepare_sky_track``.
         observations: ``kind="sky"`` only: ``(xy_arcsec, xerr_arcsec,

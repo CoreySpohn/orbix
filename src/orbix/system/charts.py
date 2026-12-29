@@ -878,7 +878,7 @@ class CartesianChart(AbstractChart):
     scale_AU: float = eqx.field(static=True, default=1.0)
 
     def __check_init__(self):
-        """Refuse a length that is not one: a negative one mirrors every place."""
+        """Refuse a length that is not positive: a negative one mirrors every place."""
         require_range("scale_AU", self.scale_AU, 0.0, open_low=True)
 
     def to_orbit(self, x, *, mu_AU3_per_d2, epoch_d=0.0) -> FrameOrbit:

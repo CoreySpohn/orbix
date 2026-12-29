@@ -12,12 +12,14 @@ def period_a(a, mu):
 
     Args:
         a: Array
-            Semi-major axis
+            Semi-major axis, in any length unit
         mu: Array
-            Standard gravitational parameter
+            Standard gravitational parameter, in that length unit cubed per
+            time unit squared (AU^3/day^2 elsewhere in orbix)
+
     Returns:
         T: Array
-            Orbital period
+            Orbital period, in the time unit of mu
     """
     a = jnp.asarray(a, dtype=jnp.result_type(a, mu, 0.0))
     return 2 * jnp.pi * jnp.sqrt(a**3 / mu)
@@ -28,11 +30,11 @@ def period_n(n):
 
     Args:
         n: Array
-            Mean motion
+            Mean motion, in radians per time unit
 
     Returns:
         T: Array
-            Orbital period
+            Orbital period, in the time unit of n
     """
     return 2 * jnp.pi / n
 
@@ -42,12 +44,14 @@ def mean_motion(a, mu):
 
     Args:
         a: Array
-            Semi-major axis
+            Semi-major axis, in any length unit
         mu: Array
-            Standard gravitational parameter
+            Standard gravitational parameter, in that length unit cubed per
+            time unit squared (AU^3/day^2 elsewhere in orbix)
+
     Returns:
         n: Array
-            Mean motion
+            Mean motion, in radians per time unit of mu
     """
     a = jnp.asarray(a, dtype=jnp.result_type(a, mu, 0.0))
     return jnp.sqrt(mu / a**3)
@@ -75,16 +79,16 @@ def mean_anomaly_t0(t, n, M0, t0):
 
     Args:
         t: Array
-            Time
+            Time, in any time unit
         n: Array
-            Mean motion
+            Mean motion, in radians per that time unit
         M0: Array
-            Mean anomaly at epoch
+            Mean anomaly at epoch [rad]
         t0: Array
-            Epoch
+            Epoch, in the time unit of t
     Returns:
         M: Array
-            Mean anomaly at time t
+            Mean anomaly at time t [rad]
     """
     return n * (t - t0) + M0
 
@@ -94,14 +98,14 @@ def mean_anomaly_tp(t, n, tp):
 
     Args:
         t: Array
-            Time
+            Time, in any time unit
         n: Array
-            Mean motion
+            Mean motion, in radians per that time unit
         tp: Array
-            Time of periapsis passage
+            Time of periapsis passage, in the time unit of t
     Returns:
         M: Array
-            Mean anomaly at time t
+            Mean anomaly at time t [rad]
     """
     return n * (t - tp)
 
@@ -111,11 +115,14 @@ def thiele_innes_constants(W, i, w):
 
     Keep the classical letters: A and F describe north, B and G east.
     These scalar names are independent of the east-first public vector order.
+    The constants are dimensionless: they are those of a unit semi-major
+    axis, and the classical constants are these times the semi-major axis.
 
     Args:
-        W: Longitude of the ascending node
-        i: Inclination
-        w: Argument of periapsis
+        W: Longitude of the ascending node [rad]
+        i: Inclination [rad]
+        w: Argument of periapsis [rad]
+
     Returns:
         A: A constant
         B: B constant
